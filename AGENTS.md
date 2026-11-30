@@ -22,6 +22,19 @@ npx convex deploy    # Deploy Convex to production
 
 Tests use Vitest, an in-memory Convex backend, and jsdom for UI behavior. Run `npm test` and `npm run typecheck` before opening a PR.
 
+### Convex AI guidance maintenance
+
+```bash
+npx convex ai-files status  # Audit installed guidance and check freshness
+npx convex ai-files update  # Regenerate guidance and update Convex agent skills
+```
+
+Commit the managed sections in `AGENTS.md` and `CLAUDE.md`,
+`convex/_generated/ai/`, the Convex skills in `.agents/skills/` and
+`.claude/skills/`, and `skills-lock.json` together. Regenerate managed files
+with the CLI; keep project-specific guidance outside its marker blocks.
+See `docs/convex-ai-files.md` for integration notes and upstream limitations.
+
 ## Project Structure
 
 ```
@@ -78,22 +91,33 @@ export function NoteEditor({ noteId }: NoteEditorProps) {
 
 ### Convex Backend
 - Use `query()` and `mutation()` from `"./_generated/server"`
-- Always validate user identity before data access
+- For app data, use `getActiveIdentity` from `convex/lib/activeIdentity.ts`; it checks the live Better Auth user and rejects banned accounts. A JWT identity alone does not establish an active session.
+- Check resource ownership against that identity's `subject` (the Better Auth user ID). Existing `userId` fields use this ID; changing to generic `tokenIdentifier` ownership requires a data migration.
 - Use `v` validators from `"convex/values"` for args
 
 ```typescript
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { getActiveIdentity } from "./lib/activeIdentity";
 
 export const getNote = query({
   args: { id: v.id("notes") },
   handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
+    const identity = await getActiveIdentity(ctx);
     if (!identity) return null;
     // ...
   },
 });
 ```
+
+### Project-specific Convex integration
+
+Apply the managed Convex API guidance below with these existing app conventions:
+
+- Keep `ConvexBetterAuthProvider` in `providers/convex-provider.tsx` and the Better Auth component in `convex/auth.ts`. Generic auth setup skills describe a different integration; use the existing provider and helpers when maintaining this app.
+- Keep tests under `tests/` and reuse `tests/convex.ts`, which registers the Better Auth component with `convex-test`. The configured environments are Node and per-file jsdom; use the existing test setup for backend changes.
+- The checked-in generated server does not export typed `env` yet. Preserve the documented `process.env` exception in `convex/auth.ts` until a deliberate codegen/configuration migration adds that export.
+- Before backend updates, read the deployment mapping in `README.md`: the hosted app uses the dev deployment and localhost uses the prod deployment. Updating AI guidance only changes local files and does not require a backend deployment.
 
 ### Error Handling
 - Mutations: `throw new Error("Not authenticated")` when auth required
@@ -167,3 +191,17 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+<!-- convex-ai-start -->
+
+This project uses [Convex](https://convex.dev) as its backend.
+
+When working on Convex code, **always read
+`convex/_generated/ai/guidelines.md` first** for important guidelines on
+how to correctly use Convex APIs and patterns. The file contains rules that
+override what you may have learned about Convex from training data.
+
+Convex agent skills for common tasks can be installed by running
+`npx convex ai-files install`.
+
+<!-- convex-ai-end -->
