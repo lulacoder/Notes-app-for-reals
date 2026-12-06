@@ -57,7 +57,7 @@ describe("version restoration", () => {
     const differentNote = await owner.mutation(api.notes.createNote, {});
     await expect(owner.mutation(api.versions.restoreVersion, { ...args, noteId: differentNote })).rejects.toThrow("unauthorized");
     await expect(owner.mutation(api.versions.restoreVersion, { ...args, expected: { ...expected, content: "Stale" } }))
-      .rejects.toMatchObject({ data: JSON.stringify("NOTE_EDIT_CONFLICT") });
+      .rejects.toMatchObject({ data: "NOTE_EDIT_CONFLICT" });
     expect(await owner.query(api.versions.listVersions, { noteId })).toHaveLength(1);
     expect(await owner.mutation(api.versions.restoreVersion, args)).toEqual({ title: "Yesterday", content: "<p>Earlier</p>" });
     expect(await owner.query(api.notes.getNote, { id: noteId })).toMatchObject({ title: "Yesterday", content: "<p>Earlier</p>" });

@@ -6,7 +6,6 @@ import { createRoot } from "react-dom/client";
 import type { Editor } from "@tiptap/react";
 import { ConvexProviderWithAuth, ConvexReactClient } from "convex/react";
 import { getFunctionName, makeFunctionReference } from "convex/server";
-import { ConvexError } from "convex/values";
 import { expect, it, vi } from "vitest";
 
 import { NoteEditor } from "@/components/NoteEditor";
@@ -111,17 +110,9 @@ it("creates a linked task from selected note text and stays in the note after sa
   });
   const mutation = vi.spyOn(client, "mutation").mockImplementation(
     async (reference, ...[args]) => {
-      try {
-        const result = await owner.mutation(makeFunctionReference<"mutation">(getFunctionName(reference)), args ?? {});
-        if (getFunctionName(reference) === "notes:updateNote") await publishNote();
-        return result;
-      } catch (error) {
-        // The real Convex client decodes error data received over the wire.
-        if (error instanceof ConvexError && typeof error.data === "string") {
-          throw new ConvexError(JSON.parse(error.data));
-        }
-        throw error;
-      }
+      const result = await owner.mutation(makeFunctionReference<"mutation">(getFunctionName(reference)), args ?? {});
+      if (getFunctionName(reference) === "notes:updateNote") await publishNote();
+      return result;
     },
   );
   const router: AppRouterInstance = {

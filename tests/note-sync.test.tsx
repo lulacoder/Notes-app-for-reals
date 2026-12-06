@@ -8,7 +8,6 @@ import { createRoot } from "react-dom/client";
 import type { Editor } from "@tiptap/react";
 import { ConvexProviderWithAuth, ConvexReactClient } from "convex/react";
 import { getFunctionName, makeFunctionReference } from "convex/server";
-import { ConvexError } from "convex/values";
 import { expect, it, vi } from "vitest";
 
 import { NoteEditor } from "@/components/NoteEditor";
@@ -98,29 +97,21 @@ async function openEditors(withVersion = false) {
     vi.spyOn(client, "mutation").mockImplementation(async (reference, ...[args]) => {
       const response = heldResponses.get(index);
       heldResponses.delete(index);
-      try {
-        if (getFunctionName(reference) === "versions:restoreVersion" && editBeforeRestore !== null) {
-          await owner.mutation(api.notes.updateNote, { id, content: editBeforeRestore });
-          editBeforeRestore = null;
-          await publishNote([1 - index]);
-        }
-        const result = await owner.mutation(makeFunctionReference<"mutation">(getFunctionName(reference)), args ?? {});
-        if (["notes:updateNote", "versions:restoreVersion"].includes(getFunctionName(reference))) {
-          if (response) {
-            await publishNote([1 - index]);
-            await response;
-          }
-          // A completed Convex mutation has its writes reflected in the subscription.
-          await publishNote();
-        }
-        return result;
-      } catch (error) {
-        // Decode the wire value as the real Convex client does.
-        if (error instanceof ConvexError && typeof error.data === "string") {
-          throw new ConvexError(JSON.parse(error.data));
-        }
-        throw error;
+      if (getFunctionName(reference) === "versions:restoreVersion" && editBeforeRestore !== null) {
+        await owner.mutation(api.notes.updateNote, { id, content: editBeforeRestore });
+        editBeforeRestore = null;
+        await publishNote([1 - index]);
       }
+      const result = await owner.mutation(makeFunctionReference<"mutation">(getFunctionName(reference)), args ?? {});
+      if (["notes:updateNote", "versions:restoreVersion"].includes(getFunctionName(reference))) {
+        if (response) {
+          await publishNote([1 - index]);
+          await response;
+        }
+        // A completed Convex mutation has its writes reflected in the subscription.
+        await publishNote();
+      }
+      return result;
     });
     return client;
   });
