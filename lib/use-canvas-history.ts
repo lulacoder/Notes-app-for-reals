@@ -2,7 +2,7 @@
 
 import { useCallback, useRef, useState } from "react";
 
-import type { Shape } from "@/lib/canvas/model";
+import type { Shape } from "@/lib/canvas/legacy/model";
 
 export function useCanvasHistory(initial: Shape[]) {
   const [state, setState] = useState<{

@@ -38,7 +38,7 @@ import {
   type Point,
   type Shape,
   type Tool,
-} from "@/lib/canvas/model";
+} from "@/lib/canvas/legacy/model";
 import {
   deleteShape,
   fitScene,
@@ -50,8 +50,8 @@ import {
   toWorld,
   translateShape,
   type Viewport,
-} from "@/lib/canvas/geometry";
-import { renderScene } from "@/lib/canvas/render";
+} from "@/lib/canvas/legacy/geometry";
+import { renderScene } from "@/lib/canvas/legacy/render";
 import { stripHtmlToText } from "@/lib/html-utils";
 import { cn } from "@/lib/utils";
 import { CanvasToolbar } from "@/components/canvas/CanvasToolbar";

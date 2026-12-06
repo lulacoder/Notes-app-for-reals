@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readShapes, serializeShapes, type Shape } from "../lib/canvas/model";
+import { readShapes, serializeShapes, type Shape } from "../lib/canvas/legacy/model";
 import {
   deleteShape,
   fitScene,
@@ -8,7 +8,7 @@ import {
   resizeShape,
   shapeBounds,
   translateShape,
-} from "../lib/canvas/geometry";
+} from "../lib/canvas/legacy/geometry";
 
 const first: Shape = {
   id: "first",

@@ -4,9 +4,9 @@ import { useEffect, useRef } from "react";
 
 import { useTheme } from "next-themes";
 
-import { readShapes } from "@/lib/canvas/model";
-import { fitScene } from "@/lib/canvas/geometry";
-import { renderScene } from "@/lib/canvas/render";
+import { readShapes } from "@/lib/canvas/legacy/model";
+import { fitScene } from "@/lib/canvas/legacy/geometry";
+import { renderScene } from "@/lib/canvas/legacy/render";
 
 export function CanvasPreview({
   content,

@@ -20,7 +20,7 @@ import {
   Undo2,
 } from "lucide-react";
 
-import type { Tool } from "@/lib/canvas/model";
+import type { Tool } from "@/lib/canvas/legacy/model";
 import type { SaveState } from "@/lib/use-autosave";
 import { Button } from "@/components/ui/button";
 import { SaveStatus } from "@/components/SaveStatus";
