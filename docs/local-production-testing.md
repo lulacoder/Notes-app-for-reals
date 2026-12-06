@@ -42,6 +42,7 @@ loading placeholders replace only the document area.
 focus, or on touch. It prefetches the private server result, briefly subscribes
 to the corresponding Convex query, and loads the editor module. Passing over an
 item briefly cancels the hover work. Live queries keep opened documents current.
+The canvas editor ships with its route, so it appears as soon as its data does.
 
 Direct visits still get server-loaded document data. Private prefetch output is
 kept in the current browser session, not a shared server cache.
@@ -59,9 +60,9 @@ Identical updates do not patch the database or change `updatedAt`. Note history
 still creates a separate version after five minutes without edits.
 
 The shared sidebar subscribes to `canvases.listCanvasSummaries`, which excludes
-shape content. Canvas grids keep `listCanvases` for previews, and the notes grid
-subscribes to that full query only while grid view is open. Summary queries still
-read the canvas documents on the backend.
+shape content. Canvas grids use the same summaries, and each preview fetches its
+own canvas once it scrolls into view. Summary queries still read the canvas
+documents on the backend.
 
 If the summary query is missing or returns Convex's opaque production server
 error, workspace loading logs the error and falls back to the authenticated

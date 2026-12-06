@@ -91,9 +91,16 @@ See [the Next.js 16.4 upgrade notes](docs/next-16-4-upgrade.md) for caching beha
 4. **Search** - Use `Ctrl/Cmd + K` to quickly search all notes
 5. **Dark mode** - Toggle theme in the header
 
-## Canvas Mode (Experimental)
+## Canvas
 
-The app includes an experimental canvas feature for visual note-taking. This feature is currently unstable and under active development.
+An infinite board for sticky notes, text, drawings, shapes, arrows, mind maps, and your own notes.
+
+- **Move around** - Scroll or drag with Space to pan, pinch or `Ctrl/Cmd` + scroll to zoom, `Shift` + `1` to see everything
+- **Add things** - Pick a tool from the dock, double-click to type anywhere, or drag a note in from the sidebar
+- **Connect** - Drag the dots around a selected object, or use the arrow tool between two objects
+- **Find** - `Ctrl/Cmd` + `F` searches the board and flies to the result
+
+Press `?` on a canvas for every shortcut.
 
 ## Contributing
 

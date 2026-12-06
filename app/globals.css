@@ -390,26 +390,6 @@
   @apply bg-primary/20;
 }
 
-/* Canvas styles */
-.tl-container {
-  background: var(--background) !important;
-}
-
-.tl-canvas {
-  touch-action: none;
-}
-
-@media (pointer: coarse) {
-  .tl-canvas {
-    touch-action: none;
-  }
-  
-  .tl-container button {
-    min-width: 44px;
-    min-height: 44px;
-  }
-}
-
 /* Glassmorphism utility */
 .glass {
   @apply bg-background/80 backdrop-blur-lg;
