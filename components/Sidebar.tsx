@@ -4,7 +4,7 @@ import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
 
 import { useState, useMemo } from "react";
 import type { Preloaded } from "convex/react";
-import { useMutation, useConvex } from "convex/react";
+import { useMutation } from "convex/react";
 import { DocumentLink } from "@/components/DocumentLink";
 import { CreateWorkspaceDialog } from "@/components/CreateWorkspaceDialog";
 import { useRouter } from "next/navigation";
@@ -39,6 +39,7 @@ import {
   LayoutList,
   LayoutDashboard,
 } from "lucide-react";
+import { sendNoteToCanvas } from "@/lib/canvas/pending-notes";
 import { getRelativeTime } from "@/lib/relative-time";
 import { createNotesSearchIndex } from "@/lib/fuse";
 import { motion, AnimatePresence } from "framer-motion";
@@ -86,7 +87,6 @@ export function Sidebar({
   const notes = useNoteSummaries(preloadedNotes);
   const tags = usePreloadedAuthQuery(preloadedTags) ?? EMPTY;
   const trashCount = useTrashCount(preloadedTrashCount);
-  const convex = useConvex();
   const canvases = usePreloadedAuthQuery(preloadedCanvases) ?? EMPTY;
   const tagsById = useMemo(() => {
     return new Map(tags.map((tag) => [tag._id, tag]));
@@ -140,23 +140,11 @@ export function Sidebar({
     router.push(`/canvas/${canvasId}`);
   }
 
-  const handleSendToCanvas = async (
-    note: (typeof notes)[0],
-    canvasId: Id<"canvases">
-  ) => {
-    const fullNote = await convex.query(api.notes.getNote, { id: note._id });
-    if (!fullNote) return;
-    window.dispatchEvent(
-      new CustomEvent(`add-note-to-canvas-${canvasId}`, {
-        detail: {
-          noteId: note._id,
-          noteTitle: note.title,
-          noteContent: fullNote.content,
-        },
-      })
-    );
+  function handleSendToCanvas(noteId: Id<"notes">, canvasId: Id<"canvases">) {
+    sendNoteToCanvas(canvasId, noteId);
+    onNavigate();
     router.push(`/canvas/${canvasId}`);
-  };
+  }
 
   const handleDeleteNote = async (id: Id<"notes">) => {
     try {
@@ -292,7 +280,7 @@ export function Sidebar({
                       {canvases.map((canvas) => (
                         <DropdownMenuItem
                           key={canvas._id}
-                          onClick={() => handleSendToCanvas(note, canvas._id)}
+                          onClick={() => handleSendToCanvas(note._id, canvas._id)}
                         >
                           <Layers className="h-4 w-4 mr-2" />
                           {canvas.title}
