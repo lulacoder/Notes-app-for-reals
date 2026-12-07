@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { ContentSkeleton } from "@/components/DashboardSkeleton";
+import { CanvasSkeleton } from "@/components/canvas/CanvasSkeleton";
 import type { Id } from "@/convex/_generated/dataModel";
 import { preloadCanvas } from "@/lib/document-server";
 import { CanvasEditorPageClient } from "./CanvasEditorPageClient";
@@ -17,5 +17,5 @@ async function CanvasEditorPageContent({
 }
 
 export default function CanvasEditorPage(props: { params: Promise<{ id: string }> }) {
- return <Suspense fallback={<ContentSkeleton />}><CanvasEditorPageContent {...props} /></Suspense>;
+ return <Suspense fallback={<CanvasSkeleton />}><CanvasEditorPageContent {...props} /></Suspense>;
 }

@@ -12,6 +12,7 @@ import { CreateWorkspaceDialog } from "@/components/CreateWorkspaceDialog";
 import { Sidebar } from "@/components/Sidebar";
 import { Button } from "@/components/ui/button";
 import { api } from "@/convex/_generated/api";
+import { NotesProvider } from "@/providers/notes-provider";
 
 const mocks = vi.hoisted(() => ({
   mutate: vi.fn(),
@@ -45,7 +46,14 @@ function emptyQuery<Query extends FunctionReference<"query">>(reference: Query):
 }
 
 function CanvasPage() {
-  return <CanvasListPageClient preloadedCanvases={emptyQuery(api.canvases.listCanvases)} />;
+  return <NotesProvider
+    preloadedNotes={emptyQuery(api.notes.listNoteSummaries)}
+    preloadedTags={emptyQuery(api.tags.listTags)}
+    preloadedCanvases={emptyQuery(api.canvases.listCanvasSummaries)}
+    preloadedTrashCount={emptyQuery(api.notes.countTrash)}
+  >
+    <CanvasListPageClient />
+  </NotesProvider>;
 }
 
 function NotesSidebar() {

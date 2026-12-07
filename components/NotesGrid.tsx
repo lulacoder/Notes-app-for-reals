@@ -19,7 +19,6 @@ interface Note {
 interface Canvas {
   _id: Id<"canvases">;
   title: string;
-  content: string;
   updatedAt: number;
   isPinned?: boolean;
 }

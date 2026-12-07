@@ -114,7 +114,7 @@ describe("workspace consistency", () => {
 
   it("uses canvas actions with undo and reports failed pinning", async () => {
     const id = "canvas-1" as Id<"canvases">;
-    await act(async () => root.render(<CanvasCard canvas={{ _id: id, title: "Ideas", content: "", updatedAt: 0 }} />));
+    await act(async () => root.render(<CanvasCard canvas={{ _id: id, title: "Ideas", updatedAt: 0 }} />));
     await act(async () => button("Delete").click());
     expect(mocks.mutate).toHaveBeenCalledWith("canvases:softDeleteCanvas", { id });
     expect(mocks.notifyDeleted).toHaveBeenCalledWith("canvas", id);
