@@ -62,11 +62,11 @@ export function BoardSidebar({
     board.title.toLowerCase().includes(query.trim().toLowerCase()),
   );
   return (
-    <aside className={cn("flex h-full w-[260px] flex-col bg-sidebar", styles.surface)}>
-      <div className="space-y-4 border-b p-4">
+    <aside className={cn("flex h-full min-h-0 w-full flex-col bg-sidebar md:w-[260px]", styles.surface)}>
+      <div className="space-y-2 border-b px-4 pb-4 pt-[max(0.5rem,env(safe-area-inset-top))] md:space-y-4 md:pt-4">
         <Link
           href="/notes"
-          className="inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground"
+          className="inline-flex min-h-10 items-center gap-2 text-sm text-muted-foreground hover:text-foreground md:min-h-0 md:text-xs"
         >
           <ArrowLeft size={14} /> Back to notes
         </Link>
@@ -77,13 +77,13 @@ export function BoardSidebar({
           <span className="text-xs text-muted-foreground">{boards.length}</span>
         </div>
         <label className="relative block">
-          <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+          <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             aria-label="Search boards"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Find a board..."
-            className="h-9 pl-8 text-xs"
+            className="h-10 pl-9 text-base md:h-9 md:text-xs"
           />
         </label>
       </div>
@@ -108,7 +108,7 @@ export function BoardSidebar({
               className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-3 text-sm"
             >
               <LayoutDashboard size={14} className="shrink-0" />
-              <span className="truncate">{board.title}</span>
+              <span className="line-clamp-2 [overflow-wrap:anywhere]">{board.title}</span>
               {board.isPinned && <Pin size={12} className="ml-auto shrink-0" />}
             </a>
             <DropdownMenu>
@@ -116,7 +116,7 @@ export function BoardSidebar({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-8 w-8"
+                  className="size-10 md:size-8"
                   aria-label={`Options for ${board.title}`}
                 >
                   <MoreHorizontal size={15} />
@@ -151,16 +151,16 @@ export function BoardSidebar({
           </p>
         )}
       </div>
-      <div className="space-y-2 border-t p-3">
+      <div className="space-y-2 border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <CreateWorkspaceDialog kind="board" onCreate={onCreateBoard}>
-          <Button className="w-full">
+          <Button className="h-10 w-full md:h-9">
             <Plus size={15} />
             New board
           </Button>
         </CreateWorkspaceDialog>
         <Link
           href="/trash"
-          className="flex items-center justify-center gap-2 py-2 text-xs text-muted-foreground hover:text-foreground"
+          className="flex items-center justify-center gap-2 py-3 text-sm md:py-2 md:text-xs text-muted-foreground hover:text-foreground"
         >
           <Trash2 size={13} />
           Recently deleted

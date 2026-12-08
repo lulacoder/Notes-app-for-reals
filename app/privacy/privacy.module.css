@@ -45,7 +45,8 @@
 
 @media (max-width: 520px) {
   .header, .intro, .main, .footerInner { width: calc(100% - 40px); }
-  .header { min-height: 76px; }
+  .header { min-height: 76px; gap: 12px; }
+  .back { padding-block: 11px; white-space: nowrap; }
   .intro { padding-block: 34px 58px; }
   .intro h1 { font-size: clamp(40px, 10.8vw, 55px); }
   .intro > p:not(.eyebrow) { font-size: 15px; }

@@ -165,7 +165,7 @@ it("creates a linked task from selected note text and stays in the note after sa
     await act(async () => vi.dynamicImportSettled());
     const dialog = document.querySelector('[role="dialog"]');
     if (!dialog) throw new Error("Missing create task dialog");
-    expect(dialog.querySelector("input")?.value).toBe(action);
+    expect(dialog.querySelector("textarea")?.value).toBe(action);
     expect(dialog.textContent).toContain("Client meeting notes");
     expect(findButton(dialog, "Create task").disabled).toBe(true);
 
@@ -194,10 +194,10 @@ it("creates a linked task from selected note text and stays in the note after sa
     await act(async () => findButton(container, "View task").click());
     expect(router.push).toHaveBeenCalledWith(`/kanban?board=${boardId}&card=${cards[0]._id}`);
 
-    const title = container.querySelector<HTMLInputElement>('input[placeholder="Untitled"]');
-    if (!title) throw new Error("Missing title input");
+    const title = container.querySelector<HTMLTextAreaElement>('textarea[placeholder="Untitled"]');
+    if (!title) throw new Error("Missing title field");
     await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(title, "");
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(title, "");
       title.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await act(async () => {

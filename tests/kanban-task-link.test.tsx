@@ -64,7 +64,7 @@ it("opens the requested task as soon as its board loads and lets the reader dism
     ));
     const dialog = document.querySelector('[role="dialog"]');
     expect(dialog?.textContent).toContain("Task details");
-    expect(dialog?.querySelector("input")?.value).toBe("Send the revised mockup");
+    expect(dialog?.querySelector("textarea")?.value).toBe("Send the revised mockup");
     const close = dialog?.querySelector<HTMLButtonElement>('[aria-label="Close task details"]');
     expect(close).toBeDefined();
     await act(async () => close?.click());

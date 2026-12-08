@@ -1449,6 +1449,12 @@
   .stepPreview {
     height: 250px;
   }
+  .stepPreview:has(.compactNote) {
+    height: auto;
+  }
+  .stepPreview:has(.compactCanvas) {
+    height: 330px;
+  }
   .compactNote .noteBody {
     padding: 15px 20px;
   }
@@ -1466,6 +1472,7 @@
   }
   .compactCanvas .sticky ul {
     font-size: 8px;
+    padding-left: 10px;
   }
   .compactCanvas .sticky img {
     height: 40px;
@@ -1600,8 +1607,11 @@
     gap: 16px;
   }
   .footer nav {
-    gap: 25px;
+    gap: 0 25px;
     flex-wrap: wrap;
+  }
+  .footer nav a {
+    padding-block: 11px;
   }
   .footerBottom {
     flex-direction: column;

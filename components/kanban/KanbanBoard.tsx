@@ -34,11 +34,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { stripHtmlToText } from "@/lib/html-utils";
+import { cn } from "@/lib/utils";
 
 import { KanbanColumn } from "./KanbanColumn";
 import { KanbanCardModal } from "./KanbanCardModal";
 import { MobileColumnPicker } from "./MobileColumnPicker";
 import { KanbanDropdown } from "./KanbanDropdown";
+import { KanbanTitleField } from "./KanbanTitleField";
 import styles from "./Kanban.module.css";
 
 interface KanbanBoardProps {
@@ -207,62 +209,65 @@ export function KanbanBoard({
   }
   return (
     <div className={`flex h-full min-h-0 min-w-0 flex-col overflow-hidden ${styles.surface}`}>
-      <header className="space-y-3 border-b bg-background px-3 py-3 sm:px-5">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <Button asChild variant="ghost" size="sm" className="px-2">
+      <header className="@container border-b bg-background px-3 py-2 sm:px-5 sm:py-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <Button asChild variant="ghost" size="sm" className="h-10 px-2 @lg:h-8">
             <Link href="/notes">
               <ArrowLeft size={14} />
-              <span className="hidden sm:inline">Back to notes</span>
-              <span className="sm:hidden">Notes</span>
+              <span className="hidden @lg:inline">Back to notes</span>
+              <span className="@lg:hidden">Notes</span>
             </Link>
           </Button>
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8"
+            className="size-10 @lg:size-8"
             aria-label="Choose boards"
             aria-expanded={sidebarOpen}
             onClick={onToggleSidebar}
           >
             <PanelLeft size={16} />
           </Button>
-          {editing ? (
-            <Input
-              aria-label="Board title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              autoFocus
-              className="h-8 max-w-[260px]"
-              onKeyDown={(e) => {
-                if (e.key === "Escape") setEditing(false);
-                if (e.key === "Enter") {
+          <div className="order-last min-w-0 basis-full @lg:order-none @lg:flex-1 @lg:basis-0">
+            {editing ? (
+              <KanbanTitleField
+                aria-label="Board title"
+                value={title}
+                onValueChange={setTitle}
+                autoFocus
+                className="px-2 text-lg font-semibold tracking-tight @lg:py-1"
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setEditing(false);
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    setEditing(false);
+                    if (title.trim())
+                      void run(() =>
+                        updateBoard({ id: board._id, title: title.trim() }),
+                      );
+                  }
+                }}
+                onBlur={() => {
                   setEditing(false);
-                  if (title.trim())
+                  if (title.trim() && title.trim() !== board.title)
                     void run(() =>
                       updateBoard({ id: board._id, title: title.trim() }),
                     );
-                }
-              }}
-              onBlur={() => {
-                setEditing(false);
-                if (title.trim() && title.trim() !== board.title)
-                  void run(() =>
-                    updateBoard({ id: board._id, title: title.trim() }),
-                  );
-              }}
-            />
-          ) : (
-            <button
-              className="min-w-0 max-w-[220px] truncate text-left text-lg font-semibold tracking-tight"
-              aria-label="Rename board"
-              onClick={() => {
-                setTitle(board.title);
-                setEditing(true);
-              }}
-            >
-              {board.title}
-            </button>
-          )}
+                }}
+              />
+            ) : (
+              <button
+                className="min-h-10 w-full rounded-md px-2 py-1.5 text-left text-lg font-semibold leading-6 tracking-tight [overflow-wrap:anywhere] @lg:w-auto @lg:min-h-8 @lg:py-1"
+                aria-label="Rename board"
+                onClick={() => {
+                  setTitle(board.title);
+                  setEditing(true);
+                }}
+              >
+                {board.title}
+              </button>
+            )}
+          </div>
           <div className="ml-auto flex items-center gap-2">
             <SaveStatus
               status={failed ? "error" : pending ? "saving" : "saved"}
@@ -275,7 +280,7 @@ export function KanbanBoard({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-8 w-8"
+                  className="size-10 @lg:size-8"
                   aria-label="Board options"
                 >
                   <MoreHorizontal size={16} />
@@ -313,46 +318,48 @@ export function KanbanBoard({
             </DropdownMenu>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="relative min-w-[140px] flex-1 sm:max-w-[300px]">
+        <div className="mt-1 flex flex-wrap items-center gap-2 pb-1 @lg:mt-3 @lg:flex-nowrap @lg:pb-0">
+          <label className="relative basis-full @lg:max-w-[300px] @lg:flex-1 @lg:basis-0">
             <Search
               size={14}
-              className="absolute left-2.5 top-2.5 text-muted-foreground"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
             />
             <Input
               aria-label="Search tasks"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Find a task..."
-              className="h-9 pl-8 text-xs"
+              className="h-10 pl-9 text-base @lg:h-9 @lg:text-xs"
             />
           </label>
-          <KanbanDropdown
-            label="Filter tasks by tag"
-            value={tag}
-            onChange={setTag}
-            options={[{ value: "", label: "All tags" }, ...tags.map((item) => ({ value: item._id, label: item.name }))]}
-          />
-          <KanbanDropdown
-            label="Filter tasks by due date"
-            value={due}
-            onChange={setDue}
-            options={[
-              { value: "all", label: "Any due date" },
-              { value: "overdue", label: "Overdue" },
-              { value: "today", label: "Due today" },
-              { value: "upcoming", label: "Upcoming" },
-            ]}
-          />
-          <span className="ml-auto text-xs text-muted-foreground">
+          <div className={cn("-m-1 flex min-w-0 flex-1 gap-2 overflow-x-auto p-1 @lg:flex-none", styles.filters)}>
+            <KanbanDropdown
+              label="Filter tasks by tag"
+              value={tag}
+              onChange={setTag}
+              options={[{ value: "", label: "All tags" }, ...tags.map((item) => ({ value: item._id, label: item.name }))]}
+            />
+            <KanbanDropdown
+              label="Filter tasks by due date"
+              value={due}
+              onChange={setDue}
+              options={[
+                { value: "all", label: "Any due date" },
+                { value: "overdue", label: "Overdue" },
+                { value: "today", label: "Due today" },
+                { value: "upcoming", label: "Upcoming" },
+              ]}
+            />
+          </div>
+          <span className="ml-auto shrink-0 pl-1 text-xs tabular-nums text-muted-foreground">
             {cards?.filter(visible).length ?? 0} tasks
           </span>
         </div>
         {filtering && (
-          <p className="text-xs text-muted-foreground">
+          <p className="mt-1 text-xs text-muted-foreground @lg:mt-3">
             Move tasks using their Move button while filtering.{" "}
             <button
-              className="text-primary underline"
+              className="py-1.5 text-primary underline @lg:py-0"
               onClick={() => {
                 setQuery("");
                 setTag("");
@@ -379,7 +386,8 @@ export function KanbanBoard({
               <div
                 ref={provided.innerRef}
                 {...provided.droppableProps}
-                className="flex flex-1 items-start gap-4 overflow-x-auto overflow-y-hidden bg-muted/15 p-4 sm:p-5"
+                // No scroll snapping: dragging between columns on a phone needs the board to rest partway.
+                className="flex min-h-0 flex-1 items-start gap-3 overflow-x-auto overflow-y-hidden bg-muted/15 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:gap-4 sm:p-5 sm:pb-[max(1.25rem,env(safe-area-inset-bottom))]"
               >
                 {columns.map((column, index) => (
                   <Draggable
@@ -456,7 +464,7 @@ export function KanbanBoard({
                   ) : (
                     <Button
                       variant="outline"
-                      className="w-full justify-start border-dashed text-muted-foreground"
+                      className="h-11 w-full justify-start border-dashed text-muted-foreground sm:h-9"
                       onClick={() => setAdding(true)}
                     >
                       <Plus size={15} />
