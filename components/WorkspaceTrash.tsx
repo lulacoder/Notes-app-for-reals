@@ -61,14 +61,14 @@ export function WorkspaceTrash() {
   return (
     <div className="flex flex-1 min-w-0 flex-col overflow-hidden bg-background">
       <header className="flex flex-wrap items-center gap-3 border-b p-4">
-        <Button asChild variant="ghost" size="sm">
+        <Button asChild variant="ghost" size="sm" className="max-sm:h-10">
           <Link href="/notes"><ArrowLeft size={15} /> Back to notes</Link>
         </Button>
         <h1 className="flex items-center gap-2 text-lg font-semibold"><Trash2 size={18} /> Recently deleted</h1>
       </header>
       <nav aria-label="Deleted items" className="flex gap-1 overflow-x-auto border-b p-3">
         {(["notes", "canvases", "boards", "cards"] satisfies Kind[]).map((item) => (
-          <Button key={item} variant={kind === item ? "secondary" : "ghost"} size="sm" aria-pressed={kind === item} onClick={() => setKind(item)}>
+          <Button key={item} variant={kind === item ? "secondary" : "ghost"} size="sm" className="max-sm:h-10" aria-pressed={kind === item} onClick={() => setKind(item)}>
             {item[0].toUpperCase() + item.slice(1)}
           </Button>
         ))}
@@ -80,22 +80,22 @@ export function WorkspaceTrash() {
           </p>
           {records === undefined ? <p role="status">Loading deleted items...</p> : (
             <TrashGroups<TrashedItem> items={records} kind={kind} renderItem={(record) => (
-              <li className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4" key={record._id}>
+              <li className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-3 sm:p-4" key={record._id}>
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{record.title || "Untitled"}</p>
+                  <p className="text-sm font-medium wrap-anywhere">{record.title || "Untitled"}</p>
                   {record.deletedAt && <p className="mt-1 text-xs text-muted-foreground">Deleted {getRelativeTime(record.deletedAt)}</p>}
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
-                      <Button variant="outline" size="sm" disabled={pending !== null} aria-label={`Restore ${record.title || "Untitled"}`}>
+                      <Button variant="outline" size="sm" className="max-sm:h-10" disabled={pending !== null} aria-label={`Restore ${record.title || "Untitled"}`}>
                         <RotateCcw size={14} /> {pending?.id === record._id && pending.action === "restore" ? "Restoring..." : "Restore"}
                       </Button>
                     </AlertDialogTrigger>
                     <AlertDialogContent>
                       <AlertDialogHeader>
                         <AlertDialogTitle>Restore this {kind.slice(0, -1)}?</AlertDialogTitle>
-                        <AlertDialogDescription>&quot;{record.title || "Untitled"}&quot; will be restored to your workspace.</AlertDialogDescription>
+                        <AlertDialogDescription className="wrap-anywhere">&quot;{record.title || "Untitled"}&quot; will be restored to your workspace.</AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
@@ -106,14 +106,14 @@ export function WorkspaceTrash() {
                   {kind !== "cards" && (
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
-                        <Button variant="destructive" size="sm" disabled={pending !== null} aria-label={`Delete ${record.title || "Untitled"} permanently`}>
+                        <Button variant="destructive" size="sm" className="max-sm:h-10" disabled={pending !== null} aria-label={`Delete ${record.title || "Untitled"} permanently`}>
                           <Trash2 size={14} /> {pending?.id === record._id && pending.action === "delete" ? "Deleting..." : "Delete permanently"}
                         </Button>
                       </AlertDialogTrigger>
                       <AlertDialogContent>
                         <AlertDialogHeader>
                           <AlertDialogTitle>Delete {kind === "boards" ? "board" : "canvas"} permanently?</AlertDialogTitle>
-                          <AlertDialogDescription>
+                          <AlertDialogDescription className="wrap-anywhere">
                             &quot;{record.title || "Untitled"}&quot; will be permanently deleted.
                             {kind === "boards" ? " All its columns and tasks will also be deleted." : " Its unshared uploaded files will also be deleted."}
                             {" "}This cannot be undone.

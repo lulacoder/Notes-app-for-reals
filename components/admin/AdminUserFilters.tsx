@@ -33,10 +33,10 @@ export function AdminUserFilters({ search, role, sort, onSearchChange, onRoleCha
           placeholder="Search users..."
           value={search}
           onChange={(event) => onSearchChange(event.target.value)}
-          className="bg-background pl-9 pr-9 shadow-none"
+          className={cn("bg-background pl-9 shadow-none", search && "pr-9")}
         />
         {search && (
-          <Button variant="ghost" size="icon-sm" className="absolute right-0.5 top-0.5" aria-label="Clear search" onClick={() => onSearchChange("")}>
+          <Button variant="ghost" size="icon-sm" className="absolute right-0.5 top-0.5 max-sm:right-0 max-sm:top-0 max-sm:size-9" aria-label="Clear search" onClick={() => onSearchChange("")}>
             <X className="size-3.5" />
           </Button>
         )}
@@ -64,7 +64,7 @@ export function AdminUserFilters({ search, role, sort, onSearchChange, onRoleCha
             size="sm"
             aria-pressed={role === filter.value}
             onClick={() => onRoleChange(filter.value)}
-            className={cn("flex-1 text-xs sm:flex-none sm:px-4", role === filter.value ? "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary" : "text-muted-foreground")}
+            className={cn("flex-1 text-xs max-sm:h-10 max-sm:px-1 sm:flex-none sm:px-4", role === filter.value ? "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary" : "text-muted-foreground")}
           >
             {filter.label}
           </Button>

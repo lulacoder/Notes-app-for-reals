@@ -36,10 +36,10 @@ export function TrashGroups<T extends TrashItem>({ items, kind, renderItem }: Tr
           <h2 className="text-xl font-semibold tracking-tight">Deleted {kind} <span className="text-sm font-normal text-muted-foreground">({items.length})</span></h2>
           <p className="mt-1 text-sm text-muted-foreground">Find and restore items from your workspace.</p>
         </div>
-        {items.length > 0 && <div className="flex flex-wrap gap-2">
-          <div className="relative">
+        {items.length > 0 && <div className="flex w-full gap-2 sm:w-auto">
+          <div className="relative min-w-0 flex-1 sm:flex-none">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <input aria-label={`Search deleted ${kind}`} value={search} onChange={(event) => setSearch(event.target.value)} placeholder={`Search ${kind}...`} className="h-9 w-48 rounded-md border bg-background pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+            <input aria-label={`Search deleted ${kind}`} value={search} onChange={(event) => setSearch(event.target.value)} placeholder={`Search ${kind}...`} className="h-9 w-full rounded-md border bg-background pl-9 pr-3 text-base sm:w-48 sm:text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
           </div>
           <KanbanDropdown
             label="Sort by deletion date"
@@ -61,9 +61,10 @@ export function TrashGroups<T extends TrashItem>({ items, kind, renderItem }: Tr
       ) : filtered.length === 0 ? (
         <p className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">No deleted {kind} match your search.</p>
       ) : groups.filter((group) => group.items.length > 0).sort((a, b) => order === "oldest" ? a.label.localeCompare(b.label) : b.label.localeCompare(a.label)).map((group) => (
-        <section key={group.label} className="rounded-xl border bg-muted/30 p-4">
+        <section key={group.label} className="rounded-xl border bg-muted/30 p-3 sm:p-4">
           <h3 className="mb-3 text-sm font-semibold">{group.label} <span className="ml-1 text-muted-foreground">{group.items.length}</span></h3>
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{group.items.map(renderItem)}</ul>
+          {/* grid-cols-1, unlike an implicit column, lets long titles wrap instead of widening the cards. */}
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{group.items.map(renderItem)}</ul>
         </section>
       ))}
     </div>

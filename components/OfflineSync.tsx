@@ -77,9 +77,9 @@ export function OfflineSync({ owner }: { owner: string }) {
   }
   if (conflict)
     return (
-      <section role="alert" className="border-b bg-background p-3 text-sm">
-        <div className="flex items-center gap-2">
-          <strong className="min-w-0 flex-1 truncate">{conflict.draft.text.title || "Untitled"}</strong>
+      <section role="alert" className="max-h-[70dvh] shrink-0 overflow-y-auto border-b bg-background p-3 text-sm">
+        <div className="flex items-start gap-2">
+          <strong className="min-w-0 flex-1 py-1.5 wrap-anywhere">{conflict.draft.text.title || "Untitled"}</strong>
           {conflicts.length > 1 && (
             <div className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
               <span aria-live="polite">
@@ -88,7 +88,7 @@ export function OfflineSync({ owner }: { owner: string }) {
               <Button
                 size="icon"
                 variant="ghost"
-                className="size-7"
+                className="size-9"
                 aria-label="Previous note to review"
                 disabled={current === 0}
                 onClick={() => setConflictIndex(current - 1)}
@@ -98,7 +98,7 @@ export function OfflineSync({ owner }: { owner: string }) {
               <Button
                 size="icon"
                 variant="ghost"
-                className="size-7"
+                className="size-9"
                 aria-label="Next note to review"
                 disabled={current === conflicts.length - 1}
                 onClick={() => setConflictIndex(current + 1)}
@@ -114,27 +114,27 @@ export function OfflineSync({ owner }: { owner: string }) {
             : "This note is no longer available. You can copy your offline writing here."}
         </p>
         <details>
-          <summary>Review offline writing</summary>
-          <p className="max-h-48 overflow-auto whitespace-pre-wrap">
+          <summary className="py-2">Review offline writing</summary>
+          <p className="max-h-48 overflow-auto whitespace-pre-wrap wrap-anywhere">
             {stripHtmlToText(conflict.draft.text.content)}
           </p>
         </details>
         {conflict.remote && (
           <details>
-            <summary>Review synced writing</summary>
-            <strong>{conflict.remote.title}</strong>
-            <p className="max-h-48 overflow-auto whitespace-pre-wrap">
+            <summary className="py-2">Review synced writing</summary>
+            <strong className="wrap-anywhere">{conflict.remote.title}</strong>
+            <p className="max-h-48 overflow-auto whitespace-pre-wrap wrap-anywhere">
               {stripHtmlToText(conflict.remote.content)}
             </p>
           </details>
         )}
         <div className="mt-2 flex flex-wrap gap-2">
           {conflict.remote && (
-            <Button size="sm" onClick={() => void resolve(true)}>
+            <Button size="sm" className="max-sm:h-10" onClick={() => void resolve(true)}>
               Keep offline version
             </Button>
           )}
-          <Button size="sm" variant="outline" onClick={() => void resolve(false)}>
+          <Button size="sm" variant="outline" className="max-sm:h-10" onClick={() => void resolve(false)}>
             {conflict.remote ? "Use synced version" : "Discard recovered draft"}
           </Button>
         </div>

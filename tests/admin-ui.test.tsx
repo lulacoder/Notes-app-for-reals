@@ -24,6 +24,8 @@ vi.mock("@/components/ui/toast-notification", () => ({
 }));
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+const scrollIntoView = vi.fn();
+let narrowScreen = false;
 let root: Root;
 let container: HTMLDivElement;
 let users: AdminUser[] | undefined;
@@ -56,10 +58,11 @@ async function selectAccount(name: string) {
 }
 
 async function fill(selector: string, value: string) {
-  const input = document.querySelector<HTMLInputElement>(selector);
+  const input = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector);
   if (!input) throw new Error(`Missing input: ${selector}`);
+  const prototype = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
+    Object.getOwnPropertyDescriptor(prototype, "value")?.set?.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
@@ -110,6 +113,9 @@ beforeEach(() => {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
+  narrowScreen = false;
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.startsWith("(max-width") && narrowScreen }));
+  Element.prototype.scrollIntoView = scrollIntoView;
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
 });
 
@@ -133,6 +139,25 @@ it("selects accounts and follows live changes and deletions without keeping a st
   await render();
   expect(details().textContent).toContain("Maya Chen");
   expect(details().textContent).not.toContain("Hana Ali");
+});
+
+it("takes a narrow screen to the chosen account's details and back to its row", async () => {
+  await render();
+  await selectAccount("Hana Ali");
+  expect(scrollIntoView).not.toHaveBeenCalled();
+  narrowScreen = true;
+  await selectAccount("Alex Morgan");
+  expect(scrollIntoView.mock.contexts.at(-1)).toBe(details());
+  await act(async () => button("Back to accounts", details()).click());
+  expect(scrollIntoView).toHaveBeenCalledTimes(2);
+  expect(document.activeElement?.getAttribute("aria-label")).toBe("View account for Alex Morgan");
+});
+
+it("shows every account column in a labelled table that keyboards can scroll", async () => {
+  await render();
+  const region = container.querySelector<HTMLElement>('[role="region"][aria-label="User accounts table"]');
+  expect(region?.tabIndex).toBe(0);
+  expect([...region?.querySelectorAll("th") ?? []].map((heading) => heading.textContent)).toEqual(["Account", "Status", "Role", "Joined", "Actions"]);
 });
 
 it("searches, filters active admins consistently, and clears the pane when nothing matches", async () => {
@@ -198,9 +223,9 @@ it("chooses a new account's role inside the dialog without submitting the form e
   await fill("#create-name", "New admin");
   await fill("#create-email", "new@example.com");
   await fill("#create-password", "secure-test-password");
-  await choose("New user role", "Admin (Full Management Privileges)");
+  await choose("New user role", "Admin (full access)");
   expect(mocks.mutate).not.toHaveBeenCalled();
-  expect(dropdown("New user role").textContent).toBe("Admin (Full Management Privileges)");
+  expect(dropdown("New user role").textContent).toBe("Admin (full access)");
   await act(async () => button("Create account").click());
   expect(mocks.mutate).toHaveBeenCalledWith("admin:createUser", {
     name: "New admin", email: "new@example.com", password: "secure-test-password", role: "admin",

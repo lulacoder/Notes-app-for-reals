@@ -72,14 +72,14 @@ export function TrashView() {
         <div className="flex justify-end border-b px-4 py-3">
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button variant="destructive" size="sm">
+                <Button variant="destructive" size="sm" className="max-sm:h-10">
                   Delete all notes
                 </Button>
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
                   <AlertDialogTitle>Delete all notes permanently?</AlertDialogTitle>
-                  <AlertDialogDescription>
+                  <AlertDialogDescription className="wrap-anywhere">
                     This will permanently delete all {trash.length} notes in the trash.
                     This action cannot be undone.
                   </AlertDialogDescription>
@@ -88,7 +88,7 @@ export function TrashView() {
                   <AlertDialogCancel>Cancel</AlertDialogCancel>
                   <AlertDialogAction
                     onClick={handleEmptyTrash}
-                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                    className="bg-destructive text-white hover:bg-destructive/90"
                   >
                     Delete all notes
                   </AlertDialogAction>
@@ -103,12 +103,12 @@ export function TrashView() {
           renderItem={(note) => {
               const daysLeft = getDaysLeft(note.deletedAt || 0);
               return (
-                <li key={note._id} className="rounded-lg border bg-card p-3 transition-colors hover:bg-accent/50">
+                <li key={note._id} className="min-w-0 rounded-lg border bg-card p-3 transition-colors hover:bg-accent/50">
                   <div className="flex items-start gap-3">
-                    <FileText className="h-5 w-5 mt-0.5 text-muted-foreground" />
+                    <FileText className="h-5 w-5 mt-0.5 shrink-0 text-muted-foreground" />
                     <div className="flex-1 min-w-0">
-                      <div className="font-medium truncate">{note.title || "Untitled"}</div>
-                      <div className="text-xs text-muted-foreground mt-1 flex items-center gap-2">
+                      <div className="font-medium wrap-anywhere">{note.title || "Untitled"}</div>
+                      <div className="text-xs text-muted-foreground mt-1 flex flex-wrap items-center gap-x-2">
                         <span>Deleted {getRelativeTime(note.deletedAt || 0)}</span>
                         <span className="text-amber-500">
                           <Clock className="h-3 w-3 inline mr-1" />
@@ -116,17 +116,17 @@ export function TrashView() {
                         </span>
                       </div>
                     </div>
-                    <div className="flex items-center gap-1">
+                    <div className="-mr-1 -mt-2 flex shrink-0 items-center sm:mr-0 sm:mt-0 sm:gap-1">
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
-                          <Button variant="ghost" size="sm" title="Restore" aria-label={`Restore ${note.title || "Untitled"}`}>
+                          <Button variant="ghost" size="sm" className="max-sm:size-10" title="Restore" aria-label={`Restore ${note.title || "Untitled"}`}>
                             <RotateCcw className="h-4 w-4" />
                           </Button>
                         </AlertDialogTrigger>
                         <AlertDialogContent>
                           <AlertDialogHeader>
                             <AlertDialogTitle>Restore this note?</AlertDialogTitle>
-                            <AlertDialogDescription>
+                            <AlertDialogDescription className="wrap-anywhere">
                               &quot;{note.title || "Untitled"}&quot; will be restored to your notes.
                             </AlertDialogDescription>
                           </AlertDialogHeader>
@@ -138,14 +138,14 @@ export function TrashView() {
                       </AlertDialog>
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
-                          <Button variant="ghost" size="sm" title="Delete permanently" aria-label={`Delete ${note.title || "Untitled"} permanently`}>
+                          <Button variant="ghost" size="sm" className="max-sm:size-10" title="Delete permanently" aria-label={`Delete ${note.title || "Untitled"} permanently`}>
                             <Trash2 className="h-4 w-4 text-destructive" />
                           </Button>
                         </AlertDialogTrigger>
                         <AlertDialogContent>
                           <AlertDialogHeader>
                             <AlertDialogTitle>Delete permanently?</AlertDialogTitle>
-                            <AlertDialogDescription>
+                            <AlertDialogDescription className="wrap-anywhere">
                               This will permanently delete &quot;{note.title || "Untitled"}&quot;.
                               This action cannot be undone.
                             </AlertDialogDescription>
@@ -154,7 +154,7 @@ export function TrashView() {
                             <AlertDialogCancel>Cancel</AlertDialogCancel>
                             <AlertDialogAction
                               onClick={() => handlePermanentDelete(note._id)}
-                              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                              className="bg-destructive text-white hover:bg-destructive/90"
                             >
                               Delete Forever
                             </AlertDialogAction>

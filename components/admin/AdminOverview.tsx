@@ -56,7 +56,7 @@ export function AdminDeploymentSummary({ stats, isSeeding, onSeed }: AdminDeploy
           </div>
         ))}
       </dl>
-      <Button variant="outline" size="sm" onClick={onSeed} disabled={isSeeding}>
+      <Button variant="outline" size="sm" className="max-sm:h-10 max-sm:w-full" onClick={onSeed} disabled={isSeeding}>
         {isSeeding ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
         {isSeeding ? "Seeding..." : "Seed demo data"}
       </Button>
