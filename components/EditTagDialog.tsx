@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast-notification";
+import { tagColorProps } from "@/lib/tag-color";
 import { cn } from "@/lib/utils";
 
 interface EditTagDialogProps {
@@ -21,6 +22,10 @@ interface EditTagDialogProps {
 export function EditTagDialog({ tag, colors, onClose }: EditTagDialogProps) {
   const [name, setName] = useState(tag.name);
   const [color, setColor] = useState(tag.color);
+  // Keep a color that is not in the palette available to switch back to.
+  const options = colors.some((option) => option.value === tag.color)
+    ? colors
+    : [{ name: "Current color", value: tag.color }, ...colors];
   const [saving, setSaving] = useState(false);
   const updateTag = useMutation(api.tags.updateTag);
   const { error } = useToast();
@@ -54,16 +59,22 @@ export function EditTagDialog({ tag, colors, onClose }: EditTagDialogProps) {
           </div>
           <fieldset disabled={saving} className="space-y-2">
             <legend className="mb-2 text-sm font-medium">Color</legend>
-            <div className="flex flex-wrap gap-2">
-              {colors.map((option) => (
+            <div className="grid grid-cols-8">
+              {options.map((option) => (
                 <button
                   key={option.value}
                   type="button"
                   aria-label={option.name}
                   aria-pressed={color === option.value}
-                  className={cn("size-7 rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring", option.value, color === option.value && "ring-2 ring-ring ring-offset-2 ring-offset-background")}
+                  title={option.name}
+                  className="flex h-10 items-center justify-center rounded-lg"
                   onClick={() => setColor(option.value)}
-                />
+                >
+                  <span
+                    style={tagColorProps(option.value).style}
+                    className={cn("size-7 rounded-full", tagColorProps(option.value).className, color === option.value && "ring-2 ring-ring ring-offset-2 ring-offset-background")}
+                  />
+                </button>
               ))}
             </div>
           </fieldset>
