@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, CloudOff, FileText } from "lucide-react";
-import { RichTextEditor } from "@/components/editor/RichTextEditor";
+import { RichTextEditor, type RichTextEditorRef } from "@/components/editor/RichTextEditor";
+import { TitleTextarea } from "@/components/editor/TitleTextarea";
 import { Brand } from "@/components/marketing/Brand";
 import type { Id } from "@/convex/_generated/dataModel";
 import {
@@ -31,6 +32,7 @@ export default function OfflinePage() {
   const pending = useRef(Promise.resolve());
   const writeFailed = useRef(false);
   const opened = useRef<OpenNote | undefined>(undefined);
+  const editor = useRef<RichTextEditorRef>(null);
 
   useEffect(() => {
     let alive = true;
@@ -158,7 +160,7 @@ export default function OfflinePage() {
             <a
               href="/offline"
               aria-label="All offline notes"
-              className="-ml-2 rounded-md p-2 text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="-ml-3 grid size-10 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
             >
               <ArrowLeft className="size-4" />
             </a>
@@ -171,32 +173,35 @@ export default function OfflinePage() {
         </span>
       </header>
       {open ? (
-        <>
-          <div className="flex items-center gap-2 pt-4">
-            <input
+        // Phones scroll the title away with the note. Larger screens keep it in place.
+        <div className="-mx-4 min-h-0 flex-1 overflow-y-auto md:mx-0 md:flex md:flex-col md:overflow-hidden">
+          <div className="space-y-1 px-4 pt-3 pb-2 sm:px-6 md:flex md:items-start md:gap-3 md:space-y-0 md:px-0 md:pt-4 md:pb-0">
+            <TitleTextarea
               aria-label="Note title"
               placeholder="Untitled"
-              className="min-w-0 flex-1 border-none bg-transparent text-xl font-bold tracking-tight outline-none placeholder:text-muted-foreground/50 sm:text-2xl"
+              className="min-w-0 border-none text-2xl leading-tight font-bold tracking-tight outline-none placeholder:text-muted-foreground/50 md:flex-1"
               value={open.text.title}
-              onChange={(event) => change({ title: event.target.value })}
+              onValueChange={(title) => change({ title })}
+              onEnter={() => editor.current?.focus()}
             />
             <p
               role="status"
               className={cn(
-                "shrink-0 text-xs",
-                storageFailed ? "text-destructive" : "whitespace-nowrap text-muted-foreground",
+                "text-xs md:mt-2 md:max-w-60 md:shrink-0",
+                storageFailed ? "text-destructive" : "text-muted-foreground",
               )}
             >
               {message}
             </p>
           </div>
-          <div className="min-h-0 flex-1 py-3">
+          <div className="md:min-h-0 md:flex-1 md:py-3">
             <RichTextEditor
+              ref={editor}
               content={open.text.content}
               onChange={(content) => change({ content })}
             />
           </div>
-        </>
+        </div>
       ) : (
         <section className="min-h-0 flex-1 overflow-auto py-4">
           <h1 className="px-2 text-sm font-medium text-muted-foreground">Notes on this device</h1>
@@ -217,29 +222,29 @@ export default function OfflinePage() {
                 <li key={note._id}>
                   {readable ? (
                     <a
-                      className="flex items-center justify-between gap-3 rounded-md px-2 py-2.5 hover:bg-accent"
+                      className="flex flex-col justify-between gap-x-3 rounded-md px-2 py-2.5 hover:bg-accent sm:flex-row sm:items-center"
                       href={`/offline?note=${note._id}`}
                     >
-                      <span className="flex min-w-0 items-center gap-2 font-medium">
-                        <FileText className="size-4 shrink-0 text-muted-foreground" />
-                        <span className="truncate">{title}</span>
+                      <span className="flex min-w-0 items-start gap-2 font-medium">
+                        <FileText className="mt-1 size-4 shrink-0 text-muted-foreground" />
+                        <span className="line-clamp-2 wrap-anywhere">{title}</span>
                       </span>
                       {draft && (
-                        <span className="shrink-0 text-xs text-muted-foreground">
+                        <span className="shrink-0 text-xs text-muted-foreground max-sm:pl-6">
                           Edited offline {getRelativeTime(draft.updated)}
                         </span>
                       )}
                     </a>
                   ) : (
                     <div
-                      className="flex items-center justify-between gap-3 px-2 py-2.5 text-muted-foreground"
+                      className="flex flex-col justify-between gap-x-3 px-2 py-2.5 text-muted-foreground sm:flex-row sm:items-center"
                       title="Open this note online once to read it offline"
                     >
-                      <span className="flex min-w-0 items-center gap-2">
-                        <FileText className="size-4 shrink-0" />
-                        <span className="truncate">{title}</span>
+                      <span className="flex min-w-0 items-start gap-2">
+                        <FileText className="mt-1 size-4 shrink-0" />
+                        <span className="line-clamp-2 wrap-anywhere">{title}</span>
                       </span>
-                      <span className="shrink-0 text-xs">Needs connection</span>
+                      <span className="shrink-0 text-xs max-sm:pl-6">Needs connection</span>
                     </div>
                   )}
                 </li>

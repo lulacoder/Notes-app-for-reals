@@ -7,6 +7,7 @@ import { describeShape, shapeLabel, type Shape } from "@/lib/canvas/model";
 import type { CanvasEngine } from "@/lib/canvas/engine";
 import { useCanvas } from "@/lib/canvas/use-canvas";
 import { modifierLabel, optionLabel, useKeyboardPlatform } from "@/lib/use-keyboard-platform";
+import { cn } from "@/lib/utils";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -20,6 +21,7 @@ import {
 } from "@/components/ui/alert-dialog";
 
 const MAX_RESULTS = 60;
+const LARGE_CLOSE = "[&>[data-slot=dialog-close]]:right-2.5 [&>[data-slot=dialog-close]]:top-2.5 [&>[data-slot=dialog-close]]:grid [&>[data-slot=dialog-close]]:size-10 [&>[data-slot=dialog-close]]:place-items-center";
 
 export type CanvasDialog = "notes" | "find" | "shortcuts" | "clear";
 
@@ -104,8 +106,15 @@ interface PaletteProps {
 function Palette({ open, onOpenChange, title, description, children }: PaletteProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-lg">
-        <div className="px-5 pb-2 pt-5">
+      <DialogContent
+        className={cn(
+          "gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-lg",
+          // Start near the top on phones, above the keyboard.
+          "max-sm:top-[max(1rem,env(safe-area-inset-top,0px))] max-sm:translate-y-0",
+          LARGE_CLOSE,
+        )}
+      >
+        <div className="px-5 pb-2 pt-5 pr-12">
           <DialogTitle className="text-base">{title}</DialogTitle>
           <DialogDescription className="mt-1.5">{description}</DialogDescription>
         </div>
@@ -137,7 +146,7 @@ function NoteResults({ notes, query, onSelect }: { notes: CanvasNote[]; query: s
       <CommandItem key={note._id} value={note._id} onSelect={() => onSelect(note)} className="gap-3 rounded-lg px-3 py-2.5">
         <FileText className="size-4 text-primary" />
         <span className="min-w-0">
-          <span className="block truncate font-medium">{note.title || "Untitled"}</span>
+          <span className="line-clamp-2 font-medium wrap-anywhere">{note.title || "Untitled"}</span>
           <span className="block truncate text-xs text-muted-foreground">{note.searchText.slice(0, 90)}</span>
         </span>
       </CommandItem>
@@ -167,7 +176,7 @@ function ShapeResults({ engine, query, onSelect }: { engine: CanvasEngine; query
     return (
       <CommandItem key={shape.id} value={shape.id} onSelect={() => onSelect(shape.id)} className="gap-3 rounded-lg px-3 py-2.5">
         <Icon className="size-4 text-primary" />
-        <span className="min-w-0 truncate">{label || kind}</span>
+        <span className="line-clamp-2 min-w-0 wrap-anywhere">{label || kind}</span>
         {label && <span className="ml-auto shrink-0 text-xs text-muted-foreground">{kind}</span>}
       </CommandItem>
     );
@@ -217,7 +226,7 @@ function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: 
   ];
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto rounded-2xl sm:max-w-3xl">
+      <DialogContent className={cn("max-h-[85dvh] overflow-y-auto rounded-2xl sm:max-w-3xl", LARGE_CLOSE)}>
         <DialogTitle>Canvas shortcuts</DialogTitle>
         <DialogDescription className="sr-only">Keyboard and pointer shortcuts for the canvas.</DialogDescription>
         <div className="grid gap-6 sm:grid-cols-3">

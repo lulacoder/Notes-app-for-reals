@@ -226,11 +226,11 @@ export function CanvasEditor({ canvasId, initialCanvas, title, actions, menuItem
       <SelectionStatus engine={engine} />
 
       <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-3">
-        {title ? <div className={cn(SURFACE, "pointer-events-auto flex h-11 min-w-0 flex-1 items-center px-1 @lg:max-w-sm @lg:flex-none")}>{title}</div> : <span />}
+        {title ? <div className={cn(SURFACE, "pointer-events-auto flex min-h-11 min-w-0 flex-1 items-center px-1 py-0.5 @lg:max-w-sm @lg:flex-none")}>{title}</div> : <span />}
         <span className={cn("pointer-events-auto flex h-11 items-center @3xl:ml-auto", doc.status !== "error" && "hidden @3xl:flex")}>
           <SaveStatus status={doc.status} retry={doc.retry} quiet />
         </span>
-        <div className={cn(SURFACE, "pointer-events-auto flex h-11 items-center gap-0.5 px-1")}>
+        <div className={cn(SURFACE, "pointer-events-auto flex h-11 shrink-0 items-center gap-0.5 px-1")}>
           <HistoryButtons engine={engine} />
           {actions}
           <ToolButton
@@ -248,7 +248,7 @@ export function CanvasEditor({ canvasId, initialCanvas, title, actions, menuItem
                 <MoreHorizontal size={17} />
               </ToolButton>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" sideOffset={8} className="w-52" onCloseAutoFocus={(event) => event.preventDefault()}>
+            <DropdownMenuContent align="end" sideOffset={8} className="w-52 max-md:**:[[role=menuitem]]:min-h-10" onCloseAutoFocus={(event) => event.preventDefault()}>
               <DropdownMenuItem onSelect={() => openDialog("find")}><Search size={15} />Find on canvas</DropdownMenuItem>
               <DropdownMenuItem onSelect={engine.fitContent}><Maximize size={15} />Fit everything</DropdownMenuItem>
               <DropdownMenuItem onSelect={exportCanvas}><Download size={15} />Export as image</DropdownMenuItem>
@@ -262,7 +262,7 @@ export function CanvasEditor({ canvasId, initialCanvas, title, actions, menuItem
       </header>
 
       {doc.conflict ? (
-        <div role="alert" className={cn(SURFACE, "absolute inset-x-3 top-17 z-20 mx-auto flex w-fit max-w-[calc(100%-1.5rem)] flex-wrap items-center justify-center gap-2 px-4 py-2 text-sm")}>
+        <div role="alert" className={cn(SURFACE, "absolute inset-x-3 top-21 z-20 mx-auto flex w-fit max-w-[calc(100%-1.5rem)] flex-wrap items-center justify-center gap-2 px-4 py-2 text-sm")}>
           <span role="status">
             {doc.loadingSaved ? "Loading the saved version..." : "This canvas changed in another tab. Your draft is kept."}
           </span>
@@ -270,7 +270,7 @@ export function CanvasEditor({ canvasId, initialCanvas, title, actions, menuItem
           <Button size="sm" variant="ghost" onClick={() => void doc.loadSaved()}>Load saved version</Button>
         </div>
       ) : doc.recovered && (
-        <p role="status" className={cn(SURFACE, "pointer-events-none absolute inset-x-3 top-17 z-20 mx-auto w-fit px-4 py-2 text-sm text-muted-foreground")}>
+        <p role="status" className={cn(SURFACE, "pointer-events-none absolute inset-x-3 top-21 z-20 mx-auto w-fit px-4 py-2 text-sm text-muted-foreground")}>
           Recovered unsaved edits from this tab.
         </p>
       )}

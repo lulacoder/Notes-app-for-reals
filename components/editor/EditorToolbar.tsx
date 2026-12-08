@@ -104,7 +104,7 @@ export function EditorToolbar({ editor, onImageUpload }: EditorToolbarProps) {
   };
 
   return (
-    <div className="flex items-center gap-0.5 sm:gap-1 p-1.5 sm:p-2 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-10 overflow-x-auto">
+    <div className="flex items-center gap-0.5 sm:gap-1 p-1.5 sm:p-2 border-b bg-background sticky top-[var(--editor-toolbar-top,0px)] z-10 overflow-x-auto">
       {/* Undo/Redo - Always visible */}
       <div className="flex items-center gap-0.5 shrink-0">
         <ToolbarButton
@@ -128,7 +128,7 @@ export function EditorToolbar({ editor, onImageUpload }: EditorToolbarProps) {
       {/* Text Style Dropdown - Always visible */}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="sm" className="gap-0.5 h-8 px-1.5 sm:px-2 shrink-0">
+          <Button variant="ghost" size="sm" aria-label="Text style" className="gap-0.5 h-9 px-1.5 sm:h-8 sm:px-2 shrink-0">
             <Pilcrow className="h-4 w-4" />
             <span className="text-sm hidden md:inline">
               {editor.isActive("heading", { level: 1 })
@@ -142,7 +142,7 @@ export function EditorToolbar({ editor, onImageUpload }: EditorToolbarProps) {
             <ChevronDown className="h-3 w-3" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
+        <DropdownMenuContent align="start" className="max-sm:*:min-h-10">
           <DropdownMenuItem onClick={() => editor.chain().focus().setParagraph().run()}>
             <AlignLeft className="h-4 w-4 mr-2" />
             Paragraph
@@ -186,8 +186,8 @@ export function EditorToolbar({ editor, onImageUpload }: EditorToolbarProps) {
         >
           <Italic className="h-4 w-4" />
         </ToolbarButton>
-        {/* Underline & Strikethrough - hidden on very small screens */}
-        <div className="hidden xs:flex items-center gap-0.5">
+        {/* Underline & Strikethrough - in the overflow menu when space is tight */}
+        <div className="hidden sm:max-md:flex lg:flex items-center gap-0.5">
           <ToolbarButton
             onClick={() => editor.chain().focus().toggleUnderline().run()}
             active={editor.isActive("underline")}
@@ -225,8 +225,8 @@ export function EditorToolbar({ editor, onImageUpload }: EditorToolbarProps) {
         </ToolbarButton>
       </div>
 
-      {/* Desktop: Additional buttons visible */}
-      <div className="hidden sm:flex items-center gap-0.5 shrink-0">
+      {/* Additional buttons - in the overflow menu on phones, and beside the sidebar on tablets */}
+      <div className="hidden sm:max-md:flex lg:flex items-center gap-0.5 shrink-0">
         <Separator orientation="vertical" className="h-6 mx-1" />
         <ToolbarButton
           onClick={() => editor.chain().focus().toggleBlockquote().run()}
@@ -265,13 +265,13 @@ export function EditorToolbar({ editor, onImageUpload }: EditorToolbarProps) {
       <div className="ml-auto shrink-0">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+            <Button variant="ghost" size="sm" aria-label="More formatting" className="size-9 sm:size-8 p-0">
               <MoreHorizontal className="h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48">
-            {/* Mobile-only items */}
-            <div className="sm:hidden">
+          <DropdownMenuContent align="end" className="w-48 max-sm:**:[[role=menuitem]]:min-h-10">
+            {/* Items without room in the toolbar */}
+            <div className="sm:max-md:hidden lg:hidden">
               <DropdownMenuItem onClick={() => editor.chain().focus().toggleUnderline().run()}>
                 <Underline className="h-4 w-4 mr-2" />
                 Underline
@@ -352,7 +352,7 @@ function ToolbarButton({
       disabled={disabled}
       title={title}
       className={cn(
-        "h-8 w-8 p-0",
+        "size-9 sm:size-8 p-0",
         active && "bg-accent text-accent-foreground",
         disabled && "opacity-50 cursor-not-allowed"
       )}

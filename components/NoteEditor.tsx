@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { TagAssigner } from "@/components/TagManager";
 import { RichTextEditor } from "@/components/editor";
 import type { RichTextEditorRef } from "@/components/editor/RichTextEditor";
+import { TitleTextarea } from "@/components/editor/TitleTextarea";
 import { Pin, History, Sparkles, MoreHorizontal, ArrowLeft, X } from "lucide-react";
 import {
   DropdownMenu,
@@ -23,7 +24,9 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useImageUpload } from "@/lib/use-image-upload";
 import { extractTitleFromHtml } from "@/lib/html-utils";
 import { useAutosave } from "@/lib/use-autosave";
+import { tagColorProps } from "@/lib/tag-color";
 import { optionLabel, useKeyboardPlatform } from "@/lib/use-keyboard-platform";
+import { cn } from "@/lib/utils";
 import { acknowledgeDraft, cacheNote, discardDraft, noteText, rebaseDraft, recordSubmission, writeDraft, type NoteText } from "@/lib/offline-notes";
 import { holdDraft } from "@/lib/offline-sync";
 import { SaveStatus } from "@/components/SaveStatus";
@@ -457,138 +460,151 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
       initial={false}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.2 }}
-      className="flex-1 flex flex-col h-full overflow-hidden bg-background"
+      // Phones scroll the title away with the note. Larger screens keep it in place.
+      className="h-full min-h-0 flex-1 overflow-y-auto bg-background [--editor-toolbar-top:3.25rem] md:flex md:flex-col md:overflow-hidden md:[--editor-toolbar-top:0px]"
     >
       {/* Title Bar */}
       <motion.div 
         initial={false}
         animate={{ y: 0, opacity: 1 }}
         transition={{ delay: 0.1 }}
-        className="px-3 py-3 sm:px-4 md:px-6 md:py-4 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60"
+        className="max-md:contents md:flex md:flex-wrap md:items-start md:gap-x-3 md:gap-y-2 md:border-b md:bg-background/95 md:px-6 md:py-4 xl:flex-nowrap"
       >
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="sticky top-0 z-20 flex h-13 items-center gap-1 bg-background px-2 md:static md:order-2 md:ml-auto md:h-auto md:bg-transparent md:px-0 xl:order-3">
           {/* Back button - mobile only */}
           <Button
             variant="ghost"
             size="icon"
-            className="h-9 w-9 shrink-0 md:hidden"
+            className="mr-auto size-10 shrink-0 md:hidden"
+            aria-label="Back to notes"
             onClick={() => router.push("/notes")}
           >
             <ArrowLeft className="h-5 w-5" />
           </Button>
 
-          <ViewTransition name={`note-title-${noteId}`}><div className="flex-1 min-w-0">
-          <input
-            type="text"
-            value={title}
-            disabled={restoring}
-            onChange={(e) => { persistEdit(e.target.value, content); setTitle(e.target.value); }}
-            placeholder="Untitled"
-            className="flex-1 min-w-0 text-xl sm:text-2xl font-bold outline-none border-none bg-transparent placeholder:text-muted-foreground/50 tracking-tight w-full"
-          />
-          </div></ViewTransition>
-          
-          <div className="flex items-center gap-1 shrink-0">
-            {/* Tags display - hidden on very small screens */}
-            <AnimatePresence>
-              {noteTags.slice(0, 2).map((tag) => (
-                <motion.div
-                  key={tag._id}
-                  initial={{ scale: 0.8, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  exit={{ scale: 0.8, opacity: 0 }}
-                  className="hidden sm:block"
-                >
-                  <Badge
-                    className={`${tag.color} gap-0.5 text-white text-xs py-0.5 pl-2 pr-0.5`}
-                  >
-                    {tag.name}
-                    <button
-                      type="button"
-                      aria-label={`Remove ${tag.name} tag`}
-                      title={`Remove ${tag.name}`}
-                      disabled={restoring}
-                      onClick={() => void handleRemoveTag(tag._id)}
-                      className="rounded-full p-0.5 opacity-70 hover:bg-black/20 hover:opacity-100 focus-visible:opacity-100 disabled:pointer-events-none"
-                    >
-                      <X className="size-3" />
-                    </button>
-                  </Badge>
-                </motion.div>
-              ))}
-            </AnimatePresence>
-            {noteTags.length > 2 && (
-              <span className="hidden sm:inline text-xs text-muted-foreground ml-1">
-                +{noteTags.length - 2}
+          {/* Fixed slot so status changes never shift the toolbar */}
+          <div className="flex min-w-20 justify-end">
+            {deviceSave ? (
+              <span role="status" className="whitespace-nowrap text-xs text-muted-foreground">
+                {deviceSave.failed ? "Can't save offline" : "Saved offline"}
               </span>
-            )}
-
-            {/* Fixed slot so status changes never shift the toolbar */}
-            <div className="flex min-w-20 justify-end">
-              {deviceSave ? (
-                <span role="status" className="whitespace-nowrap text-xs text-muted-foreground">
-                  {deviceSave.failed ? "Can't save offline" : "Saved offline"}
-                </span>
-              ) : <SaveStatus status={autosave.status} retry={autosave.retry} savedLabel="Synced" quiet />}
-            </div>
-            {/* Tag assigner */}
+            ) : <SaveStatus status={autosave.status} retry={autosave.retry} savedLabel="Synced" quiet />}
+          </div>
+          {/* Tag assigner */}
+          <div className="flex max-md:[&>button]:size-10">
             <TagAssigner
               disabled={restoring}
               selectedTagIds={note.tagIds || []}
               onUpdateTags={handleUpdateTags}
             />
-
-            {/* Desktop: Individual buttons */}
-            <div className="hidden sm:flex items-center gap-1">
-              {/* Pin button */}
-              <Button
-                variant="ghost"
-                size="sm"
-                className={`h-9 w-9 p-0 ${
-                  note.isPinned ? "text-amber-500" : "text-muted-foreground hover:text-foreground"
-                }`}
-                onClick={handleTogglePin}
-                title={note.isPinned ? "Unpin note" : "Pin note"}
-              >
-                <Pin className={`h-4 w-4 transition-transform ${note.isPinned ? "fill-current scale-110" : ""}`} />
-              </Button>
-
-              {/* Version history button */}
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-9 w-9 p-0 text-muted-foreground hover:text-foreground"
-                onClick={() => setShowVersions(true)}
-                title="Version history"
-              >
-                <History className="h-4 w-4" />
-              </Button>
-            </div>
-
-            {/* Mobile: Dropdown menu for actions */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-9 w-9 p-0 sm:hidden text-muted-foreground hover:text-foreground"
-                >
-                  <MoreHorizontal className="h-5 w-5" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={handleTogglePin}>
-                  <Pin className={`h-4 w-4 mr-2 ${note.isPinned ? "fill-amber-500 text-amber-500" : ""}`} />
-                  {note.isPinned ? "Unpin note" : "Pin note"}
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setShowVersions(true)}>
-                  <History className="h-4 w-4 mr-2" />
-                  Version history
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
           </div>
+
+          {/* Desktop: Individual buttons */}
+          <div className="hidden md:flex items-center gap-1">
+            {/* Pin button */}
+            <Button
+              variant="ghost"
+              size="sm"
+              className={`h-9 w-9 p-0 ${
+                note.isPinned ? "text-amber-500" : "text-muted-foreground hover:text-foreground"
+              }`}
+              onClick={handleTogglePin}
+              title={note.isPinned ? "Unpin note" : "Pin note"}
+            >
+              <Pin className={`h-4 w-4 transition-transform ${note.isPinned ? "fill-current scale-110" : ""}`} />
+            </Button>
+
+            {/* Version history button */}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-9 w-9 p-0 text-muted-foreground hover:text-foreground"
+              onClick={() => setShowVersions(true)}
+              title="Version history"
+            >
+              <History className="h-4 w-4" />
+            </Button>
+          </div>
+
+          {/* Mobile: Dropdown menu for actions */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="size-10 p-0 md:hidden text-muted-foreground hover:text-foreground"
+                aria-label="Note options"
+              >
+                <MoreHorizontal className="h-5 w-5" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-48 *:min-h-10">
+              <DropdownMenuItem onClick={handleTogglePin}>
+                <Pin className={`h-4 w-4 mr-2 ${note.isPinned ? "fill-amber-500 text-amber-500" : ""}`} />
+                {note.isPinned ? "Unpin note" : "Pin note"}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setShowVersions(true)}>
+                <History className="h-4 w-4 mr-2" />
+                Version history
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
+
+        <ViewTransition name={`note-title-${noteId}`}><div className="px-4 pb-2 sm:px-6 md:order-3 md:w-full md:min-w-0 md:p-0 xl:order-1 xl:w-auto xl:flex-1">
+          <TitleTextarea
+            aria-label="Note title"
+            value={title}
+            disabled={restoring}
+            onValueChange={(value) => { persistEdit(value, content); setTitle(value); }}
+            onEnter={() => editorRef.current?.focus()}
+            placeholder="Untitled"
+            className="-mx-1 w-[calc(100%+0.5rem)] rounded-md border-none px-1 py-0.5 text-2xl leading-tight font-bold tracking-tight outline-none placeholder:text-muted-foreground/50"
+          />
+        </div></ViewTransition>
+
+        {/* Holds its place while tag names load */}
+        {(noteTags.length > 0 || (!tags && !!note.tagIds?.length)) && (
+          <div className="flex min-h-9 flex-wrap items-center gap-1.5 px-4 pb-3 sm:px-6 md:order-1 md:min-w-0 md:flex-1 md:p-0 xl:order-2 xl:h-9 xl:flex-none">
+            <AnimatePresence>
+              {noteTags.map((tag, index) => {
+                const color = tagColorProps(tag.color);
+                return (
+                  <motion.div
+                    key={tag._id}
+                    initial={{ scale: 0.8, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    exit={{ scale: 0.8, opacity: 0 }}
+                    className={cn("max-w-full", index > 1 && "xl:hidden")}
+                  >
+                    <Badge
+                      className={cn("max-w-full shrink gap-0.5 px-2 py-0.5 text-xs text-white md:pr-0.5", color.className)}
+                      style={color.style}
+                    >
+                      <span className="truncate xl:max-w-40">{tag.name}</span>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${tag.name} tag`}
+                        title={`Remove ${tag.name}`}
+                        disabled={restoring}
+                        onClick={() => void handleRemoveTag(tag._id)}
+                        // Too small to tap on a phone, where the tag menu removes tags.
+                        className="hidden rounded-full p-0.5 opacity-70 hover:bg-black/20 hover:opacity-100 focus-visible:opacity-100 disabled:pointer-events-none md:block"
+                      >
+                        <X className="size-3" />
+                      </button>
+                    </Badge>
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
+            {noteTags.length > 2 && (
+              <span className="hidden text-xs text-muted-foreground xl:inline">
+                +{noteTags.length - 2}
+              </span>
+            )}
+          </div>
+        )}
       </motion.div>
 
       {conflict && (
@@ -604,7 +620,7 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
         initial={false}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.2 }}
-        className="flex-1 overflow-hidden"
+        className="md:min-h-0 md:flex-1 md:overflow-hidden"
       >
         <RichTextEditor
           ref={editorRef}

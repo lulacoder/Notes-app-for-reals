@@ -50,7 +50,7 @@ export function NotesPageClient({ initialNote }: NotesPageClientProps) {
 
   if (viewMode === "grid") {
     return (
-      <div className="flex-1 min-h-0 overflow-y-auto bg-background px-4 py-4 md:p-6 pb-24 md:pb-6">
+      <div className="flex-1 min-h-0 overflow-y-auto bg-background px-4 pt-4 pb-[calc(7rem+env(safe-area-inset-bottom,0px))] md:p-6">
         <NotesGrid notes={notes} canvases={canvases} tags={tags} selectedNoteId={selectedNoteId} onCreateNote={() => void handleCreateNote()} creating={creating} />
       </div>
     );

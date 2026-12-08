@@ -65,7 +65,10 @@ export function CreateWorkspaceDialog({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent showCloseButton={!creating}>
+      <DialogContent
+        showCloseButton={!creating}
+        className="[&>[data-slot=dialog-close]]:right-2.5 [&>[data-slot=dialog-close]]:top-2.5 [&>[data-slot=dialog-close]]:grid [&>[data-slot=dialog-close]]:size-10 [&>[data-slot=dialog-close]]:place-items-center max-sm:[&_button]:min-h-10"
+      >
         <DialogHeader>
           <DialogTitle>Create {kind}</DialogTitle>
           <DialogDescription>

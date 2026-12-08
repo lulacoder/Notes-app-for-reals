@@ -1,7 +1,7 @@
 "use client";
 
 import type { Editor } from "@tiptap/react";
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, type CSSProperties } from "react";
 import {
   Heading1,
   Heading2,
@@ -97,7 +97,7 @@ export function SlashCommandMenu({ editor, onImageUpload }: SlashCommandMenuProp
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [position, setPosition] = useState({ top: 0, left: 0 });
+  const [position, setPosition] = useState<CSSProperties>({});
   const menuRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -217,11 +217,7 @@ export function SlashCommandMenu({ editor, onImageUpload }: SlashCommandMenuProp
           setSelectedIndex(0);
 
           // Get cursor position for menu placement
-          const coords = editor.view.coordsAtPos(from);
-          setPosition({
-            top: coords.bottom + 8,
-            left: coords.left,
-          });
+          setPosition(placeMenu(editor.view.coordsAtPos(from)));
           return;
         }
       }
@@ -262,11 +258,8 @@ export function SlashCommandMenu({ editor, onImageUpload }: SlashCommandMenuProp
     <>
       <div
         ref={menuRef}
-        className="fixed z-50 w-72 max-h-80 overflow-y-auto bg-popover border border-border rounded-lg shadow-lg p-1"
-        style={{
-          top: position.top,
-          left: position.left,
-        }}
+        className="fixed z-50 w-72 overflow-y-auto overscroll-contain bg-popover border border-border rounded-lg shadow-lg p-1"
+        style={position}
       >
         <div className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
           <Sparkles className="h-3 w-3 inline mr-1" />
@@ -288,7 +281,7 @@ export function SlashCommandMenu({ editor, onImageUpload }: SlashCommandMenuProp
             </div>
             <div className="flex-1 min-w-0">
               <div className="font-medium text-sm">{command.title}</div>
-              <div className="text-xs text-muted-foreground truncate">
+              <div className="text-xs text-muted-foreground">
                 {command.description}
               </div>
             </div>
@@ -304,4 +297,20 @@ export function SlashCommandMenu({ editor, onImageUpload }: SlashCommandMenuProp
       />
     </>
   );
+}
+
+const MENU = { width: 288, maxHeight: 320, gap: 8 };
+// The floating navigation covers this much of the bottom of a phone screen.
+const PHONE_NAV_HEIGHT = 88;
+
+// Keep the menu on screen: below the caret, or above it when there is more room there.
+function placeMenu(caret: { top: number; bottom: number; left: number }): CSSProperties {
+  const visible = window.visualViewport;
+  const screenBottom = visible ? visible.offsetTop + visible.height : window.innerHeight;
+  const above = caret.top - MENU.gap * 2;
+  const below = screenBottom - caret.bottom - MENU.gap * 2 - (window.innerWidth < 768 ? PHONE_NAV_HEIGHT : 0);
+  const left = Math.max(MENU.gap, Math.min(caret.left, window.innerWidth - MENU.width - MENU.gap));
+  return below >= MENU.maxHeight || below >= above
+    ? { left, top: caret.bottom + MENU.gap, maxHeight: Math.min(MENU.maxHeight, below) }
+    : { left, bottom: window.innerHeight - caret.top + MENU.gap, maxHeight: Math.min(MENU.maxHeight, above) };
 }

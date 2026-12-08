@@ -161,10 +161,10 @@ async function openEditors(withVersion = false) {
         await import("@/components/VersionHistory");
         containers[index].querySelector<HTMLButtonElement>('[title="Version history"]')?.click();
       });
-      const preview = containers[index].querySelector<HTMLButtonElement>('[aria-label="Preview Earlier title version"]');
+      const preview = document.querySelector<HTMLButtonElement>('[aria-label="Preview Earlier title version"]');
       if (!preview) throw new Error("Missing earlier version");
       await act(async () => preview.click());
-      const restore = [...containers[index].querySelectorAll("button")].find((item) => item.textContent?.trim() === "Restore");
+      const restore = [...document.querySelectorAll("button")].find((item) => item.textContent?.trim() === "Restore");
       if (!restore) throw new Error("Missing restore button");
       await act(async () => restore.click());
       const confirm = document.querySelector('[role="alertdialog"] button:last-child');
@@ -311,7 +311,7 @@ it("restores after an in-flight save and snapshots the unsaved draft without a l
     await session.edit(0, "<p>Unsaved draft</p>");
     await session.restoreEarlierVersion(0);
     expect((await session.readNote())?.content).toBe("<p>Submitted edit</p>");
-    expect(session.containers[0].textContent).toContain("Restoring...");
+    expect(document.body.textContent).toContain("Restoring...");
     expect(session.editors[0].isEditable).toBe(false);
     await act(async () => release());
     await waitForEditor(async () => expect((await session.readNote())?.content).toBe("<p>Earlier version</p>"));
