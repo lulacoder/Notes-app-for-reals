@@ -3,8 +3,10 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Preloaded } from "convex/react";
+import { HotkeyManager } from "@tanstack/react-hotkeys";
 import { DashboardShell } from "@/components/DashboardShell";
 import { api } from "@/convex/_generated/api";
+import { KeyboardShortcutsProvider } from "@/providers/hotkeys-provider";
 
 const mocks = vi.hoisted(() => ({
   signOut: vi.fn(),
@@ -29,10 +31,8 @@ vi.mock("@/lib/auth-redirects", () => ({
 }));
 vi.mock("@/components/ui/toast-notification", () => ({ useToast: () => ({ error: mocks.error }) }));
 vi.mock("@/providers/workspace-navigation", () => ({ useWorkspaceNavigation: () => ({}) }));
-vi.mock("@/lib/use-keyboard-platform", () => ({ useKeyboardPlatform: () => "other", modifierLabel: () => "Ctrl" }));
 vi.mock("@/components/MobileNav", () => ({ usePWAInstall: () => ({ isInstallable: false }) }));
 vi.mock("@/components/ThemeToggle", () => ({ ThemeToggle: () => null }));
-vi.mock("@/components/KeyboardShortcuts", () => ({ ShortcutHints: () => null }));
 vi.mock("@/components/ui/dropdown-menu", () => ({
   DropdownMenu: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   DropdownMenuTrigger: ({ children }: { children: ReactNode }) => children,
@@ -55,6 +55,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
+  HotkeyManager.resetInstance();
 });
 
 describe("sign out", () => {
@@ -63,7 +64,11 @@ describe("sign out", () => {
     mocks.signOut.mockImplementation(() => new Promise((resolve) => { finishSignOut = resolve; }));
     const preloaded = {} as Preloaded<typeof api.auth.getCurrentUser>;
 
-    await act(async () => root.render(<DashboardShell preloadedCurrentUser={preloaded}><input defaultValue="Draft" /></DashboardShell>));
+    await act(async () => root.render(
+      <KeyboardShortcutsProvider platform="windows">
+        <DashboardShell preloadedCurrentUser={preloaded}><input defaultValue="Draft" /></DashboardShell>
+      </KeyboardShortcutsProvider>,
+    ));
     const input = container.querySelector("input")!;
     const signOut = [...container.querySelectorAll("div")].find((element) => element.textContent === "Sign out")!;
     await act(async () => signOut.click());

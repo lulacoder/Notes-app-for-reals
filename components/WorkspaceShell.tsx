@@ -8,6 +8,7 @@ import { X } from "lucide-react";
 
 import { useMutation, useQuery, useConvexAuth } from "convex/react";
 import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
+import { HotkeysProvider, useHotkey } from "@tanstack/react-hotkeys";
 
 import { useWorkspaceNavigation } from "@/providers/workspace-navigation";
 import { api } from "@/convex/_generated/api";
@@ -15,13 +16,12 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { Sidebar } from "@/components/Sidebar";
 import { Brand } from "@/components/marketing/Brand";
 import { MobileNav } from "@/components/MobileNav";
-import { useKeyboardShortcuts } from "@/components/KeyboardShortcuts";
+import { appHotkeys } from "@/lib/hotkeys";
 import { cacheCatalog } from "@/lib/offline-notes";
 import { useNotesData } from "@/providers/notes-provider";
 import { useNoteSummaries } from "@/lib/use-notes-queries";
 import { useNotesViewMode } from "@/lib/use-notes-view-mode";
 import { useSidebarDrawer } from "@/lib/use-sidebar-drawer";
-import { useQuickSwitcherShortcut } from "@/lib/use-quick-switcher-shortcut";
 
 const QuickSwitcher = dynamic(() =>
   import("@/components/QuickSwitcher").then((module) => module.QuickSwitcher),
@@ -34,7 +34,21 @@ declare global {
   }
 }
 
-export function WorkspaceShell({ children, owner }: { children: ReactNode; owner: string }) {
+interface WorkspaceShellProps {
+  children: ReactNode;
+  owner: string;
+}
+
+export function WorkspaceShell(props: WorkspaceShellProps) {
+  // Notes and canvas shortcuts declared with the "workspace" scope fire while this is mounted.
+  return (
+    <HotkeysProvider scope="workspace">
+      <WorkspaceShellContent {...props} />
+    </HotkeysProvider>
+  );
+}
+
+function WorkspaceShellContent({ children, owner }: WorkspaceShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const data = useNotesData();
@@ -53,7 +67,10 @@ export function WorkspaceShell({ children, owner }: { children: ReactNode; owner
     () => registerSearch(() => setShowQuickSwitcher(true)),
     [registerSearch],
   );
-  useQuickSwitcherShortcut(setShowQuickSwitcher);
+  useHotkey(appHotkeys["nav.search"], () => setShowQuickSwitcher((open) => !open), {
+    // The switcher's list uses Ctrl+K to move up and prevents it; the same press still closes it.
+    ignoreDefaultPrevented: false,
+  });
 
   const showSidebarMobile = sidebarPath === pathname;
   // The canvas editor needs every swipe for drawing.
@@ -65,23 +82,21 @@ export function WorkspaceShell({ children, owner }: { children: ReactNode; owner
   });
   const drawerOpen = isMobile && showSidebarMobile;
 
+  // Targeted at the drawer, which holds focus while open, so Escape isn't left to its dialog role.
+  useHotkey("Escape", () => setSidebarPath(null), {
+    enabled: drawerOpen,
+    target: drawerRef,
+    // Menus opened from the drawer handle their own Escape.
+    ignoreDefaultPrevented: true,
+    meta: { name: "Close sidebar" },
+  });
+
   useEffect(() => {
-    if (!drawerOpen) return;
-    function close() {
-      setSidebarPath(null);
-    }
-    function handleKeyDown(event: KeyboardEvent) {
-      // Menus opened from the drawer handle their own Escape.
-      if (event.key === "Escape" && !event.defaultPrevented) close();
-    }
-    window.addEventListener("keydown", handleKeyDown);
+    if (!drawerOpen || !window.CloseWatcher) return;
     // Lets Android's Back button, or a swipe in from the edge, close the drawer instead of leaving the page.
-    const watcher = window.CloseWatcher && new window.CloseWatcher();
-    if (watcher) watcher.onclose = close;
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      watcher?.destroy();
-    };
+    const watcher = new window.CloseWatcher();
+    watcher.onclose = () => setSidebarPath(null);
+    return () => watcher.destroy();
   }, [drawerOpen]);
 
   useEffect(() => {
@@ -145,20 +160,17 @@ export function WorkspaceShell({ children, owner }: { children: ReactNode; owner
     selectNote(notes[next]._id);
   }
 
-  useKeyboardShortcuts({
-    onNewNote: newNote,
-    onTogglePin: selectedNoteId
-      ? () => {
-          void togglePin({ id: selectedNoteId });
-        }
-      : undefined,
-    onNextNote: pathname.startsWith("/notes")
-      ? () => adjacentNote(1)
-      : undefined,
-    onPrevNote: pathname.startsWith("/notes")
-      ? () => adjacentNote(-1)
-      : undefined,
-  });
+  const onNotesPage = pathname.startsWith("/notes");
+  useHotkey(appHotkeys["note.new"], () => void newNote());
+  useHotkey(
+    appHotkeys["note.togglePin"],
+    () => {
+      if (selectedNoteId) void togglePin({ id: selectedNoteId });
+    },
+    { enabled: selectedNoteId !== null },
+  );
+  useHotkey(appHotkeys["note.next"], () => adjacentNote(1), { enabled: onNotesPage });
+  useHotkey(appHotkeys["note.prev"], () => adjacentNote(-1), { enabled: onNotesPage });
 
   return (
     <div

@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 
 import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
 import { useConvexAuth, type Preloaded } from "convex/react";
+import { useAppHotkeys, useFormatForDisplay } from "@tanstack/react-hotkeys";
 import {
   LogOut,
   Keyboard,
@@ -40,28 +41,23 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { ShortcutHints } from "@/components/KeyboardShortcuts";
-import { modifierLabel, useKeyboardPlatform } from "@/lib/use-keyboard-platform";
 import { usePWAInstall } from "@/components/MobileNav";
 import { Brand } from "@/components/marketing/Brand";
 import { cn } from "@/lib/utils";
 import { useWorkspaceNavigation } from "@/providers/workspace-navigation";
 import styles from "./Header.module.css";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 
 interface HeaderProps {
   onOpenSearch?: () => void;
+  onOpenShortcuts?: () => void;
   preloadedCurrentUser: Preloaded<typeof api.auth.getCurrentUser>;
   signingOut: boolean;
   setSigningOut: (signingOut: boolean) => void;
 }
 
-export function Header({ onOpenSearch, preloadedCurrentUser, signingOut, setSigningOut }: HeaderProps) {
-  const platform = useKeyboardPlatform();
+export function Header({ onOpenSearch, onOpenShortcuts, preloadedCurrentUser, signingOut, setSigningOut }: HeaderProps) {
+  const formatForDisplay = useFormatForDisplay();
+  const searchHotkey = useAppHotkeys()["nav.search"].hotkey;
   const currentUser = usePreloadedAuthQuery(preloadedCurrentUser);
   const router = useRouter();
   const pathname = usePathname();
@@ -195,26 +191,22 @@ export function Header({ onOpenSearch, preloadedCurrentUser, signingOut, setSign
                 onClick={search}
                 aria-label="Search notes and canvases"
               >
-                <span>{modifierLabel(platform)}+K</span>
+                <span>{searchHotkey ? formatForDisplay(searchHotkey) : "Search"}</span>
               </Button>
             )}
 
             {/* Keyboard shortcuts */}
-            {search && !isAdminPage && <Popover>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-8 w-8 p-0 hidden sm:flex"
-                  aria-label="Keyboard shortcuts"
-                >
-                  <Keyboard className="h-4 w-4" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-64" align="end">
-                <ShortcutHints />
-              </PopoverContent>
-            </Popover>}
+            {onOpenShortcuts && !isAdminPage && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 w-8 p-0 hidden sm:flex"
+                aria-label="Keyboard shortcuts"
+                onClick={onOpenShortcuts}
+              >
+                <Keyboard className="h-4 w-4" />
+              </Button>
+            )}
 
             {/* Theme toggle */}
             <ThemeToggle />
