@@ -44,6 +44,7 @@ export function KanbanCard({
           <article
             ref={provided.innerRef}
             {...provided.draggableProps}
+            data-kanban-card={card._id}
             className={cn(
               "group rounded-lg border bg-card shadow-sm transition-[box-shadow,border-color] hover:border-primary/30 hover:shadow-md",
               snapshot.isDragging && "ring-2 ring-primary/25 shadow-lg",
@@ -53,6 +54,7 @@ export function KanbanCard({
               className="block w-full rounded-t-lg p-3 pb-1 text-left [overflow-wrap:anywhere] md:pb-3"
               onClick={() => setOpen(true)}
               aria-label={`Open task: ${card.title}`}
+              data-kanban-card-open=""
             >
               {cardTags.length > 0 && (
                 <span className="mb-2 flex flex-wrap gap-1">

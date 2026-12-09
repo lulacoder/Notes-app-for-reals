@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type Ref } from "react";
 import Link from "next/link";
 
 import { useMutation } from "convex/react";
@@ -34,6 +34,8 @@ interface BoardSidebarProps {
   selectedBoardId: Id<"kanbanBoards"> | null;
   onSelectBoard: (id: Id<"kanbanBoards">) => void;
   onCreateBoard: (title: string) => Promise<void>;
+  /** The New board button, which the New board shortcut presses. */
+  newBoardButtonRef?: Ref<HTMLButtonElement>;
 }
 
 export function BoardSidebar({
@@ -41,6 +43,7 @@ export function BoardSidebar({
   selectedBoardId,
   onSelectBoard,
   onCreateBoard,
+  newBoardButtonRef,
 }: BoardSidebarProps) {
   const [query, setQuery] = useState("");
   const pin = useMutation(api.kanban.togglePinBoard);
@@ -153,7 +156,7 @@ export function BoardSidebar({
       </div>
       <div className="space-y-2 border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <CreateWorkspaceDialog kind="board" onCreate={onCreateBoard}>
-          <Button className="h-10 w-full md:h-9">
+          <Button ref={newBoardButtonRef} className="h-10 w-full md:h-9">
             <Plus size={15} />
             New board
           </Button>

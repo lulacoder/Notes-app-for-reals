@@ -1,8 +1,10 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { useMutation, useQuery } from "convex/react";
+import { useHotkey } from "@tanstack/react-hotkeys";
 import { ArrowLeft, Check, Copy, KeyRound, Loader2, Shield, ShieldAlert, Sparkles, Trash2, UserPlus, UserX } from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import { AdminAccountStats, AdminDeploymentSummary } from "@/components/admin/AdminOverview";
@@ -10,6 +12,7 @@ import { AdminUserDetails } from "@/components/admin/AdminUserDetails";
 import { AdminUserFilters } from "@/components/admin/AdminUserFilters";
 import { AdminUserEmail } from "@/components/admin/AdminUserIdentity";
 import { AdminUsersTable } from "@/components/admin/AdminUsersTable";
+import { DialogHotkeysScope } from "@/components/DialogHotkeysScope";
 import { KanbanDropdown } from "@/components/kanban/KanbanDropdown";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,6 +22,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { useToast } from "@/components/ui/toast-notification";
 import type { AdminRoleFilter, AdminUser, AdminUserActionHandlers, AdminUserSort } from "@/lib/admin";
 import { getErrorMessage } from "@/lib/errors";
+import { appHotkeys } from "@/lib/hotkeys";
 import { cn } from "@/lib/utils";
 
 const BAN_PRESET_REASONS = [
@@ -118,6 +122,20 @@ export default function AdminPage() {
       return 0;
     });
   }, [users, searchQuery, roleFilter, sortBy]);
+
+  /** Shows the next or previous account in the list, keeping keyboard focus on its row. */
+  function selectAdjacentUser(step: number) {
+    if (filteredUsers.length === 0) return;
+    // With nothing chosen the first account is shown, so start from it.
+    const index = Math.max(filteredUsers.findIndex((user) => user.id === selectedUserId), 0);
+    const next = filteredUsers[(index + step + filteredUsers.length) % filteredUsers.length];
+    flushSync(() => setSelectedUserId(next.id));
+    document.querySelector<HTMLElement>('[aria-controls="admin-user-details"][aria-pressed="true"]')?.focus();
+  }
+
+  useHotkey(appHotkeys["admin.createUser"], () => setCreateDialogOpen(true), { enabled: isAdmin });
+  useHotkey(appHotkeys["admin.nextUser"], () => selectAdjacentUser(1), { enabled: filteredUsers.length > 0 });
+  useHotkey(appHotkeys["admin.prevUser"], () => selectAdjacentUser(-1), { enabled: filteredUsers.length > 0 });
 
   // Loading state
   if (currentUser === undefined) {
@@ -415,349 +433,359 @@ export default function AdminPage() {
       {/* Role Change Confirmation Dialog */}
       <Dialog open={roleDialogOpen} onOpenChange={setRoleDialogOpen}>
         <DialogContent className={DIALOG_CLASS}>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Shield className="h-5 w-5 text-primary" />
-              Confirm Role Change
-            </DialogTitle>
-            <DialogDescription className="text-left pt-1">
-              Are you sure you want to change the role of{" "}
-              <span className="font-semibold text-foreground wrap-anywhere">
-                {selectedUserForRole?.name || selectedUserForRole?.email}
-              </span>{" "}
-              to{" "}
-              <span className="font-semibold text-foreground uppercase">
-                {selectedUserForRole?.role === "admin" ? "user" : "admin"}
-              </span>
-              ?
-              {selectedUserForRole?.role !== "admin" && (
-                <span className="block mt-2 text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 p-2 rounded-lg border border-amber-200 dark:border-amber-800">
-                  Warning: Granting administrator privileges allows full access to user
-                  management, role changes, and deployment statistics.
+          <DialogHotkeysScope name="admin-change-role">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Shield className="h-5 w-5 text-primary" />
+                Confirm Role Change
+              </DialogTitle>
+              <DialogDescription className="text-left pt-1">
+                Are you sure you want to change the role of{" "}
+                <span className="font-semibold text-foreground wrap-anywhere">
+                  {selectedUserForRole?.name || selectedUserForRole?.email}
+                </span>{" "}
+                to{" "}
+                <span className="font-semibold text-foreground uppercase">
+                  {selectedUserForRole?.role === "admin" ? "user" : "admin"}
                 </span>
-              )}
-            </DialogDescription>
-          </DialogHeader>
+                ?
+                {selectedUserForRole?.role !== "admin" && (
+                  <span className="block mt-2 text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 p-2 rounded-lg border border-amber-200 dark:border-amber-800">
+                    Warning: Granting administrator privileges allows full access to user
+                    management, role changes, and deployment statistics.
+                  </span>
+                )}
+              </DialogDescription>
+            </DialogHeader>
 
-          <DialogFooter className="mt-4">
-            <Button
-              variant="outline"
-              onClick={() => setRoleDialogOpen(false)}
-              disabled={isUpdatingRole}
-            >
-              Cancel
-            </Button>
-            <Button onClick={handleConfirmRoleChange} disabled={isUpdatingRole} className="gap-2">
-              {isUpdatingRole && <Loader2 className="h-4 w-4 animate-spin" />}
-              Confirm Role Change
-            </Button>
-          </DialogFooter>
+            <DialogFooter className="mt-4">
+              <Button
+                variant="outline"
+                onClick={() => setRoleDialogOpen(false)}
+                disabled={isUpdatingRole}
+              >
+                Cancel
+              </Button>
+              <Button onClick={handleConfirmRoleChange} disabled={isUpdatingRole} className="gap-2">
+                {isUpdatingRole && <Loader2 className="h-4 w-4 animate-spin" />}
+                Confirm Role Change
+              </Button>
+            </DialogFooter>
+          </DialogHotkeysScope>
         </DialogContent>
       </Dialog>
 
       {/* Enhanced Ban Dialog */}
       <Dialog open={banDialogOpen} onOpenChange={setBanDialogOpen}>
         <DialogContent className={DIALOG_CLASS}>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-destructive">
-              <UserX className="h-5 w-5" />
-              Suspend User Account
-            </DialogTitle>
-            <DialogDescription className="text-left pt-1">
-              Suspending{" "}
-              <span className="font-semibold text-foreground wrap-anywhere">
-                <AdminUserEmail email={selectedUserForBan?.email} />
-              </span>{" "}
-              will terminate all their active sessions immediately and block them from logging in.
-            </DialogDescription>
-          </DialogHeader>
+          <DialogHotkeysScope name="admin-suspend-user">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-destructive">
+                <UserX className="h-5 w-5" />
+                Suspend User Account
+              </DialogTitle>
+              <DialogDescription className="text-left pt-1">
+                Suspending{" "}
+                <span className="font-semibold text-foreground wrap-anywhere">
+                  <AdminUserEmail email={selectedUserForBan?.email} />
+                </span>{" "}
+                will terminate all their active sessions immediately and block them from logging in.
+              </DialogDescription>
+            </DialogHeader>
 
-          <div className="space-y-4 py-2">
-            <div className="space-y-2">
-              <Label className="text-xs font-semibold">Preset Reason</Label>
-              <div className="flex flex-wrap gap-1.5">
-                {BAN_PRESET_REASONS.map((preset) => (
-                  <Button
-                    key={preset}
-                    type="button"
-                    variant={banReason === preset ? "default" : "outline"}
-                    size="sm"
-                    className="h-9 rounded-full px-3 text-xs font-normal sm:h-7 sm:px-2.5 sm:text-[11px]"
-                    onClick={() => setBanReason(preset)}
-                  >
-                    {preset}
-                  </Button>
-                ))}
+            <div className="space-y-4 py-2">
+              <div className="space-y-2">
+                <Label className="text-xs font-semibold">Preset Reason</Label>
+                <div className="flex flex-wrap gap-1.5">
+                  {BAN_PRESET_REASONS.map((preset) => (
+                    <Button
+                      key={preset}
+                      type="button"
+                      variant={banReason === preset ? "default" : "outline"}
+                      size="sm"
+                      className="h-9 rounded-full px-3 text-xs font-normal sm:h-7 sm:px-2.5 sm:text-[11px]"
+                      onClick={() => setBanReason(preset)}
+                    >
+                      {preset}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="custom-ban-reason" className="text-xs font-semibold">
+                  Reason Description
+                </Label>
+                <textarea
+                  id="custom-ban-reason"
+                  rows={2}
+                  placeholder="Enter specific reason for suspension..."
+                  value={banReason}
+                  onChange={(e) => setBanReason(e.target.value.replace(/\n/g, " "))}
+                  className="block max-h-32 w-full resize-none rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs outline-none transition-[color,box-shadow] field-sizing-content placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="ban-duration-select" className="text-xs font-semibold">
+                  Suspension Duration
+                </Label>
+                <KanbanDropdown
+                  id="ban-duration-select"
+                  label="Suspension duration"
+                  variant="field"
+                  value={banDuration}
+                  onChange={(value) => {
+                    if (value === "permanent" || value === "1d" || value === "7d" || value === "30d") setBanDuration(value);
+                  }}
+                  options={[
+                    { value: "permanent", label: "Permanent suspension" },
+                    { value: "1d", label: "Temporary — 24 Hours" },
+                    { value: "7d", label: "Temporary — 7 Days" },
+                    { value: "30d", label: "Temporary — 30 Days" },
+                  ]}
+                />
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="custom-ban-reason" className="text-xs font-semibold">
-                Reason Description
-              </Label>
-              <textarea
-                id="custom-ban-reason"
-                rows={2}
-                placeholder="Enter specific reason for suspension..."
-                value={banReason}
-                onChange={(e) => setBanReason(e.target.value.replace(/\n/g, " "))}
-                className="block max-h-32 w-full resize-none rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs outline-none transition-[color,box-shadow] field-sizing-content placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="ban-duration-select" className="text-xs font-semibold">
-                Suspension Duration
-              </Label>
-              <KanbanDropdown
-                id="ban-duration-select"
-                label="Suspension duration"
-                variant="field"
-                value={banDuration}
-                onChange={(value) => {
-                  if (value === "permanent" || value === "1d" || value === "7d" || value === "30d") setBanDuration(value);
-                }}
-                options={[
-                  { value: "permanent", label: "Permanent suspension" },
-                  { value: "1d", label: "Temporary — 24 Hours" },
-                  { value: "7d", label: "Temporary — 7 Days" },
-                  { value: "30d", label: "Temporary — 30 Days" },
-                ]}
-              />
-            </div>
-          </div>
-
-          <DialogFooter className="mt-2">
-            <Button
-              variant="outline"
-              onClick={() => setBanDialogOpen(false)}
-              disabled={isBanning}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={handleConfirmBan}
-              disabled={isBanning}
-              className="gap-2"
-            >
-              {isBanning && <Loader2 className="h-4 w-4 animate-spin" />}
-              Confirm Suspension
-            </Button>
-          </DialogFooter>
+            <DialogFooter className="mt-2">
+              <Button
+                variant="outline"
+                onClick={() => setBanDialogOpen(false)}
+                disabled={isBanning}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="destructive"
+                onClick={handleConfirmBan}
+                disabled={isBanning}
+                className="gap-2"
+              >
+                {isBanning && <Loader2 className="h-4 w-4 animate-spin" />}
+                Confirm Suspension
+              </Button>
+            </DialogFooter>
+          </DialogHotkeysScope>
         </DialogContent>
       </Dialog>
 
       {/* Delete User Confirmation Alert Dialog */}
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent className={cn(DIALOG_CLASS, "sm:max-w-lg")}>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2 text-destructive">
-              <Trash2 className="h-5 w-5" />
-              Permanently Delete Account
-            </AlertDialogTitle>
-            <AlertDialogDescription className="text-left leading-relaxed">
-              This action <strong className="text-foreground font-semibold">cannot be undone</strong>.
-              All notes, versions, tags, infinite canvases, kanban boards, active sessions, and
-              credentials associated with{" "}
-              <span className="font-semibold text-foreground wrap-anywhere">
-                <AdminUserEmail email={selectedUserForDelete?.email} />
-              </span>{" "}
-              will be permanently and completely deleted.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleConfirmDelete}
-              disabled={isDeleting}
-              className="bg-destructive text-white hover:bg-destructive/90 gap-2"
-            >
-              {isDeleting && <Loader2 className="h-4 w-4 animate-spin" />}
-              Permanently Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
+          <DialogHotkeysScope name="admin-delete-user">
+            <AlertDialogHeader>
+              <AlertDialogTitle className="flex items-center gap-2 text-destructive">
+                <Trash2 className="h-5 w-5" />
+                Permanently Delete Account
+              </AlertDialogTitle>
+              <AlertDialogDescription className="text-left leading-relaxed">
+                This action <strong className="text-foreground font-semibold">cannot be undone</strong>.
+                All notes, versions, tags, infinite canvases, kanban boards, active sessions, and
+                credentials associated with{" "}
+                <span className="font-semibold text-foreground wrap-anywhere">
+                  <AdminUserEmail email={selectedUserForDelete?.email} />
+                </span>{" "}
+                will be permanently and completely deleted.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={handleConfirmDelete}
+                disabled={isDeleting}
+                className="bg-destructive text-white hover:bg-destructive/90 gap-2"
+              >
+                {isDeleting && <Loader2 className="h-4 w-4 animate-spin" />}
+                Permanently Delete
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </DialogHotkeysScope>
         </AlertDialogContent>
       </AlertDialog>
 
       {/* Provision / Create User Dialog */}
       <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
         <DialogContent className={DIALOG_CLASS}>
-          <form onSubmit={handleCreateUser}>
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2">
-                <UserPlus className="h-5 w-5 text-primary" />
-                Create user
-              </DialogTitle>
-              <DialogDescription className="text-left pt-1">
-                Create an account and choose its access level.
-              </DialogDescription>
-            </DialogHeader>
+          <DialogHotkeysScope name="admin-create-user">
+            <form onSubmit={handleCreateUser}>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  <UserPlus className="h-5 w-5 text-primary" />
+                  Create user
+                </DialogTitle>
+                <DialogDescription className="text-left pt-1">
+                  Create an account and choose its access level.
+                </DialogDescription>
+              </DialogHeader>
 
-            <div className="space-y-3.5 py-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="create-name" className="text-xs font-semibold">
-                  Full Name
-                </Label>
-                <Input
-                  id="create-name"
-                  placeholder="e.g. Jane Doe"
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  required
-                />
+              <div className="space-y-3.5 py-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="create-name" className="text-xs font-semibold">
+                    Full Name
+                  </Label>
+                  <Input
+                    id="create-name"
+                    placeholder="e.g. Jane Doe"
+                    value={newName}
+                    onChange={(e) => setNewName(e.target.value)}
+                    required
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="create-email" className="text-xs font-semibold">
+                    Email Address
+                  </Label>
+                  <Input
+                    id="create-email"
+                    type="email"
+                    placeholder="e.g. jane@example.com"
+                    value={newEmail}
+                    onChange={(e) => setNewEmail(e.target.value)}
+                    required
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="create-password" className="text-xs font-semibold">
+                    Temporary Password
+                  </Label>
+                  <Input
+                    id="create-password"
+                    type="text"
+                    placeholder="Min. 8 characters"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    minLength={8}
+                    required
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="create-role" className="text-xs font-semibold">
+                    Role Privilege
+                  </Label>
+                  <KanbanDropdown
+                    id="create-role"
+                    label="New user role"
+                    variant="field"
+                    value={newRole}
+                    onChange={(value) => {
+                      if (value === "user" || value === "admin") setNewRole(value);
+                    }}
+                    options={[
+                      { value: "user", label: "User (standard access)" },
+                      { value: "admin", label: "Admin (full access)" },
+                    ]}
+                  />
+                </div>
               </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="create-email" className="text-xs font-semibold">
-                  Email Address
-                </Label>
-                <Input
-                  id="create-email"
-                  type="email"
-                  placeholder="e.g. jane@example.com"
-                  value={newEmail}
-                  onChange={(e) => setNewEmail(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="create-password" className="text-xs font-semibold">
-                  Temporary Password
-                </Label>
-                <Input
-                  id="create-password"
-                  type="text"
-                  placeholder="Min. 8 characters"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  minLength={8}
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="create-role" className="text-xs font-semibold">
-                  Role Privilege
-                </Label>
-                <KanbanDropdown
-                  id="create-role"
-                  label="New user role"
-                  variant="field"
-                  value={newRole}
-                  onChange={(value) => {
-                    if (value === "user" || value === "admin") setNewRole(value);
-                  }}
-                  options={[
-                    { value: "user", label: "User (standard access)" },
-                    { value: "admin", label: "Admin (full access)" },
-                  ]}
-                />
-              </div>
-            </div>
-
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setCreateDialogOpen(false)}
-                disabled={isCreating}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={isCreating} className="gap-2">
-                {isCreating && <Loader2 className="h-4 w-4 animate-spin" />}
-                Create account
-              </Button>
-            </DialogFooter>
-          </form>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setCreateDialogOpen(false)}
+                  disabled={isCreating}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={isCreating} className="gap-2">
+                  {isCreating && <Loader2 className="h-4 w-4 animate-spin" />}
+                  Create account
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogHotkeysScope>
         </DialogContent>
       </Dialog>
 
       {/* Reset Password Dialog */}
       <Dialog open={resetPasswordDialogOpen} onOpenChange={setResetPasswordDialogOpen}>
         <DialogContent className={DIALOG_CLASS}>
-          <form onSubmit={handleConfirmResetPassword}>
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2">
-                <KeyRound className="h-5 w-5 text-primary" />
-                Reset password
-              </DialogTitle>
-              <DialogDescription className="text-left pt-1">
-                Assign a new password for{" "}
-                <span className="font-semibold text-foreground wrap-anywhere">
-                  <AdminUserEmail email={selectedUserForPassword?.email} />
-                </span>
-                . Active sessions for this user will be revoked.
-              </DialogDescription>
-            </DialogHeader>
+          <DialogHotkeysScope name="admin-reset-password">
+            <form onSubmit={handleConfirmResetPassword}>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  <KeyRound className="h-5 w-5 text-primary" />
+                  Reset password
+                </DialogTitle>
+                <DialogDescription className="text-left pt-1">
+                  Assign a new password for{" "}
+                  <span className="font-semibold text-foreground wrap-anywhere">
+                    <AdminUserEmail email={selectedUserForPassword?.email} />
+                  </span>
+                  . Active sessions for this user will be revoked.
+                </DialogDescription>
+              </DialogHeader>
 
-            <div className="space-y-3.5 py-4">
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-x-2">
-                  <Label htmlFor="new-pwd-input" className="text-xs font-semibold">
-                    New Password
-                  </Label>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="-ml-1.5 h-9 gap-1 px-1.5 text-xs text-primary sm:h-6 sm:text-[11px]"
-                    onClick={generateStrongPassword}
-                  >
-                    <Sparkles className="h-3 w-3" />
-                    Generate Strong Password
-                  </Button>
-                </div>
-                <div className="relative">
-                  <Input
-                    id="new-pwd-input"
-                    type="text"
-                    placeholder="Min. 8 characters"
-                    value={newPasswordValue}
-                    onChange={(e) => setNewPasswordValue(e.target.value)}
-                    minLength={8}
-                    required
-                    className="pr-10"
-                  />
-                  {newPasswordValue && (
-                    <button
+              <div className="space-y-3.5 py-4">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2">
+                    <Label htmlFor="new-pwd-input" className="text-xs font-semibold">
+                      New Password
+                    </Label>
+                    <Button
                       type="button"
-                      onClick={handleCopyPassword}
-                      className="absolute right-0 top-0 flex size-9 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
-                      title="Copy password"
-                      aria-label="Copy password"
+                      variant="ghost"
+                      size="sm"
+                      className="-ml-1.5 h-9 gap-1 px-1.5 text-xs text-primary sm:h-6 sm:text-[11px]"
+                      onClick={generateStrongPassword}
                     >
-                      {copiedPassword ? (
-                        <Check className="h-4 w-4 text-emerald-500" />
-                      ) : (
-                        <Copy className="h-4 w-4" />
-                      )}
-                    </button>
-                  )}
+                      <Sparkles className="h-3 w-3" />
+                      Generate Strong Password
+                    </Button>
+                  </div>
+                  <div className="relative">
+                    <Input
+                      id="new-pwd-input"
+                      type="text"
+                      placeholder="Min. 8 characters"
+                      value={newPasswordValue}
+                      onChange={(e) => setNewPasswordValue(e.target.value)}
+                      minLength={8}
+                      required
+                      className="pr-10"
+                    />
+                    {newPasswordValue && (
+                      <button
+                        type="button"
+                        onClick={handleCopyPassword}
+                        className="absolute right-0 top-0 flex size-9 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
+                        title="Copy password"
+                        aria-label="Copy password"
+                      >
+                        {copiedPassword ? (
+                          <Check className="h-4 w-4 text-emerald-500" />
+                        ) : (
+                          <Copy className="h-4 w-4" />
+                        )}
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Make sure to share this new password with the user securely.
+                  </p>
                 </div>
-                <p className="text-[11px] text-muted-foreground">
-                  Make sure to share this new password with the user securely.
-                </p>
               </div>
-            </div>
 
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setResetPasswordDialogOpen(false)}
-                disabled={isResettingPassword}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={isResettingPassword} className="gap-2">
-                {isResettingPassword && <Loader2 className="h-4 w-4 animate-spin" />}
-                Update Password
-              </Button>
-            </DialogFooter>
-          </form>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setResetPasswordDialogOpen(false)}
+                  disabled={isResettingPassword}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={isResettingPassword} className="gap-2">
+                  {isResettingPassword && <Loader2 className="h-4 w-4 animate-spin" />}
+                  Update Password
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogHotkeysScope>
         </DialogContent>
       </Dialog>
     </div>
