@@ -1,10 +1,13 @@
 "use client";
 
+import { useRef } from "react";
 import { Search, X } from "lucide-react";
+import { useHotkey } from "@tanstack/react-hotkeys";
 import { KanbanDropdown } from "@/components/kanban/KanbanDropdown";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { AdminRoleFilter, AdminUserSort } from "@/lib/admin";
+import { appHotkeys } from "@/lib/hotkeys";
 import { cn } from "@/lib/utils";
 
 interface AdminUserFiltersProps {
@@ -24,11 +27,18 @@ const FILTERS: { value: AdminRoleFilter; label: string }[] = [
 ];
 
 export function AdminUserFilters({ search, role, sort, onSearchChange, onRoleChange, onSortChange }: AdminUserFiltersProps) {
+  const searchRef = useRef<HTMLInputElement>(null);
+  useHotkey(appHotkeys["admin.search"], () => {
+    searchRef.current?.focus();
+    searchRef.current?.select();
+  });
+
   return (
     <div className="flex flex-wrap items-center gap-3 border-b p-4">
       <div className="relative min-w-40 flex-1">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input
+          ref={searchRef}
           aria-label="Search users by name or email"
           placeholder="Search users..."
           value={search}

@@ -18,6 +18,7 @@ import {
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { api } from "@/convex/_generated/api";
 import { cn } from "@/lib/utils";
+import { DialogHotkeysScope } from "@/components/DialogHotkeysScope";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast-notification";
 import {
@@ -37,7 +38,6 @@ import {
 } from "@/components/ui/alert-dialog";
 
 import { KanbanCard } from "./KanbanCard";
-import { KanbanCardModal } from "./KanbanCardModal";
 import { KanbanTitleField } from "./KanbanTitleField";
 import styles from "./Kanban.module.css";
 
@@ -46,11 +46,11 @@ interface KanbanColumnProps {
   allColumns: Doc<"kanbanColumns">[];
   cards: Doc<"kanbanCards">[];
   totalCards: number;
-  boardId: Id<"kanbanBoards">;
   tags: Doc<"tags">[];
   dragHandleProps: DraggableProvidedDragHandleProps | null | undefined;
   filtering: boolean;
   onMoveCard: (id: Id<"kanbanCards">) => void;
+  onAddTask: () => void;
 }
 
 export function KanbanColumn({
@@ -58,15 +58,14 @@ export function KanbanColumn({
   allColumns,
   cards,
   totalCards,
-  boardId,
   tags,
   dragHandleProps,
   filtering,
   onMoveCard,
+  onAddTask,
 }: KanbanColumnProps) {
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(column.title);
-  const [adding, setAdding] = useState(false);
   const [pending, setPending] = useState(false);
   const running = useRef(false);
   const [deleting, setDeleting] = useState(false);
@@ -112,6 +111,7 @@ export function KanbanColumn({
     <section
       className="flex h-full max-h-full w-[min(85vw,340px)] sm:w-[300px] flex-col rounded-xl border bg-muted/35"
       aria-label={`${column.title} column`}
+      data-kanban-column={column._id}
     >
       <div className="flex items-start gap-1 p-2 md:gap-1.5 md:p-3">
         <button
@@ -221,70 +221,63 @@ export function KanbanColumn({
           variant="ghost"
           size="sm"
           className="h-10 w-full md:h-8 justify-start text-muted-foreground"
-          onClick={() => setAdding(true)}
+          onClick={onAddTask}
+          data-kanban-add-task=""
         >
           <Plus size={15} />
           Add task
         </Button>
       </div>
-      {adding && (
-        <KanbanCardModal
-          boardId={boardId}
-          columnId={column._id}
-          columns={allColumns}
-          tags={tags}
-          open
-          onClose={() => setAdding(false)}
-        />
-      )}
       <AlertDialog open={deleting} onOpenChange={setDeleting}>
         <AlertDialogContent className={styles.surface}>
-          <AlertDialogTitle className="[overflow-wrap:anywhere]">Delete {column.title}?</AlertDialogTitle>
-          <AlertDialogDescription>
-            {totalCards
-              ? `Choose where to move the ${totalCards} tasks before deleting this column. No tasks will be permanently deleted.`
-              : "This removes the column. Any remaining tasks must be moved to another column."}
-          </AlertDialogDescription>
-          {allColumns.length > 1 && (
-            <label className="space-y-2 text-sm">
-              Move remaining tasks to
-              <select
-                aria-label="Destination for column tasks"
-                className="mt-2 h-11 w-full min-w-0 rounded-md border bg-background px-3 text-base sm:h-10 sm:text-sm"
-                value={destination}
-                onChange={(e) => setDestination(e.target.value)}
+          <DialogHotkeysScope name="kanban-delete-column">
+            <AlertDialogTitle className="[overflow-wrap:anywhere]">Delete {column.title}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {totalCards
+                ? `Choose where to move the ${totalCards} tasks before deleting this column. No tasks will be permanently deleted.`
+                : "This removes the column. Any remaining tasks must be moved to another column."}
+            </AlertDialogDescription>
+            {allColumns.length > 1 && (
+              <label className="space-y-2 text-sm">
+                Move remaining tasks to
+                <select
+                  aria-label="Destination for column tasks"
+                  className="mt-2 h-11 w-full min-w-0 rounded-md border bg-background px-3 text-base sm:h-10 sm:text-sm"
+                  value={destination}
+                  onChange={(e) => setDestination(e.target.value)}
+                >
+                  {allColumns
+                    .filter((item) => item._id !== column._id)
+                    .map((item) => (
+                      <option key={item._id} value={item._id}>
+                        {item.title}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            )}
+            {totalCards > 0 && !target && (
+              <p role="status" className="text-sm text-destructive">
+                Create another column to keep these tasks before deleting this
+                one.
+              </p>
+            )}
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                disabled={pending || (totalCards > 0 && !target)}
+                onClick={(e) => {
+                  e.preventDefault();
+                  void run(
+                    () => remove({ id: column._id, targetColumnId: target?._id }),
+                    () => setDeleting(false),
+                  );
+                }}
               >
-                {allColumns
-                  .filter((item) => item._id !== column._id)
-                  .map((item) => (
-                    <option key={item._id} value={item._id}>
-                      {item.title}
-                    </option>
-                  ))}
-              </select>
-            </label>
-          )}
-          {totalCards > 0 && !target && (
-            <p role="status" className="text-sm text-destructive">
-              Create another column to keep these tasks before deleting this
-              one.
-            </p>
-          )}
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={pending || (totalCards > 0 && !target)}
-              onClick={(e) => {
-                e.preventDefault();
-                void run(
-                  () => remove({ id: column._id, targetColumnId: target?._id }),
-                  () => setDeleting(false),
-                );
-              }}
-            >
-              {pending ? "Deleting..." : "Delete column"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
+                {pending ? "Deleting..." : "Delete column"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </DialogHotkeysScope>
         </AlertDialogContent>
       </AlertDialog>
     </section>

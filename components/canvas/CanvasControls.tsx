@@ -1,6 +1,7 @@
 "use client";
 
 import type { ComponentProps, ReactNode } from "react";
+import { useAppHotkeys, useFormatForDisplay, type AppHotkeyId } from "@tanstack/react-hotkeys";
 
 import { INK, STICKY_COLORS, STROKE_COLORS, STROKE_WIDTHS } from "@/lib/canvas/model";
 import type { CanvasStyle } from "@/lib/canvas/engine";
@@ -12,7 +13,8 @@ export const SURFACE =
 
 interface ToolButtonProps extends ComponentProps<"button"> {
   label: string;
-  shortcut?: string;
+  // Shown in the tooltip with the user's current keys.
+  shortcut?: AppHotkeyId;
   active?: boolean;
   tip?: "top" | "bottom" | "none";
   children: ReactNode;
@@ -43,11 +45,17 @@ export function ToolButton({ label, shortcut, active, tip = "top", className, ch
           )}
         >
           {label}
-          {shortcut && <kbd className="font-sans opacity-60">{shortcut}</kbd>}
+          {shortcut && <ShortcutLabel id={shortcut} />}
         </span>
       )}
     </button>
   );
+}
+
+function ShortcutLabel({ id }: { id: AppHotkeyId }) {
+  const hotkey = useAppHotkeys()[id].hotkey;
+  const formatForDisplay = useFormatForDisplay();
+  return hotkey ? <kbd className="font-sans opacity-60">{formatForDisplay(hotkey)}</kbd> : null;
 }
 
 export function Divider({ className }: { className?: string }) {

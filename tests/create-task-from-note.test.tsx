@@ -10,6 +10,7 @@ import { expect, it, vi } from "vitest";
 
 import { NoteEditor } from "@/components/NoteEditor";
 import { ToastProvider } from "@/components/ui/toast-notification";
+import { KeyboardShortcutsProvider } from "@/providers/hotkeys-provider";
 import { api } from "@/convex/_generated/api";
 
 import { account, setup } from "./convex";
@@ -147,7 +148,7 @@ it("creates a linked task from selected note text and stays in the note after sa
       root.render(
         <AppRouterContext.Provider value={router}>
           <ConvexProviderWithAuth client={client} useAuth={useTestAuth}>
-            <ToastProvider><NoteEditor noteId={noteId} initialNote={note} /></ToastProvider>
+            <ToastProvider><KeyboardShortcutsProvider platform="mac"><NoteEditor noteId={noteId} initialNote={note} /></KeyboardShortcutsProvider></ToastProvider>
           </ConvexProviderWithAuth>
         </AppRouterContext.Provider>,
       );

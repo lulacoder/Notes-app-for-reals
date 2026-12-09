@@ -13,6 +13,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { DialogHotkeysScope } from "@/components/DialogHotkeysScope";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast-notification";
 import { cn } from "@/lib/utils";
@@ -70,47 +71,49 @@ export function MobileColumnPicker({
       }}
     >
       <DialogContent className={cn("max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-sm", styles.dialog)}>
-        <DialogTitle className="flex items-center gap-2 pr-8">
-          <MoveRight size={18} />
-          Move task
-        </DialogTitle>
-        <DialogDescription>
-          Choose a column. The task will be placed at the end.
-        </DialogDescription>
-        {message && (
-          <p role="alert" className="text-sm text-destructive">
-            {message}
-          </p>
-        )}
-        <div className="space-y-2">
-          {columns.map((column) => (
-            <Button
-              key={column._id}
-              variant={column._id === currentColumnId ? "secondary" : "outline"}
-              className="h-auto min-h-11 w-full justify-between gap-3 whitespace-normal py-2.5 text-left [overflow-wrap:anywhere]"
-              disabled={pending || column._id === currentColumnId}
-              onClick={async () => {
-                setPending(true);
-                setMessage("");
-                try {
-                  await move({ id: cardId, columnId: column._id });
-                  onClose();
-                } catch (cause) {
-                  console.error("Failed MobileColumnPicker action:", cause);
-                  const text =
-                    cause instanceof Error ? cause.message : "Try again.";
-                  setMessage(text);
-                  error("Could not move task", text);
-                } finally {
-                  setPending(false);
-                }
-              }}
-            >
-              {column.title}
-              {column._id === currentColumnId && <Check size={14} />}
-            </Button>
-          ))}
-        </div>
+        <DialogHotkeysScope name="kanban-move-task">
+          <DialogTitle className="flex items-center gap-2 pr-8">
+            <MoveRight size={18} />
+            Move task
+          </DialogTitle>
+          <DialogDescription>
+            Choose a column. The task will be placed at the end.
+          </DialogDescription>
+          {message && (
+            <p role="alert" className="text-sm text-destructive">
+              {message}
+            </p>
+          )}
+          <div className="space-y-2">
+            {columns.map((column) => (
+              <Button
+                key={column._id}
+                variant={column._id === currentColumnId ? "secondary" : "outline"}
+                className="h-auto min-h-11 w-full justify-between gap-3 whitespace-normal py-2.5 text-left [overflow-wrap:anywhere]"
+                disabled={pending || column._id === currentColumnId}
+                onClick={async () => {
+                  setPending(true);
+                  setMessage("");
+                  try {
+                    await move({ id: cardId, columnId: column._id });
+                    onClose();
+                  } catch (cause) {
+                    console.error("Failed MobileColumnPicker action:", cause);
+                    const text =
+                      cause instanceof Error ? cause.message : "Try again.";
+                    setMessage(text);
+                    error("Could not move task", text);
+                  } finally {
+                    setPending(false);
+                  }
+                }}
+              >
+                {column.title}
+                {column._id === currentColumnId && <Check size={14} />}
+              </Button>
+            ))}
+          </div>
+        </DialogHotkeysScope>
       </DialogContent>
     </Dialog>
   );

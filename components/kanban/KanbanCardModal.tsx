@@ -4,6 +4,7 @@ import { useId, useRef, useState } from "react";
 import Link from "next/link";
 
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
+import { HotkeysProvider, useHotkey } from "@tanstack/react-hotkeys";
 import {
   Calendar,
   Check,
@@ -34,6 +35,8 @@ import {
   AlertDialogAction,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { DialogHotkeysScope } from "@/components/DialogHotkeysScope";
+import { appHotkeys } from "@/lib/hotkeys";
 import { tagColorProps } from "@/lib/tag-color";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast-notification";
@@ -75,7 +78,17 @@ type KanbanCardModalProps = (
   onCloseAutoFocus?: () => void;
 };
 
-export function KanbanCardModal({
+export function KanbanCardModal(props: KanbanCardModalProps) {
+  // While open, the task dialog owns the keyboard, so board, note and global shortcuts wait behind it.
+  const hotkeyScope = `kanban-task-${useId()}`;
+  return (
+    <HotkeysProvider scope={hotkeyScope} exclusive enabled={props.open}>
+      <TaskDialog {...props} hotkeyScope={hotkeyScope} />
+    </HotkeysProvider>
+  );
+}
+
+function TaskDialog({
   card,
   boardId,
   columnId,
@@ -86,7 +99,8 @@ export function KanbanCardModal({
   onClose,
   onCloseAutoFocus,
   onCreated,
-}: KanbanCardModalProps) {
+  hotkeyScope,
+}: KanbanCardModalProps & { hotkeyScope: string }) {
   const id = useId();
   const [initial, setInitial] = useState(() => ({
     title: card?.title ?? sourceNote?.selection.replace(/\s+/g, " ").trim()
@@ -104,6 +118,7 @@ export function KanbanCardModal({
   const [pending, setPending] = useState(false);
   const running = useRef(false);
   const submitRef = useRef<HTMLButtonElement>(null);
+  const linkedNoteRef = useRef<HTMLAnchorElement>(null);
   const [message, setMessage] = useState("");
   const [discarding, setDiscarding] = useState<"close" | "source" | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -193,6 +208,14 @@ export function KanbanCardModal({
       setPending(false);
     }
   }
+
+  // These declare their own scope for rebinding checks, so register them in this dialog's scope.
+  useHotkey(appHotkeys["task.save"], () => submitRef.current?.click(), { scope: hotkeyScope });
+  // Goes through the link, which asks before discarding unsaved edits.
+  useHotkey(appHotkeys["task.openNote"], () => linkedNoteRef.current?.click(), {
+    scope: hotkeyScope,
+    enabled: linkedNoteHref !== null,
+  });
 
   function chooseColumn(value: string) {
     const destination = columns.find((column) => column._id === value);
@@ -370,6 +393,7 @@ export function KanbanCardModal({
                       <p className="break-words text-muted-foreground">{sourceNote.title || "Untitled note"}</p>
                     ) : linkedNoteHref ? (
                       <Link
+                        ref={linkedNoteRef}
                         href={linkedNoteHref}
                         className="break-words text-primary underline-offset-4 hover:underline"
                         onNavigate={(event) => {
@@ -471,54 +495,58 @@ export function KanbanCardModal({
       </Dialog>
       <AlertDialog open={discarding !== null} onOpenChange={(open) => { if (!open) setDiscarding(null); }}>
         <AlertDialogContent>
-          <AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
-          <AlertDialogDescription>
-            Your edits to this task have not been saved.
-          </AlertDialogDescription>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep editing</AlertDialogCancel>
-            {discarding === "source" ? (
-              linkedNoteHref && (
-                <AlertDialogAction asChild>
-                  <Link href={linkedNoteHref}>Discard and open note</Link>
-                </AlertDialogAction>
-              )
-            ) : (
-              <AlertDialogAction onClick={onClose}>Discard changes</AlertDialogAction>
-            )}
-          </AlertDialogFooter>
+          <DialogHotkeysScope name="kanban-discard-task">
+            <AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Your edits to this task have not been saved.
+            </AlertDialogDescription>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Keep editing</AlertDialogCancel>
+              {discarding === "source" ? (
+                linkedNoteHref && (
+                  <AlertDialogAction asChild>
+                    <Link href={linkedNoteHref}>Discard and open note</Link>
+                  </AlertDialogAction>
+                )
+              ) : (
+                <AlertDialogAction onClick={onClose}>Discard changes</AlertDialogAction>
+              )}
+            </AlertDialogFooter>
+          </DialogHotkeysScope>
         </AlertDialogContent>
       </AlertDialog>
       <AlertDialog open={deleting} onOpenChange={setDeleting}>
         <AlertDialogContent>
-          <AlertDialogTitle>
-            Move this task to recently deleted?
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            You can restore the saved task later from Recently deleted. Unsaved
-            edits will be discarded.
-          </AlertDialogDescription>
-          {message && (
-            <p role="alert" className="text-sm text-destructive">
-              {message}
-            </p>
-          )}
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={pending}
-              onClick={(e) => {
-                e.preventDefault();
-                void action(async () => {
-                  if (!card) return;
-                  await remove({ id: card._id });
-                  success("Task moved to recently deleted");
-                });
-              }}
-            >
-              Delete task
-            </AlertDialogAction>
-          </AlertDialogFooter>
+          <DialogHotkeysScope name="kanban-delete-task">
+            <AlertDialogTitle>
+              Move this task to recently deleted?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              You can restore the saved task later from Recently deleted. Unsaved
+              edits will be discarded.
+            </AlertDialogDescription>
+            {message && (
+              <p role="alert" className="text-sm text-destructive">
+                {message}
+              </p>
+            )}
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                disabled={pending}
+                onClick={(e) => {
+                  e.preventDefault();
+                  void action(async () => {
+                    if (!card) return;
+                    await remove({ id: card._id });
+                    success("Task moved to recently deleted");
+                  });
+                }}
+              >
+                Delete task
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </DialogHotkeysScope>
         </AlertDialogContent>
       </AlertDialog>
     </>

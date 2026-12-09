@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, type ComponentProps } from "react";
+import { useImperativeHandle, useLayoutEffect, useRef, type ComponentProps, type Ref } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -8,11 +8,13 @@ interface TitleTextareaProps extends Omit<ComponentProps<"textarea">, "value" | 
   value: string;
   onValueChange: (value: string) => void;
   onEnter?: (field: HTMLTextAreaElement) => void;
+  ref?: Ref<HTMLTextAreaElement | null>;
 }
 
 // A title is one line of text. It wraps and grows so all of it can be read.
-export function TitleTextarea({ value, onValueChange, onEnter, onKeyDown, className, ...props }: TitleTextareaProps) {
+export function TitleTextarea({ value, onValueChange, onEnter, onKeyDown, className, ref, ...props }: TitleTextareaProps) {
   const field = useRef<HTMLTextAreaElement>(null);
+  useImperativeHandle<HTMLTextAreaElement | null, HTMLTextAreaElement | null>(ref, () => field.current, []);
 
   // CSS sizes the field where field-sizing is supported.
   useLayoutEffect(() => {

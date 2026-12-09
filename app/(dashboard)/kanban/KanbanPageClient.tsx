@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
 import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
 import { useMutation, type Preloaded } from "convex/react";
+import { useHotkey } from "@tanstack/react-hotkeys";
 import { ArrowLeft, LayoutDashboard, PanelLeftOpen, Plus } from "lucide-react";
 
 import { api } from "@/convex/_generated/api";
@@ -13,6 +15,7 @@ import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { KanbanBoard } from "@/components/kanban/KanbanBoard";
 import { BoardSidebar } from "@/components/kanban/BoardSidebar";
 import { CreateWorkspaceDialog } from "@/components/CreateWorkspaceDialog";
+import { DialogHotkeysScope } from "@/components/DialogHotkeysScope";
 import { Button } from "@/components/ui/button";
 import { WorkspaceEmptyState } from "@/components/WorkspaceEmptyState";
 import {
@@ -21,6 +24,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { appHotkeys } from "@/lib/hotkeys";
 
 interface KanbanPageClientProps {
   preloadedBoards: Preloaded<typeof api.kanban.listBoards>;
@@ -47,6 +51,7 @@ export function KanbanPageClient({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const createBoard = useMutation(api.kanban.createBoard);
+  const newBoardRef = useRef<HTMLButtonElement>(null);
   function select(id: Id<"kanbanBoards">) {
     window.history.pushState(null, "", `/kanban?board=${id}`);
     setDrawerOpen(false);
@@ -55,18 +60,38 @@ export function KanbanPageClient({
     const id = await createBoard({ title });
     select(id);
   }
-  const sidebar = (
-    <BoardSidebar
-      boards={boards}
-      selectedBoardId={selected?._id ?? null}
-      onSelectBoard={select}
-      onCreateBoard={create}
-    />
-  );
+  function toggleSidebar() {
+    if (window.matchMedia("(max-width: 767px)").matches) setDrawerOpen(true);
+    else setCollapsed((value) => !value);
+  }
+  function selectAdjacent(step: number) {
+    const index = boards.findIndex((board) => board._id === selected?._id);
+    const next = boards[(index + step + boards.length) % boards.length];
+    if (next) select(next._id);
+  }
+
+  useHotkey(appHotkeys["board.new"], () => {
+    // The board list holds the New board dialog, so show the list first when it's collapsed.
+    if (collapsed) flushSync(() => setCollapsed(false));
+    newBoardRef.current?.click();
+  });
+  useHotkey(appHotkeys["board.next"], () => selectAdjacent(1), { enabled: boards.length > 1 });
+  useHotkey(appHotkeys["board.prev"], () => selectAdjacent(-1), { enabled: boards.length > 1 });
+  useHotkey(appHotkeys["board.toggleList"], toggleSidebar);
+
+  const sidebarProps = {
+    boards,
+    selectedBoardId: selected?._id ?? null,
+    onSelectBoard: select,
+    onCreateBoard: create,
+  };
   return (
     <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background">
       {!collapsed && (
-        <div className="hidden shrink-0 border-r md:flex">{sidebar}</div>
+        <div className="hidden shrink-0 border-r md:flex">
+          {/* Only this list's button opens New board from the keyboard; the drawer owns the keyboard while open. */}
+          <BoardSidebar {...sidebarProps} newBoardButtonRef={newBoardRef} />
+        </div>
       )}
       <Dialog open={drawerOpen} onOpenChange={setDrawerOpen}>
         <DialogContent
@@ -77,11 +102,13 @@ export function KanbanPageClient({
           }}
           className="left-0 top-0 h-dvh w-[320px] max-w-[85vw] translate-x-0 translate-y-0 gap-0 rounded-none border-y-0 border-l-0 p-0 data-[state=closed]:slide-out-to-left data-[state=closed]:zoom-out-100 data-[state=open]:slide-in-from-left data-[state=open]:zoom-in-100 md:hidden [&>[data-slot=dialog-close]]:right-2 [&>[data-slot=dialog-close]]:top-[max(0.5rem,env(safe-area-inset-top))] [&>[data-slot=dialog-close]]:grid [&>[data-slot=dialog-close]]:size-10 [&>[data-slot=dialog-close]]:place-items-center"
         >
-          <DialogTitle className="sr-only">Your boards</DialogTitle>
-          <DialogDescription className="sr-only">
-            Choose or create a board.
-          </DialogDescription>
-          {sidebar}
+          <DialogHotkeysScope name="kanban-boards-drawer">
+            <DialogTitle className="sr-only">Your boards</DialogTitle>
+            <DialogDescription className="sr-only">
+              Choose or create a board.
+            </DialogDescription>
+            <BoardSidebar {...sidebarProps} />
+          </DialogHotkeysScope>
         </DialogContent>
       </Dialog>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -104,11 +131,7 @@ export function KanbanPageClient({
                 ? initialBoardData.cards
                 : undefined
             }
-            onToggleSidebar={() => {
-              if (window.matchMedia("(max-width: 767px)").matches)
-                setDrawerOpen(true);
-              else setCollapsed((value) => !value);
-            }}
+            onToggleSidebar={toggleSidebar}
             sidebarOpen={!collapsed}
           />
         ) : (

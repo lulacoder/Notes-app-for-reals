@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useState, useEffect, useCallback, useRef, useMemo, ViewTransition } from "react";
 import { useQuery, useMutation, useConvexAuth, useConvexConnectionState } from "convex/react";
 import { ConvexError } from "convex/values";
+import { useAppHotkeys, useFormatForDisplay, useHotkey } from "@tanstack/react-hotkeys";
 import { api } from "@/convex/_generated/api";
 import type { Id, Doc } from "@/convex/_generated/dataModel";
 import { Button } from "@/components/ui/button";
@@ -25,7 +26,7 @@ import { useImageUpload } from "@/lib/use-image-upload";
 import { extractTitleFromHtml } from "@/lib/html-utils";
 import { useAutosave } from "@/lib/use-autosave";
 import { tagColorProps } from "@/lib/tag-color";
-import { optionLabel, useKeyboardPlatform } from "@/lib/use-keyboard-platform";
+import { appHotkeys } from "@/lib/hotkeys";
 import { cn } from "@/lib/utils";
 import { acknowledgeDraft, cacheNote, discardDraft, noteText, rebaseDraft, recordSubmission, writeDraft, type NoteText } from "@/lib/offline-notes";
 import { holdDraft } from "@/lib/offline-sync";
@@ -58,7 +59,9 @@ const KanbanCardModal = dynamic(
 );
 
 export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
-  const platform = useKeyboardPlatform();
+  const formatForDisplay = useFormatForDisplay();
+  // The user's bindings, for labels.
+  const boundHotkeys = useAppHotkeys();
   const router = useRouter();
   const { toast } = useToast();
   const { isAuthenticated } = useConvexAuth();
@@ -77,10 +80,12 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
   const [content, setContent] = useState(initialNote?.content ?? "");
   const [title, setTitle] = useState(initialNote?.title ?? "");
   const [showVersions, setShowVersions] = useState(false);
+  const [showTags, setShowTags] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const restoringRef = useRef(false);
   const [taskSelection, setTaskSelection] = useState<string | null>(null);
   const editorRef = useRef<RichTextEditorRef>(null);
+  const titleRef = useRef<HTMLTextAreaElement>(null);
   const versionTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const lastSubmittedRef = useRef<NoteDraft | null>(null);
   const lastVersionRef = useRef({ title: "", content: "" });
@@ -180,6 +185,7 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
         setLoadedNoteId(noteId);
         setConflict(false);
         setShowVersions(false);
+        setShowTags(false);
         setRestoring(false);
       });
       lastSubmittedRef.current = { title: note.title, content: noteContent };
@@ -407,6 +413,31 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
       .filter((tag): tag is NonNullable<typeof tag> => tag !== undefined);
   }, [note?.tagIds, tagsById]);
 
+  // The task dialog and version history own the keyboard while open; restoring locks the note.
+  const editorHotkeys = note != null && !restoring && taskSelection === null;
+  useHotkey(appHotkeys["note.history"], () => setShowVersions(true), { enabled: editorHotkeys });
+  useHotkey(appHotkeys["note.tags"], () => setShowTags((open) => !open), { enabled: editorHotkeys });
+  useHotkey(
+    appHotkeys["note.switchField"],
+    () => {
+      const title = titleRef.current;
+      if (title && document.activeElement !== title) {
+        title.focus();
+        title.setSelectionRange(title.value.length, title.value.length);
+      } else {
+        editorRef.current?.focus();
+      }
+    },
+    { enabled: editorHotkeys },
+  );
+
+  function shortcutLabel(id: "note.new" | "note.history" | "note.tags") {
+    const hotkey = boundHotkeys[id].hotkey;
+    return hotkey ? formatForDisplay(hotkey) : null;
+  }
+  const newNoteLabel = shortcutLabel("note.new");
+  const historyLabel = shortcutLabel("note.history");
+
   if (!noteId) {
     return (
       <motion.div 
@@ -430,14 +461,16 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
           >
             Select a note or create a new one
           </motion.p>
-          <motion.p 
-            initial={{ y: 10, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            transition={{ delay: 0.3 }}
-            className="text-sm mt-2 opacity-75"
-          >
-            Press <kbd className="px-2 py-1 rounded-md bg-muted text-xs font-mono">{optionLabel(platform)}+Shift+N</kbd> to create
-          </motion.p>
+          {newNoteLabel && (
+            <motion.p 
+              initial={{ y: 10, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ delay: 0.3 }}
+              className="text-sm mt-2 opacity-75"
+            >
+              Press <kbd className="px-2 py-1 rounded-md bg-muted text-xs font-mono">{newNoteLabel}</kbd> to create
+            </motion.p>
+          )}
         </div>
       </motion.div>
     );
@@ -496,6 +529,9 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
               disabled={restoring}
               selectedTagIds={note.tagIds || []}
               onUpdateTags={handleUpdateTags}
+              open={showTags}
+              onOpenChange={setShowTags}
+              shortcutLabel={shortcutLabel("note.tags") ?? undefined}
             />
           </div>
 
@@ -520,7 +556,8 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
               size="sm"
               className="h-9 w-9 p-0 text-muted-foreground hover:text-foreground"
               onClick={() => setShowVersions(true)}
-              title="Version history"
+              aria-label="Version history"
+              title={historyLabel ? `Version history (${historyLabel})` : "Version history"}
             >
               <History className="h-4 w-4" />
             </Button>
@@ -553,6 +590,7 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
 
         <ViewTransition name={`note-title-${noteId}`}><div className="px-4 pb-2 sm:px-6 md:order-3 md:w-full md:min-w-0 md:p-0 xl:order-1 xl:w-auto xl:flex-1">
           <TitleTextarea
+            ref={titleRef}
             aria-label="Note title"
             value={title}
             disabled={restoring}

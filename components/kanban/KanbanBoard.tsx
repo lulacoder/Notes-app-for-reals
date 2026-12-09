@@ -1,9 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 import { useQuery, useMutation, useConvexAuth } from "convex/react";
+import { useHotkey } from "@tanstack/react-hotkeys";
 import {
   DragDropContext,
   Draggable,
@@ -33,6 +34,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { appHotkeys } from "@/lib/hotkeys";
 import { stripHtmlToText } from "@/lib/html-utils";
 import { cn } from "@/lib/utils";
 
@@ -51,6 +53,13 @@ interface KanbanBoardProps {
   initialColumns?: Doc<"kanbanColumns">[];
   initialCards?: Doc<"kanbanCards">[];
   linkedCard?: { id: string; dismiss: () => void };
+}
+
+// Keyboard focus moves between these stops in each column: its tasks, then its Add task button.
+const COLUMN_STOPS = "[data-kanban-card-open], [data-kanban-add-task]";
+
+function columnStops(column: HTMLElement) {
+  return [...column.querySelectorAll<HTMLElement>(COLUMN_STOPS)];
 }
 
 export function KanbanBoard({
@@ -117,6 +126,11 @@ export function KanbanBoard({
   const [due, setDue] = useState("all");
   const [columnTitle, setColumnTitle] = useState("");
   const [adding, setAdding] = useState(false);
+  const [addingTaskTo, setAddingTaskTo] = useState<Id<"kanbanColumns"> | null>(null);
+  const boardAreaRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  // A task moved from the keyboard keeps focus once it renders in its new column.
+  const refocusRef = useRef<{ cardId: string; columnId: string } | null>(null);
   const [movingCardId, setMovingCardId] = useState<Id<"kanbanCards"> | null>(
     null,
   );
@@ -207,6 +221,88 @@ export function KanbanBoard({
             : 1000;
     void run(() => moveCard({ id: card._id, columnId: column._id, order }));
   }
+
+  /** The column holding keyboard focus, if any. */
+  function focusedColumnId() {
+    return document.activeElement?.closest<HTMLElement>("[data-kanban-column]")?.dataset.kanbanColumn;
+  }
+
+  /** Moves keyboard focus between tasks (`rowStep`) or to the same place in a neighbouring column (`columnStep`). */
+  function moveFocus(columnStep: number, rowStep: number) {
+    const area = boardAreaRef.current;
+    if (!area) return;
+    const columnElements = [...area.querySelectorAll<HTMLElement>("[data-kanban-column]")];
+    const current = document.activeElement?.closest<HTMLElement>("[data-kanban-column]");
+    const columnIndex = current ? columnElements.indexOf(current) : -1;
+    if (!current || columnIndex === -1) {
+      if (columnElements[0]) columnStops(columnElements[0])[0]?.focus();
+      return;
+    }
+    const stops = columnStops(current);
+    const activeCard = document.activeElement?.closest("[data-kanban-card]");
+    // Focus anywhere in a task counts as that task; -1 while it is in the column's header.
+    const position = stops.findIndex((stop) =>
+      activeCard ? stop.closest("[data-kanban-card]") === activeCard : stop.contains(document.activeElement),
+    );
+    if (rowStep) {
+      if (position + rowStep >= 0) stops[position + rowStep]?.focus();
+      return;
+    }
+    const next = columnElements[columnIndex + columnStep];
+    if (!next) return;
+    const nextStops = columnStops(next);
+    const onAddTask = position === stops.length - 1;
+    // Keep the row where the next column has one, else land on its last task (or Add task when empty).
+    const index = onAddTask ? nextStops.length - 1 : Math.min(Math.max(position, 0), Math.max(nextStops.length - 2, 0));
+    nextStops[index]?.focus();
+  }
+
+  /** Moves the focused task to the end of the previous or next column. */
+  function moveFocusedTask(step: number) {
+    const cardId = document.activeElement?.closest<HTMLElement>("[data-kanban-card]")?.dataset.kanbanCard;
+    const card = cards?.find((item) => item._id === cardId);
+    if (!card || !columns) return;
+    const destination = columns[columns.findIndex((column) => column._id === card.columnId) + step];
+    if (!destination) return;
+    const last = grouped.get(destination._id)?.at(-1);
+    refocusRef.current = { cardId: card._id, columnId: destination._id };
+    void run(() => moveCard({ id: card._id, columnId: destination._id, order: (last?.order ?? 0) + 1000 })).then((saved) => {
+      if (!saved) refocusRef.current = null;
+    });
+  }
+
+  useEffect(() => {
+    const pending = refocusRef.current;
+    if (!pending) return;
+    const button = boardAreaRef.current?.querySelector<HTMLElement>(
+      `[data-kanban-column="${pending.columnId}"] [data-kanban-card="${pending.cardId}"] [data-kanban-card-open]`,
+    );
+    if (!button) return;
+    refocusRef.current = null;
+    button.focus();
+  }, [cards]);
+
+  useHotkey(
+    appHotkeys["board.newTask"],
+    () => {
+      const columnId = focusedColumnId();
+      setAddingTaskTo(columns?.find((column) => column._id === columnId)?._id ?? columns?.[0]?._id ?? null);
+    },
+    { enabled: !!columns?.length },
+  );
+  useHotkey(appHotkeys["board.newColumn"], () => setAdding(true), { enabled: !!columns && !!cards });
+  useHotkey(appHotkeys["board.search"], () => {
+    searchRef.current?.focus();
+    searchRef.current?.select();
+  });
+  // Arrow keys only move focus while it is on the board's columns.
+  useHotkey(appHotkeys["board.focusUp"], () => moveFocus(0, -1), { target: boardAreaRef });
+  useHotkey(appHotkeys["board.focusDown"], () => moveFocus(0, 1), { target: boardAreaRef });
+  useHotkey(appHotkeys["board.focusLeft"], () => moveFocus(-1, 0), { target: boardAreaRef });
+  useHotkey(appHotkeys["board.focusRight"], () => moveFocus(1, 0), { target: boardAreaRef });
+  useHotkey(appHotkeys["board.moveTaskLeft"], () => moveFocusedTask(-1), { target: boardAreaRef });
+  useHotkey(appHotkeys["board.moveTaskRight"], () => moveFocusedTask(1), { target: boardAreaRef });
+
   return (
     <div className={`flex h-full min-h-0 min-w-0 flex-col overflow-hidden ${styles.surface}`}>
       <header className="@container border-b bg-background px-3 py-2 sm:px-5 sm:py-3">
@@ -325,6 +421,7 @@ export function KanbanBoard({
               className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
             />
             <Input
+              ref={searchRef}
               aria-label="Search tasks"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -371,112 +468,114 @@ export function KanbanBoard({
           </p>
         )}
       </header>
-      {!columns || !cards ? (
-        <div role="status" className="p-8 text-sm text-muted-foreground">
-          Loading your board...
-        </div>
-      ) : (
-        <DragDropContext onDragEnd={drag}>
-          <Droppable
-            droppableId="board-columns"
-            direction="horizontal"
-            type="COLUMN"
-          >
-            {(provided) => (
-              <div
-                ref={provided.innerRef}
-                {...provided.droppableProps}
-                // No scroll snapping: dragging between columns on a phone needs the board to rest partway.
-                className="flex min-h-0 flex-1 items-start gap-3 overflow-x-auto overflow-y-hidden bg-muted/15 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:gap-4 sm:p-5 sm:pb-[max(1.25rem,env(safe-area-inset-bottom))]"
-              >
-                {columns.map((column, index) => (
-                  <Draggable
-                    disableInteractiveElementBlocking
-                    key={column._id}
-                    draggableId={column._id}
-                    index={index}
-                  >
-                    {(dragProvided) => (
-                      <div
-                        ref={dragProvided.innerRef}
-                        {...dragProvided.draggableProps}
-                        className="h-full shrink-0"
-                      >
-                        <KanbanColumn
-                          column={column}
-                          allColumns={columns}
-                          cards={(grouped.get(column._id) ?? []).filter(
-                            visible,
-                          )}
-                          totalCards={(grouped.get(column._id) ?? []).length}
-                          boardId={board._id}
-                          tags={tags}
-                          dragHandleProps={dragProvided.dragHandleProps}
-                          filtering={filtering}
-                          onMoveCard={setMovingCardId}
-                        />
-                      </div>
-                    )}
-                  </Draggable>
-                ))}
-                {provided.placeholder}
-                <div className="w-[280px] shrink-0">
-                  {adding ? (
-                    <form
-                      className="space-y-3 rounded-xl border bg-card p-4"
-                      onSubmit={async (e) => {
-                        e.preventDefault();
-                        if (
-                          columnTitle.trim() &&
-                          (await run(() =>
-                            createColumn({
-                              boardId: board._id,
-                              title: columnTitle.trim(),
-                            }),
-                          ))
-                        ) {
-                          setColumnTitle("");
-                          setAdding(false);
-                        }
-                      }}
+      <div ref={boardAreaRef} className="flex min-h-0 flex-1 flex-col">
+        {!columns || !cards ? (
+          <div role="status" className="p-8 text-sm text-muted-foreground">
+            Loading your board...
+          </div>
+        ) : (
+          <DragDropContext onDragEnd={drag}>
+            <Droppable
+              droppableId="board-columns"
+              direction="horizontal"
+              type="COLUMN"
+            >
+              {(provided) => (
+                <div
+                  ref={provided.innerRef}
+                  {...provided.droppableProps}
+                  // No scroll snapping: dragging between columns on a phone needs the board to rest partway.
+                  className="flex min-h-0 flex-1 items-start gap-3 overflow-x-auto overflow-y-hidden bg-muted/15 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:gap-4 sm:p-5 sm:pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+                >
+                  {columns.map((column, index) => (
+                    <Draggable
+                      disableInteractiveElementBlocking
+                      key={column._id}
+                      draggableId={column._id}
+                      index={index}
                     >
-                      <Input
-                        aria-label="New column title"
-                        value={columnTitle}
-                        onChange={(e) => setColumnTitle(e.target.value)}
-                        placeholder="Column title"
-                        autoFocus
-                      />
-                      <div className="flex gap-2">
-                        <Button size="sm" disabled={pending > 0}>
-                          Add column
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          type="button"
-                          onClick={() => setAdding(false)}
+                      {(dragProvided) => (
+                        <div
+                          ref={dragProvided.innerRef}
+                          {...dragProvided.draggableProps}
+                          className="h-full shrink-0"
                         >
-                          Cancel
-                        </Button>
-                      </div>
-                    </form>
-                  ) : (
-                    <Button
-                      variant="outline"
-                      className="h-11 w-full justify-start border-dashed text-muted-foreground sm:h-9"
-                      onClick={() => setAdding(true)}
-                    >
-                      <Plus size={15} />
-                      Add column
-                    </Button>
-                  )}
+                          <KanbanColumn
+                            column={column}
+                            allColumns={columns}
+                            cards={(grouped.get(column._id) ?? []).filter(
+                              visible,
+                            )}
+                            totalCards={(grouped.get(column._id) ?? []).length}
+                            tags={tags}
+                            dragHandleProps={dragProvided.dragHandleProps}
+                            filtering={filtering}
+                            onMoveCard={setMovingCardId}
+                            onAddTask={() => setAddingTaskTo(column._id)}
+                          />
+                        </div>
+                      )}
+                    </Draggable>
+                  ))}
+                  {provided.placeholder}
+                  <div className="w-[280px] shrink-0">
+                    {adding ? (
+                      <form
+                        className="space-y-3 rounded-xl border bg-card p-4"
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          if (
+                            columnTitle.trim() &&
+                            (await run(() =>
+                              createColumn({
+                                boardId: board._id,
+                                title: columnTitle.trim(),
+                              }),
+                            ))
+                          ) {
+                            setColumnTitle("");
+                            setAdding(false);
+                          }
+                        }}
+                      >
+                        <Input
+                          aria-label="New column title"
+                          value={columnTitle}
+                          onChange={(e) => setColumnTitle(e.target.value)}
+                          placeholder="Column title"
+                          autoFocus
+                        />
+                        <div className="flex gap-2">
+                          <Button size="sm" disabled={pending > 0}>
+                            Add column
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            type="button"
+                            onClick={() => setAdding(false)}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      </form>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        className="h-11 w-full justify-start border-dashed text-muted-foreground sm:h-9"
+                        onClick={() => setAdding(true)}
+                      >
+                        <Plus size={15} />
+                        Add column
+                      </Button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            )}
-          </Droppable>
-        </DragDropContext>
-      )}
+              )}
+            </Droppable>
+          </DragDropContext>
+        )}
+      </div>
       {movingCard && columns && (
         <MobileColumnPicker
           key={movingCard._id}
@@ -486,6 +585,17 @@ export function KanbanBoard({
           currentColumnId={movingCard.columnId}
           cardId={movingCard._id}
           boardId={board._id}
+        />
+      )}
+      {addingTaskTo && columns && (
+        <KanbanCardModal
+          key={addingTaskTo}
+          boardId={board._id}
+          columnId={addingTaskTo}
+          columns={columns}
+          tags={tags}
+          open
+          onClose={() => setAddingTaskTo(null)}
         />
       )}
       {linkedTask && columns && (

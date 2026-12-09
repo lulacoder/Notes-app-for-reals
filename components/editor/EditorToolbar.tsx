@@ -1,6 +1,7 @@
 "use client";
 
 import type { Editor } from "@tiptap/react";
+import { useFormatForDisplay } from "@tanstack/react-hotkeys";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -35,7 +36,6 @@ import {
   MoreHorizontal,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { modifierLabel, useKeyboardPlatform } from "@/lib/use-keyboard-platform";
 import { useEffect, useRef, useState } from "react";
 
 interface EditorToolbarProps {
@@ -44,7 +44,8 @@ interface EditorToolbarProps {
 }
 
 export function EditorToolbar({ editor, onImageUpload }: EditorToolbarProps) {
-  const mod = modifierLabel(useKeyboardPlatform());
+  // TipTap's own shortcuts, labeled for the user's platform.
+  const formatForDisplay = useFormatForDisplay();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [, setRenderTick] = useState(0);
 
@@ -110,14 +111,14 @@ export function EditorToolbar({ editor, onImageUpload }: EditorToolbarProps) {
         <ToolbarButton
           onClick={() => editor.chain().focus().undo().run()}
           disabled={!editor.can().undo()}
-          title={`Undo (${mod}+Z)`}
+          title={`Undo (${formatForDisplay("Mod+Z")})`}
         >
           <Undo className="h-4 w-4" />
         </ToolbarButton>
         <ToolbarButton
           onClick={() => editor.chain().focus().redo().run()}
           disabled={!editor.can().redo()}
-          title={`Redo (${mod}+Shift+Z)`}
+          title={`Redo (${formatForDisplay("Mod+Shift+Z")})`}
         >
           <Redo className="h-4 w-4" />
         </ToolbarButton>
@@ -175,14 +176,14 @@ export function EditorToolbar({ editor, onImageUpload }: EditorToolbarProps) {
         <ToolbarButton
           onClick={() => editor.chain().focus().toggleBold().run()}
           active={editor.isActive("bold")}
-          title={`Bold (${mod}+B)`}
+          title={`Bold (${formatForDisplay("Mod+B")})`}
         >
           <Bold className="h-4 w-4" />
         </ToolbarButton>
         <ToolbarButton
           onClick={() => editor.chain().focus().toggleItalic().run()}
           active={editor.isActive("italic")}
-          title={`Italic (${mod}+I)`}
+          title={`Italic (${formatForDisplay("Mod+I")})`}
         >
           <Italic className="h-4 w-4" />
         </ToolbarButton>
@@ -191,7 +192,7 @@ export function EditorToolbar({ editor, onImageUpload }: EditorToolbarProps) {
           <ToolbarButton
             onClick={() => editor.chain().focus().toggleUnderline().run()}
             active={editor.isActive("underline")}
-            title={`Underline (${mod}+U)`}
+            title={`Underline (${formatForDisplay("Mod+U")})`}
           >
             <Underline className="h-4 w-4" />
           </ToolbarButton>

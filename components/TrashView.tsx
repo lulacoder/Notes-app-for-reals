@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import { DialogHotkeysScope } from "@/components/DialogHotkeysScope";
 import { Button } from "@/components/ui/button";
 import { TrashGroups } from "@/components/TrashGroups";
 import {
@@ -77,22 +78,24 @@ export function TrashView() {
                 </Button>
               </AlertDialogTrigger>
               <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Delete all notes permanently?</AlertDialogTitle>
-                  <AlertDialogDescription className="wrap-anywhere">
-                    This will permanently delete all {trash.length} notes in the trash.
-                    This action cannot be undone.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction
-                    onClick={handleEmptyTrash}
-                    className="bg-destructive text-white hover:bg-destructive/90"
-                  >
-                    Delete all notes
-                  </AlertDialogAction>
-                </AlertDialogFooter>
+                <DialogHotkeysScope name="empty-trash">
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Delete all notes permanently?</AlertDialogTitle>
+                    <AlertDialogDescription className="wrap-anywhere">
+                      This will permanently delete all {trash.length} notes in the trash.
+                      This action cannot be undone.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction
+                      onClick={handleEmptyTrash}
+                      className="bg-destructive text-white hover:bg-destructive/90"
+                    >
+                      Delete all notes
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </DialogHotkeysScope>
               </AlertDialogContent>
             </AlertDialog>
         </div>
@@ -124,16 +127,18 @@ export function TrashView() {
                           </Button>
                         </AlertDialogTrigger>
                         <AlertDialogContent>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>Restore this note?</AlertDialogTitle>
-                            <AlertDialogDescription className="wrap-anywhere">
-                              &quot;{note.title || "Untitled"}&quot; will be restored to your notes.
-                            </AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel>Cancel</AlertDialogCancel>
-                            <AlertDialogAction onClick={() => handleRestore(note._id)}>Restore note</AlertDialogAction>
-                          </AlertDialogFooter>
+                          <DialogHotkeysScope name="restore-note">
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Restore this note?</AlertDialogTitle>
+                              <AlertDialogDescription className="wrap-anywhere">
+                                &quot;{note.title || "Untitled"}&quot; will be restored to your notes.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                              <AlertDialogAction onClick={() => handleRestore(note._id)}>Restore note</AlertDialogAction>
+                            </AlertDialogFooter>
+                          </DialogHotkeysScope>
                         </AlertDialogContent>
                       </AlertDialog>
                       <AlertDialog>
@@ -143,22 +148,24 @@ export function TrashView() {
                           </Button>
                         </AlertDialogTrigger>
                         <AlertDialogContent>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>Delete permanently?</AlertDialogTitle>
-                            <AlertDialogDescription className="wrap-anywhere">
-                              This will permanently delete &quot;{note.title || "Untitled"}&quot;.
-                              This action cannot be undone.
-                            </AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel>Cancel</AlertDialogCancel>
-                            <AlertDialogAction
-                              onClick={() => handlePermanentDelete(note._id)}
-                              className="bg-destructive text-white hover:bg-destructive/90"
-                            >
-                              Delete Forever
-                            </AlertDialogAction>
-                          </AlertDialogFooter>
+                          <DialogHotkeysScope name="delete-note">
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Delete permanently?</AlertDialogTitle>
+                              <AlertDialogDescription className="wrap-anywhere">
+                                This will permanently delete &quot;{note.title || "Untitled"}&quot;.
+                                This action cannot be undone.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                              <AlertDialogAction
+                                onClick={() => handlePermanentDelete(note._id)}
+                                className="bg-destructive text-white hover:bg-destructive/90"
+                              >
+                                Delete Forever
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </DialogHotkeysScope>
                         </AlertDialogContent>
                       </AlertDialog>
                     </div>

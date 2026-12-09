@@ -169,9 +169,10 @@ function CanvasTitle({ title, pending, onSave }: CanvasTitleProps) {
       value={draft}
       readOnly={pending}
       onValueChange={setDraft}
-      onEnter={(field) => field.blur()}
+      onEnter={(element) => element.blur()}
       onFocus={(event) => event.target.select()}
       onBlur={save}
+      // The field's own Escape, not an app shortcut: rebinding it to a letter would make typing that letter cancel.
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing) return;
         if (event.key === "Escape") {

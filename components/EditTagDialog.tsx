@@ -8,6 +8,7 @@ import type { Doc } from "@/convex/_generated/dataModel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DialogHotkeysScope } from "@/components/DialogHotkeysScope";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast-notification";
 import { tagColorProps } from "@/lib/tag-color";
@@ -45,7 +46,9 @@ export function EditTagDialog({ tag, colors, onClose }: EditTagDialogProps) {
     }
   }
 
+  // Mounted only while editing, so the dialog owns the keyboard for as long as it exists.
   return (
+    <DialogHotkeysScope name="edit-tag">
     <Dialog open onOpenChange={(open) => { if (!open && !saving) onClose(); }}>
       <DialogContent showCloseButton={!saving}>
         <DialogHeader>
@@ -85,5 +88,6 @@ export function EditTagDialog({ tag, colors, onClose }: EditTagDialogProps) {
         </form>
       </DialogContent>
     </Dialog>
+    </DialogHotkeysScope>
   );
 }

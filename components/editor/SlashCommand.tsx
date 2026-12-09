@@ -2,6 +2,7 @@
 
 import type { Editor } from "@tiptap/react";
 import { useState, useEffect, useCallback, useRef, type CSSProperties } from "react";
+import { useHotkeys } from "@tanstack/react-hotkeys";
 import {
   Heading1,
   Heading2,
@@ -172,29 +173,38 @@ export function SlashCommandMenu({ editor, onImageUpload }: SlashCommandMenuProp
     [editor, filteredCommands, query, executeCommand]
   );
 
-  // Listen for slash command trigger
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (!isOpen) return;
-
-      if (event.key === "ArrowDown") {
-        event.preventDefault();
-        setSelectedIndex((prev) => (prev + 1) % filteredCommands.length);
-      } else if (event.key === "ArrowUp") {
-        event.preventDefault();
-        setSelectedIndex((prev) => (prev - 1 + filteredCommands.length) % filteredCommands.length);
-      } else if (event.key === "Enter") {
-        event.preventDefault();
-        selectCommand(selectedIndex);
-      } else if (event.key === "Escape") {
-        setIsOpen(false);
-        setQuery("");
-      }
-    };
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, selectedIndex, filteredCommands.length, selectCommand]);
+  const menuShown = isOpen && filteredCommands.length > 0;
+  // The menu's keys while it shows. They're handled in the capture phase, before the editor
+  // sees them, and stopped there, so Enter picks a command instead of splitting the line.
+  useHotkeys(
+    [
+      {
+        hotkey: "ArrowDown",
+        callback: () => setSelectedIndex((prev) => (prev + 1) % filteredCommands.length),
+        options: { meta: { name: "Next command" } },
+      },
+      {
+        hotkey: "ArrowUp",
+        callback: () => setSelectedIndex((prev) => (prev - 1 + filteredCommands.length) % filteredCommands.length),
+        options: { meta: { name: "Previous command" } },
+      },
+      {
+        hotkey: "Enter",
+        callback: () => selectCommand(selectedIndex),
+        options: { meta: { name: "Run command" } },
+      },
+      {
+        hotkey: "Escape",
+        callback: () => {
+          setIsOpen(false);
+          setQuery("");
+        },
+        options: { meta: { name: "Close commands" } },
+      },
+    ],
+    // Focus is in the editor, a text field, while the menu is used.
+    { enabled: menuShown, capture: true, ignoreInputs: false },
+  );
 
   // Watch for "/" character typed
   useEffect(() => {

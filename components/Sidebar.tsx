@@ -2,12 +2,13 @@
 
 import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
 
-import { useState, useMemo, type ReactNode } from "react";
+import { useState, useMemo, useRef, type ReactNode } from "react";
 import type { Preloaded } from "convex/react";
 import { useMutation } from "convex/react";
+import { useHotkey } from "@tanstack/react-hotkeys";
 import { DocumentLink } from "@/components/DocumentLink";
 import { CreateWorkspaceDialog } from "@/components/CreateWorkspaceDialog";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { Input } from "@/components/ui/input";
@@ -43,6 +44,7 @@ import { sendNoteToCanvas } from "@/lib/canvas/pending-notes";
 import { getRelativeTime } from "@/lib/relative-time";
 import { createNotesSearchIndex } from "@/lib/fuse";
 import { motion, AnimatePresence } from "framer-motion";
+import { appHotkeys } from "@/lib/hotkeys";
 import { cn } from "@/lib/utils";
 import type { PreloadedCanvases, PreloadedNotes, PreloadedTrashCount } from "@/lib/notes-data";
 import { useNoteSummaries, useTrashCount } from "@/lib/use-notes-queries";
@@ -84,6 +86,8 @@ export function Sidebar({
   preloadedTrashCount,
 }: SidebarProps) {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchRef = useRef<HTMLInputElement>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedTagId, setSelectedTagId] = useState<Id<"tags"> | null>(null);
   const [canvasesExpanded, setCanvasesExpanded] = useState(true);
@@ -167,6 +171,29 @@ export function Sidebar({
   const handleTogglePin = async (id: Id<"notes">) => {
     await togglePin({ id });
   };
+
+  // Canvas pages keep their keys for the canvas.
+  const onNotesPage = pathname.startsWith("/notes");
+  useHotkey(
+    appHotkeys["note.search"],
+    () => {
+      searchRef.current?.focus();
+      searchRef.current?.select();
+    },
+    { enabled: onNotesPage },
+  );
+  useHotkey(
+    appHotkeys["note.toggleView"],
+    () => onViewModeChange?.(viewMode === "list" ? "grid" : "list"),
+    { enabled: onNotesPage && !!onViewModeChange },
+  );
+  useHotkey(
+    appHotkeys["note.trash"],
+    () => {
+      if (selectedNoteId) void handleDeleteNote(selectedNoteId);
+    },
+    { enabled: onNotesPage && selectedNoteId !== null },
+  );
 
   function renderNoteItem(note: (typeof notes)[0]) {
     const selected = selectedNoteId === note._id;
@@ -277,6 +304,7 @@ export function Sidebar({
         <div className="relative mx-4 md:mx-2">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
+            ref={searchRef}
             placeholder="Search notes..."
             aria-label="Search notes"
             value={searchQuery}

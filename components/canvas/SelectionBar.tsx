@@ -69,26 +69,26 @@ function Bar({ engine }: { engine: CanvasEngine }) {
       )}
       {(show.stroke || show.sticky) && <Divider className="mx-0.5" />}
       {editable && (
-        <ToolButton label="Edit text" shortcut="↵" className="@md:size-8 rounded-lg" onClick={() => engine.edit(only.id)}>
+        <ToolButton label="Edit text" shortcut="canvas.edit" className="@md:size-8 rounded-lg" onClick={() => engine.edit(only.id)}>
           <Pencil size={15} />
         </ToolButton>
       )}
       {only?.type === "mindmapNode" && (
-        <ToolButton label="Add connected idea" shortcut="Tab" className="@md:size-8 rounded-lg" onClick={() => engine.addConnected(only, "e")}>
+        <ToolButton label="Add connected idea" shortcut="canvas.addConnected" className="@md:size-8 rounded-lg" onClick={() => engine.addConnected(only, "e")}>
           <GitBranch size={15} />
         </ToolButton>
       )}
       {only?.type === "noteEmbed" && (
-        <ToolButton label="Open note" shortcut="↵" className="@md:size-8 rounded-lg" onClick={() => engine.edit(only.id)}>
+        <ToolButton label="Open note" shortcut="canvas.edit" className="@md:size-8 rounded-lg" onClick={() => engine.edit(only.id)}>
           <ExternalLink size={15} />
         </ToolButton>
       )}
       {selected.some((shape) => shape.type !== "connector") && (
-        <ToolButton label="Duplicate" className="@md:size-8 rounded-lg" onClick={() => engine.duplicateSelection()}>
+        <ToolButton label="Duplicate" shortcut="canvas.duplicate" className="@md:size-8 rounded-lg" onClick={() => engine.duplicateSelection()}>
           <Copy size={15} />
         </ToolButton>
       )}
-      <ToolButton label="Delete" className="@md:size-8 rounded-lg hover:text-destructive" onClick={() => engine.deleteSelection()}>
+      <ToolButton label="Delete" shortcut="canvas.delete" className="@md:size-8 rounded-lg hover:text-destructive" onClick={() => engine.deleteSelection()}>
         <Trash2 size={15} />
       </ToolButton>
       <DropdownMenu>

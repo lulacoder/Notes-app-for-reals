@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState, type FormEvent, type ReactElement } from "react";
 
+import { DialogHotkeysScope } from "@/components/DialogHotkeysScope";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -69,45 +70,47 @@ export function CreateWorkspaceDialog({
         showCloseButton={!creating}
         className="[&>[data-slot=dialog-close]]:right-2.5 [&>[data-slot=dialog-close]]:top-2.5 [&>[data-slot=dialog-close]]:grid [&>[data-slot=dialog-close]]:size-10 [&>[data-slot=dialog-close]]:place-items-center max-sm:[&_button]:min-h-10"
       >
-        <DialogHeader>
-          <DialogTitle>Create {kind}</DialogTitle>
-          <DialogDescription>
-            Give your {kind} a title before you start.
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-5" aria-busy={creating}>
-          <div className="space-y-2">
-            <Label htmlFor={`${id}-title`}>Title</Label>
-            <Input
-              id={`${id}-title`}
-              name="title"
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              placeholder={defaultTitle}
-              aria-describedby={`${id}-hint`}
-              disabled={creating}
-              autoFocus
-            />
-            <p id={`${id}-hint`} className="text-sm text-muted-foreground">
-              Leave blank to use &ldquo;{defaultTitle}&rdquo;.
-            </p>
-          </div>
-          {message && (
-            <p role="alert" className="text-sm text-destructive">
-              Could not create {kind}. {message}
-            </p>
-          )}
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button type="button" variant="outline" disabled={creating}>
-                Cancel
+        <DialogHotkeysScope name={`create-${kind}`}>
+          <DialogHeader>
+            <DialogTitle>Create {kind}</DialogTitle>
+            <DialogDescription>
+              Give your {kind} a title before you start.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSubmit} className="space-y-5" aria-busy={creating}>
+            <div className="space-y-2">
+              <Label htmlFor={`${id}-title`}>Title</Label>
+              <Input
+                id={`${id}-title`}
+                name="title"
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                placeholder={defaultTitle}
+                aria-describedby={`${id}-hint`}
+                disabled={creating}
+                autoFocus
+              />
+              <p id={`${id}-hint`} className="text-sm text-muted-foreground">
+                Leave blank to use &ldquo;{defaultTitle}&rdquo;.
+              </p>
+            </div>
+            {message && (
+              <p role="alert" className="text-sm text-destructive">
+                Could not create {kind}. {message}
+              </p>
+            )}
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button type="button" variant="outline" disabled={creating}>
+                  Cancel
+                </Button>
+              </DialogClose>
+              <Button type="submit" disabled={creating}>
+                {creating ? "Creating..." : `Create ${kind}`}
               </Button>
-            </DialogClose>
-            <Button type="submit" disabled={creating}>
-              {creating ? "Creating..." : `Create ${kind}`}
-            </Button>
-          </DialogFooter>
-        </form>
+            </DialogFooter>
+          </form>
+        </DialogHotkeysScope>
       </DialogContent>
     </Dialog>
   );

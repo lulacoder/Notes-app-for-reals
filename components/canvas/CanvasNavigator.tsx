@@ -35,16 +35,16 @@ export function CanvasNavigator({ engine, dark }: { engine: CanvasEngine; dark: 
       <div className="absolute bottom-20 right-3 z-10 hidden flex-col items-end gap-2 @md:flex @4xl:bottom-4">
         {mapOpen && !empty && <Minimap engine={engine} dark={dark} />}
         <div role="toolbar" aria-label="Canvas view" className={cn(SURFACE, "flex items-center rounded-xl p-1")}>
-          <ToolButton label="Zoom out" shortcut="−" className="hidden size-8 rounded-lg @4xl:grid" onClick={() => engine.zoomBy(0.8)}>
+          <ToolButton label="Zoom out" shortcut="canvas.zoom.out" className="hidden size-8 rounded-lg @4xl:grid" onClick={() => engine.zoomBy(0.8)}>
             <Minus size={15} />
           </ToolButton>
-          <ToolButton label="Zoom to 100%" shortcut="⇧0" className="h-8 w-12 rounded-lg text-xs font-medium tabular-nums" onClick={() => engine.zoomTo(1)}>
+          <ToolButton label="Zoom to 100%" shortcut="canvas.zoom.reset" className="h-8 w-12 rounded-lg text-xs font-medium tabular-nums" onClick={() => engine.zoomTo(1)}>
             {zoom}%
           </ToolButton>
-          <ToolButton label="Zoom in" shortcut="+" className="hidden size-8 rounded-lg @4xl:grid" onClick={() => engine.zoomBy(1.25)}>
+          <ToolButton label="Zoom in" shortcut="canvas.zoom.in" className="hidden size-8 rounded-lg @4xl:grid" onClick={() => engine.zoomBy(1.25)}>
             <Plus size={15} />
           </ToolButton>
-          <ToolButton label="Fit all content to screen" shortcut="⇧1" tip="none" className="size-8 rounded-lg" onClick={engine.fitContent}>
+          <ToolButton label="Fit all content to screen" shortcut="canvas.zoom.fitAll" tip="none" className="size-8 rounded-lg" onClick={engine.fitContent}>
             <Maximize size={15} />
           </ToolButton>
           <ToolButton label="Map" tip="none" aria-pressed={mapOpen} className={cn("hidden size-8 rounded-lg @4xl:grid", mapOpen && "bg-accent")} onClick={() => setMapOpen(!mapOpen)}>

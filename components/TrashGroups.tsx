@@ -1,8 +1,10 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Search, Trash2 } from "lucide-react";
+import { useHotkey } from "@tanstack/react-hotkeys";
 import { KanbanDropdown } from "@/components/kanban/KanbanDropdown";
+import { appHotkeys } from "@/lib/hotkeys";
 
 interface TrashItem {
   _id: string;
@@ -18,6 +20,7 @@ interface TrashGroupsProps<T extends TrashItem> {
 
 export function TrashGroups<T extends TrashItem>({ items, kind, renderItem }: TrashGroupsProps<T>) {
   const [search, setSearch] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
   const [order, setOrder] = useState("newest");
   const [now] = useState(() => Date.now());
   const filtered = items
@@ -28,6 +31,15 @@ export function TrashGroups<T extends TrashItem>({ items, kind, renderItem }: Tr
     { label: "Last 7 days", items: filtered.filter((item) => (item.deletedAt || 0) >= cutoff) },
     { label: "Earlier", items: filtered.filter((item) => (item.deletedAt || 0) < cutoff) },
   ];
+  // The search field shows only when there's something to search.
+  useHotkey(
+    appHotkeys["trash.search"],
+    () => {
+      searchRef.current?.focus();
+      searchRef.current?.select();
+    },
+    { enabled: items.length > 0 },
+  );
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
@@ -39,7 +51,7 @@ export function TrashGroups<T extends TrashItem>({ items, kind, renderItem }: Tr
         {items.length > 0 && <div className="flex w-full gap-2 sm:w-auto">
           <div className="relative min-w-0 flex-1 sm:flex-none">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <input aria-label={`Search deleted ${kind}`} value={search} onChange={(event) => setSearch(event.target.value)} placeholder={`Search ${kind}...`} className="h-9 w-full rounded-md border bg-background pl-9 pr-3 text-base sm:w-48 sm:text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+            <input ref={searchRef} aria-label={`Search deleted ${kind}`} value={search} onChange={(event) => setSearch(event.target.value)} placeholder={`Search ${kind}...`} className="h-9 w-full rounded-md border bg-background pl-9 pr-3 text-base sm:w-48 sm:text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
           </div>
           <KanbanDropdown
             label="Sort by deletion date"

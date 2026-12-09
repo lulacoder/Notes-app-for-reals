@@ -7,6 +7,7 @@ import { Check, Plus, Tag, Trash2, Pencil } from "lucide-react";
 
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
+import { DialogHotkeysScope } from "@/components/DialogHotkeysScope";
 import { EditTagDialog } from "@/components/EditTagDialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -116,14 +117,27 @@ interface TagAssignerProps {
   disabled?: boolean;
   selectedTagIds: Id<"tags">[];
   onUpdateTags: (tagIds: Id<"tags">[]) => Promise<void>;
+  /** Control the menu, such as from a shortcut. Uncontrolled when omitted. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Shown after "Manage tags" in the button's tooltip. */
+  shortcutLabel?: string;
 }
 
 export function TagAssigner({
   selectedTagIds,
   onUpdateTags,
   disabled = false,
+  open,
+  onOpenChange,
+  shortcutLabel,
 }: TagAssignerProps) {
-  const [isOpen, setIsOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const isOpen = open ?? uncontrolledOpen;
+  function setIsOpen(value: boolean) {
+    setUncontrolledOpen(value);
+    onOpenChange?.(value);
+  }
   const [editingTag, setEditingTag] = useState<Doc<"tags"> | null>(null);
   const [deletingTag, setDeletingTag] = useState<Doc<"tags"> | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -191,7 +205,7 @@ export function TagAssigner({
           variant="ghost"
           size="sm"
           className="size-9 p-0 text-muted-foreground md:size-8"
-          title="Manage tags"
+          title={shortcutLabel ? `Manage tags (${shortcutLabel})` : "Manage tags"}
           aria-label="Manage tags"
           disabled={disabled}
         >
@@ -295,18 +309,20 @@ export function TagAssigner({
     {editingTag && <EditTagDialog key={editingTag._id} tag={editingTag} colors={TAG_COLORS} onClose={() => setEditingTag(null)} />}
     <AlertDialog open={deletingTag !== null} onOpenChange={(open) => { if (!open && !deleting) setDeletingTag(null); }}>
       <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Delete tag?</AlertDialogTitle>
-          <AlertDialogDescription>
-            Delete &quot;{deletingTag?.name}&quot;? It will be removed from all notes, canvases, and cards.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
-          <AlertDialogAction className="bg-destructive text-white hover:bg-destructive/90" disabled={deleting} onClick={(event) => { event.preventDefault(); void handleDeleteTag(); }}>
-            {deleting ? "Deleting..." : "Delete tag"}
-          </AlertDialogAction>
-        </AlertDialogFooter>
+        <DialogHotkeysScope name="delete-tag">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete tag?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Delete &quot;{deletingTag?.name}&quot;? It will be removed from all notes, canvases, and cards.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction className="bg-destructive text-white hover:bg-destructive/90" disabled={deleting} onClick={(event) => { event.preventDefault(); void handleDeleteTag(); }}>
+              {deleting ? "Deleting..." : "Delete tag"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </DialogHotkeysScope>
       </AlertDialogContent>
     </AlertDialog>
     </>

@@ -15,6 +15,7 @@ import {
   StickyNote,
   Type,
 } from "lucide-react";
+import type { AppHotkeyId } from "@tanstack/react-hotkeys";
 
 import type { Tool } from "@/lib/canvas/model";
 import type { CanvasEngine } from "@/lib/canvas/engine";
@@ -26,28 +27,28 @@ import { Divider, StyleControls, SURFACE, ToolButton } from "./CanvasControls";
 interface ToolItem {
   id: Tool;
   label: string;
-  shortcut: string;
+  shortcut: AppHotkeyId;
   Icon: typeof Square;
 }
 
 const TOOLS: ToolItem[][] = [
   [
-    { id: "select", label: "Select", shortcut: "V", Icon: MousePointer2 },
-    { id: "pan", label: "Move around", shortcut: "H", Icon: Hand },
+    { id: "select", label: "Select", shortcut: "canvas.tool.select", Icon: MousePointer2 },
+    { id: "pan", label: "Move around", shortcut: "canvas.tool.pan", Icon: Hand },
   ],
   [
-    { id: "sticky", label: "Sticky note", shortcut: "S", Icon: StickyNote },
-    { id: "text", label: "Text", shortcut: "T", Icon: Type },
-    { id: "pen", label: "Draw", shortcut: "P", Icon: Pencil },
-    { id: "eraser", label: "Eraser", shortcut: "E", Icon: Eraser },
+    { id: "sticky", label: "Sticky note", shortcut: "canvas.tool.sticky", Icon: StickyNote },
+    { id: "text", label: "Text", shortcut: "canvas.tool.text", Icon: Type },
+    { id: "pen", label: "Draw", shortcut: "canvas.tool.pen", Icon: Pencil },
+    { id: "eraser", label: "Eraser", shortcut: "canvas.tool.eraser", Icon: Eraser },
   ],
 ];
 const SHAPES: ToolItem[] = [
-  { id: "rectangle", label: "Rectangle", shortcut: "R", Icon: Square },
-  { id: "circle", label: "Ellipse", shortcut: "O", Icon: Circle },
-  { id: "arrow", label: "Arrow", shortcut: "A", Icon: ArrowUpRight },
-  { id: "line", label: "Line", shortcut: "L", Icon: Minus },
-  { id: "mindmap", label: "Mind map", shortcut: "M", Icon: GitBranch },
+  { id: "rectangle", label: "Rectangle", shortcut: "canvas.tool.rectangle", Icon: Square },
+  { id: "circle", label: "Ellipse", shortcut: "canvas.tool.ellipse", Icon: Circle },
+  { id: "arrow", label: "Arrow", shortcut: "canvas.tool.arrow", Icon: ArrowUpRight },
+  { id: "line", label: "Line", shortcut: "canvas.tool.line", Icon: Minus },
+  { id: "mindmap", label: "Mind map", shortcut: "canvas.tool.mindmap", Icon: GitBranch },
 ];
 
 const STYLED: Partial<Record<Tool, { stroke?: boolean; width?: boolean; fill?: boolean; sticky?: boolean }>> = {
