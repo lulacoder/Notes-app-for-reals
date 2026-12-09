@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -17,10 +18,11 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { History, RotateCcw, Eye, Clock, X } from "lucide-react";
+import { ArrowLeft, History, RotateCcw, Eye, Clock, X } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { cn } from "@/lib/utils";
 
 interface VersionHistoryProps {
   noteId: Id<"notes">;
@@ -45,24 +47,30 @@ export function VersionHistory({ noteId, onClose, onRestore, restoring = false, 
     await onRestore(previewVersion._id);
   };
 
-  return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-      <div className="bg-background rounded-lg shadow-xl max-w-4xl w-full h-[80vh] flex flex-col">
+  // Placed at the end of the page so it covers the floating phone navigation.
+  return createPortal(
+    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center md:p-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Version history"
+        className="bg-background shadow-xl max-w-4xl w-full h-dvh flex flex-col md:h-[80vh] md:rounded-lg"
+      >
         {/* Header */}
-        <div className="p-4 border-b flex items-center justify-between">
+        <div className="px-4 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] border-b flex items-center justify-between md:p-4">
           <div className="flex items-center gap-2">
             <History className="h-5 w-5" />
-            <h2 className="font-semibold">Version History</h2>
+            <h2 className="text-lg font-semibold">Version History</h2>
           </div>
-          <Button variant="ghost" size="sm" onClick={onClose} disabled={restoring} aria-label="Close version history">
+          <Button variant="ghost" size="sm" className="-mr-2 size-10 p-0" onClick={onClose} disabled={restoring} aria-label="Close version history">
             <X className="h-4 w-4" />
           </Button>
         </div>
 
-        <div className="flex-1 flex overflow-hidden">
-          {/* Versions list */}
-          <div className="w-72 border-r flex flex-col">
-            <ScrollArea className="flex-1">
+        <div className="flex-1 flex min-h-0 overflow-hidden">
+          {/* Versions list. Phones show the list, then the chosen version. */}
+          <div className={cn("w-full flex-col md:flex md:w-72 md:shrink-0 md:border-r", previewVersionId ? "hidden" : "flex")}>
+            <ScrollArea className="min-h-0 flex-1 [&>[data-slot=scroll-area-viewport]>div]:block!">
               {versions.length === 0 ? (
                 <div className="p-4 text-center text-muted-foreground">
                   <Clock className="h-8 w-8 mx-auto mb-2 opacity-50" />
@@ -78,14 +86,14 @@ export function VersionHistory({ noteId, onClose, onRestore, restoring = false, 
                       aria-label={`Preview ${version.title || "Untitled"} version`}
                       aria-pressed={previewVersionId === version._id}
                       disabled={restoring}
-                      className={`w-full p-2 text-left rounded-lg cursor-pointer transition-colors ${
+                      className={`w-full px-3 py-2.5 md:p-2 text-left rounded-lg cursor-pointer transition-colors ${
                         previewVersionId === version._id
                           ? "bg-primary text-primary-foreground"
                           : "hover:bg-accent"
                       }`}
                       onClick={() => setPreviewVersionId(version._id)}
                     >
-                      <div className="font-medium text-sm truncate">
+                      <div className="font-medium text-sm line-clamp-2 wrap-anywhere">
                         {version.title || "Untitled"}
                       </div>
                       <div className="text-xs opacity-70">
@@ -102,19 +110,30 @@ export function VersionHistory({ noteId, onClose, onRestore, restoring = false, 
           </div>
 
           {/* Preview pane */}
-          <div className="flex-1 flex flex-col">
+          <div className={cn("min-w-0 flex-1 flex-col md:flex", previewVersionId ? "flex" : "hidden")}>
+            {previewVersionId && (
+              <Button
+                variant="ghost"
+                className="m-1 h-10 self-start md:hidden"
+                disabled={restoring}
+                onClick={() => setPreviewVersionId(null)}
+              >
+                <ArrowLeft />
+                All versions
+              </Button>
+            )}
             {previewVersion ? (
               <>
-                <div className="p-3 border-b flex items-center justify-between bg-muted/50">
-                  <div>
-                    <div className="font-medium">{previewVersion.title || "Untitled"}</div>
+                <div className="p-3 border-b flex items-center justify-between gap-3 bg-muted/50 max-md:border-t max-md:px-4">
+                  <div className="min-w-0">
+                    <div className="font-medium wrap-anywhere">{previewVersion.title || "Untitled"}</div>
                     <div className="text-xs text-muted-foreground">
                       {format(new Date(previewVersion.createdAt), "MMMM d, yyyy 'at' HH:mm")}
                     </div>
                   </div>
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
-                      <Button size="sm" disabled={restoring || restoreDisabled}>
+                      <Button size="sm" className="shrink-0 max-md:h-10" disabled={restoring || restoreDisabled}>
                         <RotateCcw className="h-4 w-4 mr-1" />
                         {restoring ? "Restoring..." : "Restore"}
                       </Button>
@@ -135,8 +154,8 @@ export function VersionHistory({ noteId, onClose, onRestore, restoring = false, 
                     </AlertDialogContent>
                   </AlertDialog>
                 </div>
-                <ScrollArea className="flex-1 p-4">
-                  <div className="prose prose-sm max-w-none dark:prose-invert">
+                <ScrollArea className="min-h-0 flex-1 [&>[data-slot=scroll-area-viewport]>div]:block!">
+                  <div className="prose prose-sm max-w-none p-4 wrap-anywhere dark:prose-invert">
                     <ReactMarkdown remarkPlugins={[remarkGfm]}>
                       {previewVersion.content || "*No content*"}
                     </ReactMarkdown>
@@ -155,10 +174,11 @@ export function VersionHistory({ noteId, onClose, onRestore, restoring = false, 
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t flex justify-end">
-          <Button variant="outline" onClick={onClose} disabled={restoring}>Close</Button>
+        <div className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t flex justify-end md:p-4">
+          <Button variant="outline" className="max-md:h-10" onClick={onClose} disabled={restoring}>Close</Button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

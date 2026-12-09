@@ -8,6 +8,7 @@ import { api } from "@/convex/_generated/api";
 import { AdminAccountStats, AdminDeploymentSummary } from "@/components/admin/AdminOverview";
 import { AdminUserDetails } from "@/components/admin/AdminUserDetails";
 import { AdminUserFilters } from "@/components/admin/AdminUserFilters";
+import { AdminUserEmail } from "@/components/admin/AdminUserIdentity";
 import { AdminUsersTable } from "@/components/admin/AdminUsersTable";
 import { KanbanDropdown } from "@/components/kanban/KanbanDropdown";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { useToast } from "@/components/ui/toast-notification";
 import type { AdminRoleFilter, AdminUser, AdminUserActionHandlers, AdminUserSort } from "@/lib/admin";
 import { getErrorMessage } from "@/lib/errors";
+import { cn } from "@/lib/utils";
 
 const BAN_PRESET_REASONS = [
   "Terms of service violation",
@@ -26,6 +28,12 @@ const BAN_PRESET_REASONS = [
   "Account security compromise",
   "User request or voluntary deactivation",
 ];
+
+const DIALOG_CLASS = "max-h-[calc(100dvh-2rem)] grid-cols-1 overflow-y-auto rounded-2xl sm:max-w-md";
+
+function scrollBehavior(): ScrollBehavior {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+}
 
 export default function AdminPage() {
   const { success, error: toastError, info } = useToast();
@@ -151,6 +159,19 @@ export default function AdminPage() {
     : filteredUsers.find((user) => user.id === selectedUserId) ?? filteredUsers[0] ?? null;
 
   // Handlers
+  const handleSelectUser = (id: string) => {
+    setSelectedUserId(id);
+    // Below lg the details sit under the whole list, so bring them into view.
+    if (!window.matchMedia("(max-width: 63.99rem)").matches) return;
+    document.getElementById("admin-user-details")?.scrollIntoView({ behavior: scrollBehavior() });
+  };
+
+  const handleBackToList = () => {
+    const row = document.querySelector<HTMLElement>('[aria-controls="admin-user-details"][aria-pressed="true"]');
+    row?.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
+    row?.focus({ preventScroll: true });
+  };
+
   const handleInitiateToggleRole = (targetUser: AdminUser) => {
     setSelectedUserForRole(targetUser);
     setRoleDialogOpen(true);
@@ -342,7 +363,7 @@ export default function AdminPage() {
     <div className="min-w-0 flex-1 overflow-y-auto bg-muted/30">
       <div className="mx-auto w-full max-w-[1440px] space-y-6 p-4 sm:p-6 lg:p-8">
         <div id="admin-users" className="scroll-mt-6 space-y-5">
-          <Link href="/notes" className="inline-flex items-center gap-2 rounded-sm text-xs font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+          <Link href="/notes" className="-mt-3 mb-2 inline-flex h-10 items-center gap-2 rounded-sm text-xs font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
             <ArrowLeft className="size-4" />
             Back to Notes
           </Link>
@@ -351,7 +372,7 @@ export default function AdminPage() {
               <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">User management</h1>
               <p className="mt-1.5 text-sm text-muted-foreground">Manage accounts, roles, and access.</p>
             </div>
-            <Button onClick={() => setCreateDialogOpen(true)}>
+            <Button className="max-sm:h-10" onClick={() => setCreateDialogOpen(true)}>
               <UserPlus className="size-4" />
               Create user
             </Button>
@@ -375,7 +396,7 @@ export default function AdminPage() {
               totalCount={users?.length ?? 0}
               selectedUserId={selectedUser?.id ?? null}
               currentUserId={currentUserId}
-              onSelect={setSelectedUserId}
+              onSelect={handleSelectUser}
               onResetFilters={() => { setSearchQuery(""); setRoleFilter("all"); }}
               actions={userActions}
             />
@@ -385,7 +406,7 @@ export default function AdminPage() {
               </p>
             )}
           </section>
-          <AdminUserDetails user={selectedUser} currentUserId={currentUserId} actions={userActions} />
+          <AdminUserDetails user={selectedUser} currentUserId={currentUserId} onBackToList={handleBackToList} actions={userActions} />
         </div>
 
         <AdminDeploymentSummary stats={stats} isSeeding={isSeeding} onSeed={handleSeedDemoData} />
@@ -393,7 +414,7 @@ export default function AdminPage() {
 
       {/* Role Change Confirmation Dialog */}
       <Dialog open={roleDialogOpen} onOpenChange={setRoleDialogOpen}>
-        <DialogContent className="sm:max-w-md rounded-2xl">
+        <DialogContent className={DIALOG_CLASS}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Shield className="h-5 w-5 text-primary" />
@@ -401,7 +422,7 @@ export default function AdminPage() {
             </DialogTitle>
             <DialogDescription className="text-left pt-1">
               Are you sure you want to change the role of{" "}
-              <span className="font-semibold text-foreground">
+              <span className="font-semibold text-foreground wrap-anywhere">
                 {selectedUserForRole?.name || selectedUserForRole?.email}
               </span>{" "}
               to{" "}
@@ -418,7 +439,7 @@ export default function AdminPage() {
             </DialogDescription>
           </DialogHeader>
 
-          <DialogFooter className="gap-2 sm:gap-0 mt-4">
+          <DialogFooter className="mt-4">
             <Button
               variant="outline"
               onClick={() => setRoleDialogOpen(false)}
@@ -436,7 +457,7 @@ export default function AdminPage() {
 
       {/* Enhanced Ban Dialog */}
       <Dialog open={banDialogOpen} onOpenChange={setBanDialogOpen}>
-        <DialogContent className="sm:max-w-md rounded-2xl">
+        <DialogContent className={DIALOG_CLASS}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-destructive">
               <UserX className="h-5 w-5" />
@@ -444,8 +465,8 @@ export default function AdminPage() {
             </DialogTitle>
             <DialogDescription className="text-left pt-1">
               Suspending{" "}
-              <span className="font-semibold text-foreground">
-                {selectedUserForBan?.email}
+              <span className="font-semibold text-foreground wrap-anywhere">
+                <AdminUserEmail email={selectedUserForBan?.email} />
               </span>{" "}
               will terminate all their active sessions immediately and block them from logging in.
             </DialogDescription>
@@ -461,7 +482,7 @@ export default function AdminPage() {
                     type="button"
                     variant={banReason === preset ? "default" : "outline"}
                     size="sm"
-                    className="h-7 text-[11px] rounded-full px-2.5 font-normal"
+                    className="h-9 rounded-full px-3 text-xs font-normal sm:h-7 sm:px-2.5 sm:text-[11px]"
                     onClick={() => setBanReason(preset)}
                   >
                     {preset}
@@ -474,12 +495,13 @@ export default function AdminPage() {
               <Label htmlFor="custom-ban-reason" className="text-xs font-semibold">
                 Reason Description
               </Label>
-              <Input
+              <textarea
                 id="custom-ban-reason"
+                rows={2}
                 placeholder="Enter specific reason for suspension..."
                 value={banReason}
-                onChange={(e) => setBanReason(e.target.value)}
-                className="text-xs h-9"
+                onChange={(e) => setBanReason(e.target.value.replace(/\n/g, " "))}
+                className="block max-h-32 w-full resize-none rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs outline-none transition-[color,box-shadow] field-sizing-content placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
               />
             </div>
 
@@ -505,7 +527,7 @@ export default function AdminPage() {
             </div>
           </div>
 
-          <DialogFooter className="gap-2 sm:gap-0 mt-2">
+          <DialogFooter className="mt-2">
             <Button
               variant="outline"
               onClick={() => setBanDialogOpen(false)}
@@ -528,7 +550,7 @@ export default function AdminPage() {
 
       {/* Delete User Confirmation Alert Dialog */}
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <AlertDialogContent className="rounded-2xl">
+        <AlertDialogContent className={cn(DIALOG_CLASS, "sm:max-w-lg")}>
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2 text-destructive">
               <Trash2 className="h-5 w-5" />
@@ -538,18 +560,18 @@ export default function AdminPage() {
               This action <strong className="text-foreground font-semibold">cannot be undone</strong>.
               All notes, versions, tags, infinite canvases, kanban boards, active sessions, and
               credentials associated with{" "}
-              <span className="font-semibold text-foreground">
-                {selectedUserForDelete?.email}
+              <span className="font-semibold text-foreground wrap-anywhere">
+                <AdminUserEmail email={selectedUserForDelete?.email} />
               </span>{" "}
               will be permanently and completely deleted.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter className="gap-2 sm:gap-0">
+          <AlertDialogFooter>
             <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleConfirmDelete}
               disabled={isDeleting}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90 gap-2"
+              className="bg-destructive text-white hover:bg-destructive/90 gap-2"
             >
               {isDeleting && <Loader2 className="h-4 w-4 animate-spin" />}
               Permanently Delete
@@ -560,7 +582,7 @@ export default function AdminPage() {
 
       {/* Provision / Create User Dialog */}
       <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
-        <DialogContent className="sm:max-w-md rounded-2xl">
+        <DialogContent className={DIALOG_CLASS}>
           <form onSubmit={handleCreateUser}>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
@@ -628,14 +650,14 @@ export default function AdminPage() {
                     if (value === "user" || value === "admin") setNewRole(value);
                   }}
                   options={[
-                    { value: "user", label: "User (Standard Access)" },
-                    { value: "admin", label: "Admin (Full Management Privileges)" },
+                    { value: "user", label: "User (standard access)" },
+                    { value: "admin", label: "Admin (full access)" },
                   ]}
                 />
               </div>
             </div>
 
-            <DialogFooter className="gap-2 sm:gap-0">
+            <DialogFooter>
               <Button
                 type="button"
                 variant="outline"
@@ -655,7 +677,7 @@ export default function AdminPage() {
 
       {/* Reset Password Dialog */}
       <Dialog open={resetPasswordDialogOpen} onOpenChange={setResetPasswordDialogOpen}>
-        <DialogContent className="sm:max-w-md rounded-2xl">
+        <DialogContent className={DIALOG_CLASS}>
           <form onSubmit={handleConfirmResetPassword}>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
@@ -664,8 +686,8 @@ export default function AdminPage() {
               </DialogTitle>
               <DialogDescription className="text-left pt-1">
                 Assign a new password for{" "}
-                <span className="font-semibold text-foreground">
-                  {selectedUserForPassword?.email}
+                <span className="font-semibold text-foreground wrap-anywhere">
+                  <AdminUserEmail email={selectedUserForPassword?.email} />
                 </span>
                 . Active sessions for this user will be revoked.
               </DialogDescription>
@@ -673,7 +695,7 @@ export default function AdminPage() {
 
             <div className="space-y-3.5 py-4">
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-x-2">
                   <Label htmlFor="new-pwd-input" className="text-xs font-semibold">
                     New Password
                   </Label>
@@ -681,7 +703,7 @@ export default function AdminPage() {
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="h-6 text-[11px] text-primary gap-1 px-1.5"
+                    className="-ml-1.5 h-9 gap-1 px-1.5 text-xs text-primary sm:h-6 sm:text-[11px]"
                     onClick={generateStrongPassword}
                   >
                     <Sparkles className="h-3 w-3" />
@@ -703,8 +725,9 @@ export default function AdminPage() {
                     <button
                       type="button"
                       onClick={handleCopyPassword}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      className="absolute right-0 top-0 flex size-9 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
                       title="Copy password"
+                      aria-label="Copy password"
                     >
                       {copiedPassword ? (
                         <Check className="h-4 w-4 text-emerald-500" />
@@ -720,7 +743,7 @@ export default function AdminPage() {
               </div>
             </div>
 
-            <DialogFooter className="gap-2 sm:gap-0">
+            <DialogFooter>
               <Button
                 type="button"
                 variant="outline"

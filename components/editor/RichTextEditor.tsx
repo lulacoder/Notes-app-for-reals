@@ -114,7 +114,11 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
       editorProps: {
         attributes: {
           class: cn(
-            "prose prose-lg dark:prose-invert max-w-none focus:outline-none min-h-[300px] px-4 sm:px-6 py-3 sm:py-4 pb-24 md:pb-6",
+            "prose prose-lg dark:prose-invert max-w-none focus:outline-none min-h-[60dvh] md:min-h-[300px] px-4 sm:px-6 pt-3 sm:pt-4",
+            // Room to scroll the last line clear of the floating phone navigation.
+            "pb-[calc(7rem+env(safe-area-inset-bottom,0px))] md:pb-6",
+            // The caret shows focus. A ring here only leaves a stray line across a phone screen.
+            "max-md:focus-visible:ring-0!",
             "prose-headings:font-semibold prose-headings:tracking-tight",
             "prose-h1:text-3xl prose-h1:mt-8 prose-h1:mb-4",
             "prose-h2:text-2xl prose-h2:mt-6 prose-h2:mb-3",
@@ -196,15 +200,18 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
 
     if (!editor) {
       return (
-        <div className="h-full overflow-y-auto px-4 py-4 sm:px-6 whitespace-pre-wrap" aria-busy="true">
-          <span className="sr-only">Loading editor</span>
-          {stripHtmlToText(content) || placeholder}
+        <div className="md:h-full md:overflow-y-auto" aria-busy="true">
+          {editable && <div className="h-12.25 border-b" />}
+          <div className="px-4 pt-3 sm:px-6 sm:pt-4 whitespace-pre-wrap wrap-anywhere">
+            <span className="sr-only">Loading editor</span>
+            {stripHtmlToText(content) || placeholder}
+          </div>
         </div>
       );
     }
 
     return (
-      <div className="relative flex flex-col h-full">
+      <div className="relative flex flex-col md:h-full">
         {/* Fixed Toolbar */}
         {editable && <EditorToolbar editor={editor} onImageUpload={onImageUpload} />}
 
@@ -212,7 +219,7 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
         {editable && <SlashCommandMenu editor={editor} onImageUpload={onImageUpload} />}
 
         {/* Editor Content */}
-        <div className="relative flex-1 overflow-y-auto">
+        <div className="relative flex-1 md:min-h-0 md:overflow-y-auto">
           <EditorContent editor={editor} className="h-full" />
           {editable && onCreateTask && (
             <BubbleMenu
@@ -231,7 +238,7 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
                 type="button"
                 variant="outline"
                 size="sm"
-                className="bg-popover shadow-md"
+                className="h-10 bg-popover shadow-md md:h-8"
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => {
                   const { selection, doc } = editor.state;

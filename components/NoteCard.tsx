@@ -8,8 +8,8 @@ import { motion } from "framer-motion";
 import { DocumentLink } from "@/components/DocumentLink";
 import { ViewTransition } from "react";
 import { getRelativeTime } from "@/lib/relative-time";
+import { tagColorProps } from "@/lib/tag-color";
 import { cn } from "@/lib/utils";
-
 
 interface NoteCardProps {
   note: {
@@ -43,7 +43,7 @@ export function NoteCard({ note, tags, isSelected }: NoteCardProps) {
   const { preview, thumbnail } = note;
 
   return (
-    <DocumentLink kind="note" id={note._id} className="block">
+    <DocumentLink kind="note" id={note._id} className="block h-full">
     <motion.div
       layout
       initial={{ opacity: 0, scale: 0.95 }}
@@ -52,7 +52,7 @@ export function NoteCard({ note, tags, isSelected }: NoteCardProps) {
       whileHover={{ scale: 1.02 }}
       whileTap={{ scale: 0.98 }}
       className={cn(
-        "group relative cursor-pointer rounded-xl border bg-card p-4 transition-all duration-200",
+        "group relative flex h-full cursor-pointer flex-col rounded-xl border bg-card p-4 transition-all duration-200",
         "hover:shadow-lg hover:border-primary/20",
         isSelected && "ring-2 ring-primary border-primary/50 shadow-md"
       )}
@@ -83,33 +83,37 @@ export function NoteCard({ note, tags, isSelected }: NoteCardProps) {
       )}
 
       {/* Title */}
-      <ViewTransition name={`note-title-${note._id}`}><h3 className="font-semibold text-base mb-1 truncate group-hover:text-primary transition-colors">
+      <ViewTransition name={`note-title-${note._id}`}><h3 className="font-semibold text-base leading-snug mb-1 line-clamp-2 wrap-anywhere group-hover:text-primary transition-colors">
         {note.title || "Untitled"}
       </h3></ViewTransition>
 
       {/* Preview text */}
-      <p className="text-sm text-muted-foreground line-clamp-2 mb-3 min-h-[2.5rem]">
+      <p className="text-sm text-muted-foreground line-clamp-2 wrap-anywhere mb-3 min-h-[2.5rem]">
         {preview || "Empty note"}
       </p>
 
       {/* Footer: Tags + Date */}
-      <div className="flex items-center justify-between gap-2">
+      <div className="mt-auto flex items-center justify-between gap-2">
         <div className="flex items-center gap-1 flex-wrap flex-1 min-w-0">
-          {noteTags.slice(0, 2).map((tag) => (
-            <Badge
-              key={tag._id}
-              className={cn(tag.color, "text-white text-[10px] px-1.5 py-0")}
-            >
-              {tag.name}
-            </Badge>
-          ))}
+          {noteTags.slice(0, 2).map((tag) => {
+            const color = tagColorProps(tag.color);
+            return (
+              <Badge
+                key={tag._id}
+                className={cn("max-w-full shrink text-white text-[11px] sm:text-[10px] px-2 sm:px-1.5 py-0", color.className)}
+                style={color.style}
+              >
+                <span className="truncate">{tag.name}</span>
+              </Badge>
+            );
+          })}
           {noteTags.length > 2 && (
-            <span className="text-[10px] text-muted-foreground">
+            <span className="text-[11px] sm:text-[10px] text-muted-foreground">
               +{noteTags.length - 2}
             </span>
           )}
         </div>
-        <span className="text-[10px] text-muted-foreground whitespace-nowrap">
+        <span className="text-[11px] sm:text-[10px] text-muted-foreground whitespace-nowrap">
           {getRelativeTime(note.updatedAt)}
         </span>
       </div>

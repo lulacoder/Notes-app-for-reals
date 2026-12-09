@@ -61,6 +61,12 @@ export function AdminUserStatusBadge({ user }: { user: AdminUser }) {
   );
 }
 
+/** Lets a long address break after the @ before it breaks anywhere else. */
+export function AdminUserEmail({ email = "" }: { email?: string }) {
+  const [local, domain] = email.split("@");
+  return domain ? <>{local}@<wbr />{domain}</> : email;
+}
+
 interface AdminUserLabelsProps {
   user: AdminUser;
   currentUserId: string;

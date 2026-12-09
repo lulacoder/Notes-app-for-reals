@@ -19,7 +19,6 @@ import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { api } from "@/convex/_generated/api";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast-notification";
 import {
   DropdownMenu,
@@ -39,6 +38,7 @@ import {
 
 import { KanbanCard } from "./KanbanCard";
 import { KanbanCardModal } from "./KanbanCardModal";
+import { KanbanTitleField } from "./KanbanTitleField";
 import styles from "./Kanban.module.css";
 
 interface KanbanColumnProps {
@@ -110,27 +110,27 @@ export function KanbanColumn({
   );
   return (
     <section
-      className="flex h-full max-h-full w-[min(85vw,300px)] flex-col rounded-xl border bg-muted/35"
+      className="flex h-full max-h-full w-[min(85vw,340px)] sm:w-[300px] flex-col rounded-xl border bg-muted/35"
       aria-label={`${column.title} column`}
     >
-      <div className="flex items-center gap-1.5 p-3">
+      <div className="flex items-start gap-1 p-2 md:gap-1.5 md:p-3">
         <button
           {...dragHandleProps}
           aria-label={`Reorder ${column.title} column`}
-          className="rounded p-1 text-muted-foreground"
+          className="grid size-9 shrink-0 place-items-center rounded text-muted-foreground md:h-7 md:w-6"
         >
           <GripVertical size={15} />
         </button>
         {editing ? (
-          <Input
+          <KanbanTitleField
             autoFocus
             aria-label="Column title"
-            className="h-8 min-w-0 text-sm"
+            className="min-h-9 px-2 font-semibold md:min-h-7 md:py-0.5 md:text-sm md:leading-6"
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onValueChange={setTitle}
             onBlur={saveTitle}
             onKeyDown={(e) => {
-              if (e.key === "Enter") {
+              if (e.key === "Enter" && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 saveTitle();
               }
@@ -139,17 +139,17 @@ export function KanbanColumn({
           />
         ) : (
           <button
-            className="min-w-0 flex-1 truncate text-left text-sm font-semibold"
+            className="min-h-9 min-w-0 flex-1 rounded py-2 text-left text-sm font-semibold leading-5 [overflow-wrap:anywhere] md:min-h-7 md:py-1"
             onClick={() => {
               setTitle(column.title);
               setEditing(true);
             }}
             aria-label={`Rename ${column.title} column`}
           >
-            {column.title}
+            <span className="line-clamp-3">{column.title}</span>
           </button>
         )}
-        <span className="rounded-md bg-background px-1.5 py-0.5 text-[11px] text-muted-foreground">
+        <span className="mt-2 shrink-0 rounded-md bg-background px-1.5 py-0.5 text-[11px] text-muted-foreground md:mt-1">
           {filtering ? `${cards.length}/` : ""}
           {totalCards}
         </span>
@@ -158,7 +158,7 @@ export function KanbanColumn({
             <Button
               variant="ghost"
               size="icon"
-              className="h-7 w-7"
+              className="size-9 md:size-7"
               aria-label={`Options for ${column.title} column`}
             >
               <MoreHorizontal size={15} />
@@ -190,7 +190,7 @@ export function KanbanColumn({
             ref={provided.innerRef}
             {...provided.droppableProps}
             className={cn(
-              "min-h-[80px] flex-1 space-y-2 overflow-y-auto px-3 pb-2",
+              "min-h-0 flex-1 space-y-2 overflow-y-auto px-2 pb-2 md:px-3",
               snapshot.isDraggingOver && "bg-primary/5",
             )}
           >
@@ -216,11 +216,11 @@ export function KanbanColumn({
           </div>
         )}
       </Droppable>
-      <div className="p-3">
+      <div className="p-2 md:p-3">
         <Button
           variant="ghost"
           size="sm"
-          className="w-full justify-start text-muted-foreground"
+          className="h-10 w-full md:h-8 justify-start text-muted-foreground"
           onClick={() => setAdding(true)}
         >
           <Plus size={15} />
@@ -239,7 +239,7 @@ export function KanbanColumn({
       )}
       <AlertDialog open={deleting} onOpenChange={setDeleting}>
         <AlertDialogContent className={styles.surface}>
-          <AlertDialogTitle>Delete {column.title}?</AlertDialogTitle>
+          <AlertDialogTitle className="[overflow-wrap:anywhere]">Delete {column.title}?</AlertDialogTitle>
           <AlertDialogDescription>
             {totalCards
               ? `Choose where to move the ${totalCards} tasks before deleting this column. No tasks will be permanently deleted.`
@@ -250,7 +250,7 @@ export function KanbanColumn({
               Move remaining tasks to
               <select
                 aria-label="Destination for column tasks"
-                className="mt-2 h-10 w-full rounded-md border bg-background px-3"
+                className="mt-2 h-11 w-full min-w-0 rounded-md border bg-background px-3 text-base sm:h-10 sm:text-sm"
                 value={destination}
                 onChange={(e) => setDestination(e.target.value)}
               >

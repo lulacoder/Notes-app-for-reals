@@ -53,9 +53,9 @@ export function CanvasCard({
           <CanvasPreview canvasId={canvas._id} updatedAt={canvas.updatedAt} className="size-full" />
         </div>
         <div className="px-4 py-3">
-          <h3 className="flex items-center gap-1.5 text-sm font-semibold">
-            <span className="truncate">{canvas.title || "Untitled canvas"}</span>
-            {canvas.isPinned && <Pin aria-label="Pinned" className="size-3 shrink-0 fill-primary text-primary" />}
+          <h3 className="flex items-start gap-1.5 text-sm font-semibold">
+            <span className="line-clamp-2 wrap-anywhere">{canvas.title || "Untitled canvas"}</span>
+            {canvas.isPinned && <Pin aria-label="Pinned" className="mt-1 size-3 shrink-0 fill-primary text-primary" />}
           </h3>
           <p className="mt-0.5 text-xs text-muted-foreground">{getRelativeTime(canvas.updatedAt)}</p>
         </div>
@@ -66,13 +66,13 @@ export function CanvasCard({
             <Button
               variant="secondary"
               size="icon"
-              className="h-8 w-8 rounded-lg shadow-sm"
+              className="size-9 rounded-lg shadow-sm md:size-8"
               aria-label={`Options for ${canvas.title || "Untitled canvas"}`}
             >
               <MoreHorizontal className="h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
+          <DropdownMenuContent align="end" className="max-md:*:min-h-10">
             <DropdownMenuItem
               onClick={() => void handleTogglePin()}
             >

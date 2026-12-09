@@ -51,12 +51,12 @@ export function KanbanDropdown({
           className={cn(
             "border-border/70 bg-background shadow-none hover:bg-muted/50",
             isField
-              ? "h-12 w-full min-w-0 justify-between gap-3 rounded-lg px-4"
+              ? "h-auto min-h-12 w-full min-w-0 justify-between gap-3 whitespace-normal rounded-lg px-4 py-2 text-left"
               : "h-9 max-w-[160px] gap-2 px-3 text-xs",
             styles.filterTrigger,
           )}
         >
-          <span className={cn("truncate", isField && !selected && "text-muted-foreground")}>
+          <span className={cn(isField ? "line-clamp-3 min-w-0 [overflow-wrap:anywhere]" : "truncate", isField && !selected && "text-muted-foreground")}>
             {selectedLabel}
           </span>
           <ChevronDown aria-hidden="true" className={cn("text-muted-foreground", isField ? "size-4" : "size-3.5")} />
@@ -70,7 +70,7 @@ export function KanbanDropdown({
           "rounded-xl border-border/60 p-1.5 shadow-md",
           isField
             ? "w-(--radix-dropdown-menu-trigger-width) min-w-0 max-w-(--radix-dropdown-menu-content-available-width)"
-            : "min-w-44",
+            : "min-w-44 max-w-(--radix-dropdown-menu-content-available-width)",
           styles.menu,
         )}
       >

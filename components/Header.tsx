@@ -142,13 +142,13 @@ export function Header({ onOpenSearch, preloadedCurrentUser, signingOut, setSign
   const userInitial = (userName || userEmail).charAt(0).toUpperCase() || "U";
 
   return (
-    <header className={cn("sticky top-0 z-10 border-b", isAdminPage ? "border-border bg-card" : "border-border/40 bg-background/80 backdrop-blur-md")}>
+    <header className={cn("sticky top-0 z-10 border-b", isAdminPage ? "border-border bg-card" : "border-border/40 bg-background touch-pan-y touch-pinch-zoom md:bg-background/80 md:backdrop-blur-md")}>
       <div className={cn("flex items-center justify-between gap-2 px-3 sm:px-4", isAdminPage ? "h-16 sm:px-6 lg:px-8" : "h-14")}>
         <div className="flex items-center gap-5">
           <Link
             href="/notes"
             aria-label="Noteworthy, back to notes"
-            className="shrink-0 [&>span>span]:hidden sm:[&>span>span]:inline"
+            className="-ml-2 flex h-10 min-w-10 shrink-0 items-center justify-center sm:ml-0 [&>span>span]:hidden sm:[&>span>span]:inline"
           >
             <Brand />
           </Link>
@@ -156,7 +156,7 @@ export function Header({ onOpenSearch, preloadedCurrentUser, signingOut, setSign
         </div>
         <nav
           aria-label={isAdminPage ? "Administration" : "Workspace"}
-          className={cn("flex items-center gap-1 text-xs sm:text-sm", isAdminPage ? "h-full" : "rounded-lg bg-muted/50 p-1")}
+          className={cn("flex items-center gap-1 text-[13px] sm:text-sm", isAdminPage ? "h-full" : "rounded-xl bg-muted/50 p-0.5 sm:rounded-lg sm:p-1")}
         >
           {isAdminPage ? (
             <>
@@ -173,7 +173,7 @@ export function Header({ onOpenSearch, preloadedCurrentUser, signingOut, setSign
               href={item.href}
               aria-current={pathname.startsWith(item.href) ? "page" : undefined}
               className={cn(
-                "rounded-md px-2.5 py-1.5 transition-colors sm:px-4",
+                "flex h-9 items-center rounded-md px-3 transition-colors sm:h-8 sm:px-4",
                 pathname.startsWith(item.href)
                   ? "bg-background text-primary shadow-sm font-medium"
                   : "text-muted-foreground hover:text-foreground",

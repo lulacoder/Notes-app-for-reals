@@ -1,31 +1,36 @@
 "use client";
 
 import { format } from "date-fns";
-import { KeyRound, ShieldCheck, Trash2, UserCheck, UserRound, UserX } from "lucide-react";
+import { ArrowUp, KeyRound, ShieldCheck, Trash2, UserCheck, UserRound, UserX } from "lucide-react";
 import { KanbanDropdown } from "@/components/kanban/KanbanDropdown";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { getAdminUserProtection, type AdminUser, type AdminUserActionHandlers } from "@/lib/admin";
-import { AdminUserAvatar, AdminUserLabels, AdminUserStatusBadge } from "./AdminUserIdentity";
+import { AdminUserAvatar, AdminUserEmail, AdminUserLabels, AdminUserStatusBadge } from "./AdminUserIdentity";
 
 interface AdminUserDetailsProps {
   user: AdminUser | null | undefined;
   currentUserId: string;
+  onBackToList: () => void;
   actions: AdminUserActionHandlers;
 }
 
-export function AdminUserDetails({ user, currentUserId, actions }: AdminUserDetailsProps) {
+export function AdminUserDetails({ user, currentUserId, onBackToList, actions }: AdminUserDetailsProps) {
   const protection = user ? getAdminUserProtection(user, currentUserId) : null;
 
   return (
     <aside id="admin-user-details" aria-label="Account details" className="flex scroll-mt-6 flex-col rounded-xl border bg-card p-5 lg:p-6">
       {user ? (
         <>
+          <Button variant="ghost" size="sm" className="-ml-2.5 -mt-2 mb-3 h-10 self-start text-muted-foreground lg:hidden" onClick={onBackToList}>
+            <ArrowUp className="size-4" />
+            Back to accounts
+          </Button>
           <div className="flex items-start gap-3" aria-live="polite">
             <AdminUserAvatar user={user} className="size-14 text-2xl" />
             <div className="min-w-0 flex-1">
-              <h2 className="break-words text-lg font-semibold tracking-tight">{user.name}</h2>
-              <p className="mt-0.5 break-all text-xs text-muted-foreground">{user.email}</p>
+              <h2 className="text-lg wrap-anywhere font-semibold tracking-tight">{user.name}</h2>
+              <p className="mt-0.5 text-xs wrap-anywhere text-muted-foreground"><AdminUserEmail email={user.email} /></p>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <AdminUserStatusBadge user={user} />
                 <AdminUserLabels user={user} currentUserId={currentUserId} />
@@ -57,13 +62,13 @@ export function AdminUserDetails({ user, currentUserId, actions }: AdminUserDeta
               {user.banned && (
                 <>
                   <dt className="mt-5 text-xs text-muted-foreground">Suspension reason</dt>
-                  <dd className="mt-1.5 break-words">{user.banReason || "No reason provided."}</dd>
+                  <dd className="mt-1.5 wrap-anywhere">{user.banReason || "No reason provided."}</dd>
                   <dt className="mt-5 text-xs text-muted-foreground">Suspension expires</dt>
                   <dd className="mt-1.5">{user.banExpires ? format(user.banExpires, "MMM d, yyyy, h:mm a") : "Permanent"}</dd>
                 </>
               )}
             </dl>
-            <Button variant="outline" disabled={Boolean(protection)} onClick={() => actions.onResetPassword(user)} className="w-full sm:w-auto lg:w-full">
+            <Button variant="outline" disabled={Boolean(protection)} onClick={() => actions.onResetPassword(user)} className="w-full max-lg:h-10 sm:w-auto lg:w-full">
               <KeyRound className="size-4" />
               Reset password
             </Button>
@@ -76,19 +81,19 @@ export function AdminUserDetails({ user, currentUserId, actions }: AdminUserDeta
                 {protection}
               </p>
             ) : (
-              <div className="flex flex-wrap gap-2 border-t pt-4 lg:flex-col">
+              <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row lg:flex-col">
                 {user.banned ? (
-                  <Button variant="outline" size="sm" onClick={() => actions.onReactivate(user)}>
+                  <Button variant="outline" size="sm" className="max-lg:h-10" onClick={() => actions.onReactivate(user)}>
                     <UserCheck className="size-4" />
                     Reactivate account
                   </Button>
                 ) : (
-                  <Button variant="ghost" size="sm" className="justify-start text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => actions.onSuspend(user)}>
+                  <Button variant="ghost" size="sm" className="justify-start max-lg:h-10 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => actions.onSuspend(user)}>
                     <UserX className="size-4" />
                     Suspend account
                   </Button>
                 )}
-                <Button variant="ghost" size="sm" className="justify-start text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => actions.onDelete(user)}>
+                <Button variant="ghost" size="sm" className="justify-start max-lg:h-10 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => actions.onDelete(user)}>
                   <Trash2 className="size-4" />
                   Delete account
                 </Button>

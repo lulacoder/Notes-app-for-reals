@@ -13,6 +13,9 @@ import { Divider, StyleControls, SURFACE, ToolButton } from "./CanvasControls";
 
 const GAP = 42;
 const MARGIN = 8;
+// Stay clear of the title and toolbars.
+const TOP = 76;
+const BOTTOM = 80;
 
 export function SelectionBar({ engine }: { engine: CanvasEngine }) {
   const visible = useCanvas(
@@ -54,7 +57,7 @@ function Bar({ engine }: { engine: CanvasEngine }) {
       {(show.stroke || show.sticky) && (
         <Popover>
           <PopoverTrigger asChild>
-            <ToolButton label="Style" className={cn("size-8 rounded-lg", !show.stroke && "@lg:hidden")}>
+            <ToolButton label="Style" className={cn("@md:size-8 rounded-lg", !show.stroke && "@lg:hidden")}>
               <span className="size-4 rounded-full bg-[conic-gradient(#e11d48,#ea7317,#16a34a,#2f7de1,#8b5cf6,#e11d48)]" />
             </ToolButton>
           </PopoverTrigger>
@@ -66,35 +69,35 @@ function Bar({ engine }: { engine: CanvasEngine }) {
       )}
       {(show.stroke || show.sticky) && <Divider className="mx-0.5" />}
       {editable && (
-        <ToolButton label="Edit text" shortcut="↵" className="size-8 rounded-lg" onClick={() => engine.edit(only.id)}>
+        <ToolButton label="Edit text" shortcut="↵" className="@md:size-8 rounded-lg" onClick={() => engine.edit(only.id)}>
           <Pencil size={15} />
         </ToolButton>
       )}
       {only?.type === "mindmapNode" && (
-        <ToolButton label="Add connected idea" shortcut="Tab" className="size-8 rounded-lg" onClick={() => engine.addConnected(only, "e")}>
+        <ToolButton label="Add connected idea" shortcut="Tab" className="@md:size-8 rounded-lg" onClick={() => engine.addConnected(only, "e")}>
           <GitBranch size={15} />
         </ToolButton>
       )}
       {only?.type === "noteEmbed" && (
-        <ToolButton label="Open note" shortcut="↵" className="size-8 rounded-lg" onClick={() => engine.edit(only.id)}>
+        <ToolButton label="Open note" shortcut="↵" className="@md:size-8 rounded-lg" onClick={() => engine.edit(only.id)}>
           <ExternalLink size={15} />
         </ToolButton>
       )}
       {selected.some((shape) => shape.type !== "connector") && (
-        <ToolButton label="Duplicate" className="size-8 rounded-lg" onClick={() => engine.duplicateSelection()}>
+        <ToolButton label="Duplicate" className="@md:size-8 rounded-lg" onClick={() => engine.duplicateSelection()}>
           <Copy size={15} />
         </ToolButton>
       )}
-      <ToolButton label="Delete" className="size-8 rounded-lg hover:text-destructive" onClick={() => engine.deleteSelection()}>
+      <ToolButton label="Delete" className="@md:size-8 rounded-lg hover:text-destructive" onClick={() => engine.deleteSelection()}>
         <Trash2 size={15} />
       </ToolButton>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <ToolButton label="More actions" className="size-8 rounded-lg">
+          <ToolButton label="More actions" className="@md:size-8 rounded-lg">
             <MoreHorizontal size={15} />
           </ToolButton>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" onCloseAutoFocus={(event) => event.preventDefault()}>
+        <DropdownMenuContent align="end" className="max-md:*:min-h-10" onCloseAutoFocus={(event) => event.preventDefault()}>
           <DropdownMenuItem onSelect={() => engine.reorderSelection("front")}><BringToFront size={15} />Bring to front</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => engine.reorderSelection("back")}><SendToBack size={15} />Send to back</DropdownMenuItem>
         </DropdownMenuContent>
@@ -112,8 +115,8 @@ function place(element: HTMLElement | null, engine: CanvasEngine) {
   const above = bounds.y - own.height - GAP;
   // Prefer above, then below, then inside the top of something that fills the view.
   const below = bounds.y + bounds.height + GAP;
-  const y = above >= 64 ? above : below + own.height <= height - 80 ? below : 64;
-  element.style.transform = `translate(${Math.round(x)}px, ${Math.round(Math.max(64, Math.min(height - own.height - 80, y)))}px)`;
+  const y = above >= TOP ? above : below + own.height <= height - BOTTOM ? below : TOP;
+  element.style.transform = `translate(${Math.round(x)}px, ${Math.round(Math.max(TOP, Math.min(height - own.height - BOTTOM, y)))}px)`;
   const offscreen = bounds.x > width || bounds.x + bounds.width < 0 || bounds.y > height || bounds.y + bounds.height < 0;
   element.style.visibility = offscreen ? "hidden" : "";
 }

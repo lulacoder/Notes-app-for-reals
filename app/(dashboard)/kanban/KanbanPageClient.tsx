@@ -69,7 +69,14 @@ export function KanbanPageClient({
         <div className="hidden shrink-0 border-r md:flex">{sidebar}</div>
       )}
       <Dialog open={drawerOpen} onOpenChange={setDrawerOpen}>
-        <DialogContent className="left-0 top-0 h-dvh w-[280px] max-w-[85vw] translate-x-0 translate-y-0 gap-0 rounded-none p-0 md:hidden">
+        <DialogContent
+          // Focus the panel, not its search box, so phones do not open the keyboard.
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus();
+          }}
+          className="left-0 top-0 h-dvh w-[320px] max-w-[85vw] translate-x-0 translate-y-0 gap-0 rounded-none border-y-0 border-l-0 p-0 data-[state=closed]:slide-out-to-left data-[state=closed]:zoom-out-100 data-[state=open]:slide-in-from-left data-[state=open]:zoom-in-100 md:hidden [&>[data-slot=dialog-close]]:right-2 [&>[data-slot=dialog-close]]:top-[max(0.5rem,env(safe-area-inset-top))] [&>[data-slot=dialog-close]]:grid [&>[data-slot=dialog-close]]:size-10 [&>[data-slot=dialog-close]]:place-items-center"
+        >
           <DialogTitle className="sr-only">Your boards</DialogTitle>
           <DialogDescription className="sr-only">
             Choose or create a board.

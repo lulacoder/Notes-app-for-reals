@@ -60,7 +60,10 @@ export function QuickSwitcher({
       onOpenChange={onOpenChange}
       title="Search workspace"
       description="Search notes and canvases, or open recently deleted items."
-      className={cn("gap-0 rounded-2xl border-border/60 shadow-xl sm:max-w-xl [&_[data-slot=dialog-close]]:right-5 [&_[data-slot=dialog-close]]:top-5", styles.palette)}
+      className={cn("gap-0 rounded-2xl border-border/60 shadow-xl sm:max-w-xl",
+        // Start near the top on phones, above the keyboard.
+        "max-sm:top-[max(1rem,env(safe-area-inset-top,0px))] max-sm:translate-y-0",
+        "[&_[data-slot=dialog-close]]:right-2.5 [&_[data-slot=dialog-close]]:top-2.5 [&_[data-slot=dialog-close]]:grid [&_[data-slot=dialog-close]]:size-10 [&_[data-slot=dialog-close]]:place-items-center [&_[data-slot=dialog-close]]:rounded-xl [&_[data-slot=dialog-close]]:hover:bg-accent", styles.palette)}
     >
       <div className="px-5 pb-2 pt-5 pr-12">
         <p className="text-sm font-semibold text-foreground">Search workspace</p>
@@ -92,14 +95,14 @@ export function QuickSwitcher({
                   <FileText className="size-4" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{note.title || "Untitled"}</span>
-                  <span className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+                  <span className="line-clamp-3 font-medium wrap-anywhere sm:line-clamp-2">{note.title || "Untitled"}</span>
+                  <span className="mt-0.5 line-clamp-2 text-xs text-muted-foreground wrap-anywhere">
                     {getRelativeTime(note.updatedAt)}
-                    {noteTags.length > 0 && <><span aria-hidden="true">·</span><Tag className="size-3" /><span className="truncate">{noteTags.map((tag) => tag.name).join(", ")}</span></>}
+                    {noteTags.length > 0 && <><span aria-hidden="true"> · </span><Tag className="mr-1 inline size-3! align-[-0.125em]" />{noteTags.map((tag) => tag.name).join(", ")}</>}
                   </span>
                 </span>
-                {note.isPinned && <Pin className="size-4 text-amber-500" aria-label="Pinned" />}
-                <ArrowUpRight className="size-4 text-muted-foreground opacity-0 group-data-[selected=true]:opacity-100" aria-hidden="true" />
+                {note.isPinned && <Pin className="size-4! text-amber-500" aria-label="Pinned" />}
+                <ArrowUpRight className="hidden size-4 text-muted-foreground opacity-0 sm:block group-data-[selected=true]:opacity-100" aria-hidden="true" />
               </CommandItem>
             );
           })}
@@ -120,11 +123,11 @@ export function QuickSwitcher({
                 <LayoutDashboard className="size-4" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{canvas.title || "Untitled"}</span>
+                <span className="line-clamp-3 font-medium wrap-anywhere sm:line-clamp-2">{canvas.title || "Untitled"}</span>
                 <span className="mt-0.5 block text-xs text-muted-foreground">{getRelativeTime(canvas.updatedAt)}</span>
               </span>
-              {canvas.isPinned && <Pin className="size-4 text-amber-500" aria-label="Pinned" />}
-              <ArrowUpRight className="size-4 text-muted-foreground opacity-0 group-data-[selected=true]:opacity-100" aria-hidden="true" />
+              {canvas.isPinned && <Pin className="size-4! text-amber-500" aria-label="Pinned" />}
+              <ArrowUpRight className="hidden size-4 text-muted-foreground opacity-0 sm:block group-data-[selected=true]:opacity-100" aria-hidden="true" />
             </CommandItem>
           ))}
         </CommandGroup>

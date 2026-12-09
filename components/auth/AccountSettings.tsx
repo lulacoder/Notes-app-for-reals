@@ -79,33 +79,33 @@ export function AccountSettings({ returnTo, connectGoogle, oauthError }: Account
 
   return <div className="w-full overflow-y-auto px-5 py-10 sm:px-10">
     <div className="mx-auto max-w-xl space-y-8">
-      <div><p className="mb-2 text-sm text-muted-foreground">Your workspace</p><h1 className="text-3xl font-semibold tracking-tight">Account and sign-in</h1><p className="mt-3 text-sm text-muted-foreground">{methods?.email}</p></div>
+      <div><p className="mb-2 text-sm text-muted-foreground">Your workspace</p><h1 className="text-3xl font-semibold tracking-tight">Account and sign-in</h1><p className="mt-3 text-sm text-muted-foreground wrap-anywhere">{methods?.email}</p></div>
       {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
       {!methods ? <p role="status">Loading sign-in methods...</p> : <>
-        <section className="rounded-xl border bg-card p-6">
+        <section className="rounded-xl border bg-card p-5 sm:p-6">
           <h2 className="text-lg font-medium">Google</h2>
           {methods.hasGoogle ? <p className="mt-3 flex items-center gap-2 text-sm"><Check size={16} />Google is connected to this workspace.</p> : <>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{connectGoogle ? "Your password is confirmed. " : ""}Connect the Google account that uses {methods.email}. Your notes stay in this account.</p>
-            <Button className="mt-5" variant="outline" disabled={pending} onClick={() => linkGoogle()}>{pending && <Loader2 size={16} className="animate-spin" />}Connect Google</Button>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground wrap-anywhere">{connectGoogle ? "Your password is confirmed. " : ""}Connect the Google account that uses {methods.email}. Your notes stay in this account.</p>
+            <Button className="mt-5 max-sm:h-10" variant="outline" disabled={pending} onClick={() => linkGoogle()}>{pending && <Loader2 size={16} className="animate-spin" />}Connect Google</Button>
           </>}
         </section>
-        <section className="rounded-xl border bg-card p-6">
+        <section className="rounded-xl border bg-card p-5 sm:p-6">
           <h2 className="text-lg font-medium">Password</h2>
           {saved || methods.hasPassword ? <p role="status" className="mt-3 text-sm">{saved ? "Password added. You can now sign in with Google or email and password." : "Email and password sign-in is enabled."}</p> : <>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Add a password to sign in with {methods.email} as well as Google.</p>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground wrap-anywhere">Add a password to sign in with {methods.email} as well as Google.</p>
             <form onSubmit={savePassword} className="mt-5">
               <fieldset disabled={pending} className="space-y-4">
-                <label className="block text-sm">New password<input name="password" type="password" autoComplete="new-password" required minLength={8} maxLength={128} className="mt-2 block w-full rounded-md border bg-background px-3 py-2" /></label>
-                <label className="block text-sm">Confirm password<input name="confirmPassword" type="password" autoComplete="new-password" required minLength={8} maxLength={128} className="mt-2 block w-full rounded-md border bg-background px-3 py-2" /></label>
+                <label className="block text-sm">New password<input name="password" type="password" autoComplete="new-password" required minLength={8} maxLength={128} className="mt-2 block w-full rounded-md border bg-background px-3 py-2 text-base sm:text-sm" /></label>
+                <label className="block text-sm">Confirm password<input name="confirmPassword" type="password" autoComplete="new-password" required minLength={8} maxLength={128} className="mt-2 block w-full rounded-md border bg-background px-3 py-2 text-base sm:text-sm" /></label>
                 <p className="text-xs text-muted-foreground">At least 8 characters. Requires a recent Google sign-in.</p>
-                <Button type="submit">{pending ? "Saving..." : "Add password"}</Button>
+                <Button type="submit" className="max-sm:h-10">{pending ? "Saving..." : "Add password"}</Button>
               </fieldset>
             </form>
-            <button type="button" disabled={pending} className="mt-4 text-sm underline underline-offset-4" onClick={() => linkGoogle(true)}>Sign in with Google again</button>
+            <button type="button" disabled={pending} className="mt-2 min-h-10 text-left text-sm underline underline-offset-4" onClick={() => linkGoogle(true)}>Sign in with Google again</button>
           </>}
         </section>
       </>}
-      <Link className="inline-block text-sm font-medium underline underline-offset-4" href={destination}>Back to workspace</Link>
+      <Link className="inline-flex min-h-10 items-center text-sm font-medium underline underline-offset-4" href={destination}>Back to workspace</Link>
     </div>
   </div>;
 }

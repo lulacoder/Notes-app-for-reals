@@ -20,6 +20,30 @@
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ring) 25%, transparent);
 }
 
+.filters {
+  scrollbar-width: none;
+}
+
+@media (max-width: 767px) {
+  .filters button {
+    height: 2.5rem;
+    max-width: none;
+  }
+
+  .menu :global([data-slot="dropdown-menu-item"]) {
+    padding-block: 0.625rem;
+  }
+
+  .dialog > :global([data-slot="dialog-close"]) {
+    top: 0.5rem;
+    right: 0.5rem;
+    display: grid;
+    width: 2.5rem;
+    height: 2.5rem;
+    place-items: center;
+  }
+}
+
 @media (forced-colors: active) {
   .surface :is(input, textarea, select):focus-visible,
   .filterTrigger.filterTrigger:focus-visible,

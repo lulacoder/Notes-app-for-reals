@@ -15,6 +15,9 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast-notification";
+import { cn } from "@/lib/utils";
+
+import styles from "./Kanban.module.css";
 
 interface MobileColumnPickerProps {
   open: boolean;
@@ -66,8 +69,8 @@ export function MobileColumnPicker({
         if (!value && !pending) onClose();
       }}
     >
-      <DialogContent className="max-w-sm">
-        <DialogTitle className="flex items-center gap-2">
+      <DialogContent className={cn("max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-sm", styles.dialog)}>
+        <DialogTitle className="flex items-center gap-2 pr-8">
           <MoveRight size={18} />
           Move task
         </DialogTitle>
@@ -84,7 +87,7 @@ export function MobileColumnPicker({
             <Button
               key={column._id}
               variant={column._id === currentColumnId ? "secondary" : "outline"}
-              className="w-full justify-between"
+              className="h-auto min-h-11 w-full justify-between gap-3 whitespace-normal py-2.5 text-left [overflow-wrap:anywhere]"
               disabled={pending || column._id === currentColumnId}
               onClick={async () => {
                 setPending(true);

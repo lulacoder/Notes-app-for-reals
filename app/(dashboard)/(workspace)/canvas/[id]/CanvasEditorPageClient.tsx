@@ -14,6 +14,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 // Loaded with the route rather than after it, so the canvas is ready on arrival.
 import { CanvasEditor } from "@/components/CanvasEditor";
 import { CanvasSkeleton } from "@/components/canvas/CanvasSkeleton";
+import { TitleTextarea } from "@/components/editor/TitleTextarea";
 import { TagAssigner } from "@/components/TagManager";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -156,29 +157,30 @@ function CanvasTitle({ title, pending, onSave }: CanvasTitleProps) {
           cancelled.current = false;
           setDraft(title);
         }}
-        className="min-w-0 truncate rounded-lg px-2 py-1.5 text-sm font-semibold transition-colors hover:bg-accent"
+        className="min-h-9 min-w-0 rounded-lg px-2 py-1 text-left text-[13px] leading-4 font-semibold transition-colors hover:bg-accent @lg:text-sm @lg:leading-5"
       >
-        {title}
+        <span className="line-clamp-3 wrap-anywhere">{title}</span>
       </button>
     );
   return (
-    <input
+    <TitleTextarea
       autoFocus
       aria-label="Canvas title"
       value={draft}
       readOnly={pending}
-      onChange={(event) => setDraft(event.target.value)}
+      onValueChange={setDraft}
+      onEnter={(field) => field.blur()}
       onFocus={(event) => event.target.select()}
       onBlur={save}
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing) return;
-        if (event.key === "Enter") event.currentTarget.blur();
         if (event.key === "Escape") {
           cancelled.current = true;
           setDraft(null);
         }
       }}
-      className="min-w-0 flex-1 rounded-lg bg-accent px-2 py-1.5 text-sm font-semibold outline-none"
+      // Phones zoom in on fields with smaller text.
+      className="min-w-0 flex-1 rounded-lg bg-accent px-2 py-1.5 text-base leading-5 font-semibold outline-none @lg:text-sm"
     />
   );
 }

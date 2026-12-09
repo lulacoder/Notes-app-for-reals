@@ -194,11 +194,11 @@
 
 /* Code block syntax highlighting */
 .ProseMirror pre {
-  @apply bg-zinc-900 text-zinc-100 rounded-xl p-4 my-4 overflow-x-auto;
+  @apply bg-zinc-900 text-zinc-100 rounded-xl p-4 my-4 overflow-x-auto overscroll-x-contain;
 }
 
 .ProseMirror pre code {
-  @apply bg-transparent p-0 text-sm;
+  @apply bg-transparent p-0 text-sm whitespace-pre;
 }
 
 /* Syntax highlighting colors */
@@ -256,13 +256,33 @@
 }
 
 /* Table styles */
+.ProseMirror .tableWrapper {
+  @apply my-4 overflow-x-auto overscroll-x-contain;
+}
+
 .ProseMirror table {
-  @apply border-collapse w-full my-4;
+  @apply border-collapse w-full my-0;
 }
 
 .ProseMirror th,
 .ProseMirror td {
   @apply border border-border px-3 py-2 text-left;
+}
+
+/* Scroll wide tables instead of squeezing words. Resized columns keep their size. */
+.ProseMirror :is(th, td):not([colwidth]) {
+  @apply min-w-28;
+}
+
+@media (max-width: 767px) {
+  .ProseMirror :is(th, td) {
+    @apply max-w-72;
+  }
+
+  /* Let a scrolling table run to the edges of the screen. */
+  .ProseMirror > .tableWrapper {
+    @apply -mx-4 px-4 sm:-mx-6 sm:px-6;
+  }
 }
 
 .ProseMirror th {
@@ -408,48 +428,45 @@
   ::view-transition-new(*) { animation-duration: 0s; }
 }
 
-@media (max-width: 767px) {
+/* Resting places of the phone sidebar. lib/use-sidebar-drawer.ts moves it between them. */
+@media (width < 48rem) {
+  /* Parked a little past its own width so the shadow stays off screen. It stays painted so a swipe starts instantly. */
   .mobile-sidebar {
-    transform: translateX(-100%);
-    visibility: hidden;
-    transition: transform 200ms ease-out, visibility 0s linear 200ms;
+    transform: translate3d(calc(-100% - 32px), 0, 0);
+    will-change: transform;
   }
 
-  .mobile-sidebar[data-open="true"] {
-    transform: translateX(0);
-    visibility: visible;
-    transition-delay: 0s;
+  .mobile-sidebar[data-state="open"] {
+    transform: none;
+  }
+
+  /* Before hydration nothing can open it, so keep it out of the tab order. */
+  .mobile-sidebar:not([data-state]) {
+    visibility: hidden;
+  }
+
+  /* Fills the gap when the drawer is pulled past fully open. */
+  .mobile-sidebar::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    right: 100%;
+    width: 32px;
+    background: var(--sidebar);
   }
 
   .mobile-sidebar-backdrop {
+    will-change: opacity;
+  }
+
+  .mobile-sidebar-backdrop:not([data-state="open"]) {
     opacity: 0;
-    visibility: hidden;
     pointer-events: none;
-    transition: opacity 200ms ease-out, visibility 0s linear 200ms;
   }
 
-  .mobile-sidebar-backdrop[data-open="true"] {
-    opacity: 1;
-    visibility: visible;
-    pointer-events: auto;
-    transition-delay: 0s;
-  }
-
-  [data-sidebar-dragging] .mobile-sidebar {
-    visibility: visible;
-    transform: translateX(var(--sidebar-drag-x, -100%));
-    transition: none;
-  }
-
-  [data-sidebar-dragging] .mobile-sidebar-backdrop {
-    visibility: visible;
-    opacity: var(--sidebar-drag-opacity, 0);
-    transition: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .mobile-sidebar, .mobile-sidebar-backdrop {
-    transition: none;
+  /* The browser only scrolls these up and down, leaving sideways swipes to the drawer. Each vertical scroller resets touch-action, so it is repeated there. */
+  [data-sidebar-swipe],
+  [data-sidebar-swipe] :is(.overflow-y-auto, [data-slot="scroll-area-viewport"]) {
+    touch-action: pan-y pinch-zoom;
   }
 }

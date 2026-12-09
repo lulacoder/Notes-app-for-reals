@@ -106,7 +106,7 @@ export function CanvasDock({ engine, onEmbed }: { engine: CanvasEngine; onEmbed:
               <ShapeIcon size={18} strokeWidth={1.9} />
             </ToolButton>
           </DropdownMenuTrigger>
-          <DropdownMenuContent side="top" align="end" sideOffset={12} onCloseAutoFocus={(event) => event.preventDefault()}>
+          <DropdownMenuContent side="top" align="end" sideOffset={12} className="max-md:*:min-h-10" onCloseAutoFocus={(event) => event.preventDefault()}>
             {SHAPES.map(({ id, label, Icon }) => (
               <DropdownMenuItem key={id} onSelect={() => engine.setTool(id)}>
                 <Icon size={16} />
