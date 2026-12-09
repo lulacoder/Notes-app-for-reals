@@ -1,13 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { FileText, GitBranch, Pencil, Square, StickyNote, Type } from "lucide-react";
+import {
+  useAppHotkeyList,
+  useDefaultHotkeysOptions,
+  useFormatForDisplay,
+  useHotkey,
+  type Hotkey,
+  type RegisteredAppHotkeyListItem,
+} from "@tanstack/react-hotkeys";
 
 import { describeShape, shapeLabel, type Shape } from "@/lib/canvas/model";
 import type { CanvasEngine } from "@/lib/canvas/engine";
 import { useCanvas } from "@/lib/canvas/use-canvas";
-import { modifierLabel, optionLabel, useKeyboardPlatform } from "@/lib/use-keyboard-platform";
+import { appHotkeys } from "@/lib/hotkeys";
 import { cn } from "@/lib/utils";
+import { DialogHotkeysScope } from "@/components/DialogHotkeysScope";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -81,14 +90,16 @@ export function CanvasDialogs({ engine, open, onClose, notes }: CanvasDialogsPro
       <ShortcutsDialog open={open === "shortcuts"} onOpenChange={onOpenChange} />
       <AlertDialog open={open === "clear"} onOpenChange={onOpenChange}>
         <AlertDialogContent>
-          <AlertDialogTitle>Clear this canvas?</AlertDialogTitle>
-          <AlertDialogDescription>
-            This removes everything on it. Undo can bring it back while the canvas stays open.
-          </AlertDialogDescription>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => engine.clear()}>Clear canvas</AlertDialogAction>
-          </AlertDialogFooter>
+          <DialogHotkeysScope name="canvas-clear">
+            <AlertDialogTitle>Clear this canvas?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This removes everything on it. Undo can bring it back while the canvas stays open.
+            </AlertDialogDescription>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={() => engine.clear()}>Clear canvas</AlertDialogAction>
+            </AlertDialogFooter>
+          </DialogHotkeysScope>
         </AlertDialogContent>
       </AlertDialog>
     </>
@@ -114,11 +125,13 @@ function Palette({ open, onOpenChange, title, description, children }: PalettePr
           LARGE_CLOSE,
         )}
       >
-        <div className="px-5 pb-2 pt-5 pr-12">
-          <DialogTitle className="text-base">{title}</DialogTitle>
-          <DialogDescription className="mt-1.5">{description}</DialogDescription>
-        </div>
-        <PaletteSearch label={title}>{children}</PaletteSearch>
+        <DialogHotkeysScope name="canvas-palette">
+          <div className="px-5 pb-2 pt-5 pr-12">
+            <DialogTitle className="text-base">{title}</DialogTitle>
+            <DialogDescription className="mt-1.5">{description}</DialogDescription>
+          </div>
+          <PaletteSearch label={title}>{children}</PaletteSearch>
+        </DialogHotkeysScope>
       </DialogContent>
     </Dialog>
   );
@@ -184,67 +197,100 @@ function ShapeResults({ engine, query, onSelect }: { engine: CanvasEngine; query
 }
 
 function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const platform = useKeyboardPlatform();
-  const mod = modifierLabel(platform);
-  const option = optionLabel(platform);
-  const groups: { title: string; items: [action: string, keys: string][] }[] = [
-    {
-      title: "Move around",
-      items: [
-        ["Pan", "Scroll, or Space and drag"],
-        ["Zoom", `Pinch, or ${mod} and scroll`],
-        ["Fit everything", "Shift 1"],
-        ["Zoom to selection", "Shift 2"],
-        ["Zoom to 100%", "Shift 0"],
-        ["Find", `${mod} F`],
-        ["Full window", "F"],
-      ],
-    },
-    {
-      title: "Tools",
-      items: [
-        ["Select, move around", "V, H"],
-        ["Sticky note, text", "S, T"],
-        ["Draw, erase", "P, E"],
-        ["Rectangle, ellipse", "R, O"],
-        ["Arrow, line", "A, L"],
-        ["Mind map", "M"],
-      ],
-    },
-    {
-      title: "Edit",
-      items: [
-        ["Edit text", "Enter, or double click"],
-        ["New text", "Double click empty space"],
-        ["Connected idea", "Tab"],
-        ["Duplicate", `${mod} D, or ${option} drag`],
-        ["Undo, redo", `${mod} Z, ${mod} Shift Z`],
-        ["Front, back", "], ["],
-        ["Drag without snapping", `Hold ${mod}`],
-      ],
-    },
-  ];
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={cn("max-h-[85dvh] overflow-y-auto rounded-2xl sm:max-w-3xl", LARGE_CLOSE)}>
-        <DialogTitle>Canvas shortcuts</DialogTitle>
-        <DialogDescription className="sr-only">Keyboard and pointer shortcuts for the canvas.</DialogDescription>
-        <div className="grid gap-6 sm:grid-cols-3">
-          {groups.map((group) => (
-            <section key={group.title}>
-              <h3 className="mb-2 text-sm font-semibold">{group.title}</h3>
-              <dl className="space-y-2 text-sm">
-                {group.items.map(([action, keys]) => (
-                  <div key={action}>
-                    <dt className="text-muted-foreground">{action}</dt>
-                    <dd className="font-medium">{keys}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          ))}
-        </div>
+        <DialogHotkeysScope name="canvas-shortcuts">
+          <ShortcutsList onClose={() => onOpenChange(false)} />
+        </DialogHotkeysScope>
       </DialogContent>
     </Dialog>
   );
+}
+
+interface ShortcutRow {
+  name: string;
+  description?: string;
+  hotkeys: Hotkey[];
+}
+
+const SECTIONS = ["Move around", "Tools", "Edit"] as const;
+
+function sectionOf(id: string): (typeof SECTIONS)[number] {
+  if (id.startsWith("canvas.tool.")) return "Tools";
+  if (/^canvas\.(panHold|zoom\.|find|fullWindow)/.test(id)) return "Move around";
+  return "Edit";
+}
+
+// Built from the app's shortcut catalog, so the keys shown are the ones the user has set.
+function ShortcutsList({ onClose }: { onClose: () => void }) {
+  // The canvas's own `?` pauses while this dialog owns the keyboard, so the same keys close it here.
+  useHotkey(appHotkeys["help.shortcuts"], onClose, { scope: useDefaultHotkeysOptions().hotkey?.scope });
+  const formatForDisplay = useFormatForDisplay();
+  const items = useAppHotkeyList().filter((item) => item.appHotkey.scope === "canvas");
+  const mod = formatForDisplay("Mod+A", { parts: true })[0];
+  const option = formatForDisplay("Alt+A", { parts: true, useSymbols: { modifiers: false } })[0];
+  const pointer: [action: string, how: string][] = [
+    ["Pan", "Scroll, or drag empty space with a finger"],
+    ["Zoom", `Pinch, or ${mod} and scroll`],
+    ["Edit text", "Double click"],
+    ["New text", "Double click empty space"],
+    ["Duplicate", `${option} and drag`],
+    ["Drag without snapping", `Hold ${mod}`],
+  ];
+
+  return (
+    <>
+      <DialogTitle>Canvas shortcuts</DialogTitle>
+      <DialogDescription className="sr-only">Keyboard and pointer shortcuts for the canvas.</DialogDescription>
+      <div className="grid gap-6 sm:grid-cols-3">
+        {SECTIONS.map((section) => (
+          <section key={section}>
+            <h3 className="mb-2 text-sm font-semibold">{section}</h3>
+            <dl className="space-y-2 text-sm">
+              {shortcutRows(items.filter((item) => sectionOf(item.appHotkey.id) === section)).map((row) => (
+                <div key={row.name}>
+                  <dt className="text-muted-foreground">{row.name}</dt>
+                  <dd className="font-medium">
+                    {row.hotkeys.length === 0
+                      ? "Not set"
+                      : row.hotkeys.map((hotkey, index) => (
+                        <Fragment key={index}>
+                          {index > 0 && <span className="text-muted-foreground">, </span>}
+                          <kbd className="font-sans">{formatForDisplay(hotkey, { sequenceSeparator: " then " })}</kbd>
+                        </Fragment>
+                      ))}
+                    {row.description && <span className="block text-xs font-normal text-muted-foreground">{row.description}</span>}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ))}
+        <section className="sm:col-span-3">
+          <h3 className="mb-2 text-sm font-semibold">Mouse and touch</h3>
+          <dl className="grid gap-2 text-sm sm:grid-cols-3">
+            {pointer.map(([action, how]) => (
+              <div key={action}>
+                <dt className="text-muted-foreground">{action}</dt>
+                <dd className="font-medium">{how}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      </div>
+    </>
+  );
+}
+
+// One row per action, in catalog order, with every key bound to it.
+function shortcutRows(items: RegisteredAppHotkeyListItem[]): ShortcutRow[] {
+  const rows = new Map<string, ShortcutRow>();
+  for (const { appHotkey } of items) {
+    const name = appHotkey.meta?.name ?? appHotkey.id;
+    const row = rows.get(name) ?? { name, description: appHotkey.meta?.description, hotkeys: [] };
+    if (appHotkey.hotkey) row.hotkeys.push(appHotkey.hotkey);
+    rows.set(name, row);
+  }
+  return [...rows.values()];
 }

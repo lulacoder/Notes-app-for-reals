@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
 import { useMutation } from "convex/react";
+import { HotkeysProvider, useHotkey } from "@tanstack/react-hotkeys";
 import { Layers, Plus, Search, Trash2 } from "lucide-react";
 
 import { api } from "@/convex/_generated/api";
@@ -14,12 +15,24 @@ import { Input } from "@/components/ui/input";
 import { CanvasCard } from "@/components/CanvasCard";
 import { CreateWorkspaceDialog } from "@/components/CreateWorkspaceDialog";
 import { WorkspaceEmptyState } from "@/components/WorkspaceEmptyState";
+import { appHotkeys } from "@/lib/hotkeys";
 import { useNotesData } from "@/providers/notes-provider";
 
 const EMPTY: never[] = [];
 
 export function CanvasListPageClient() {
+  // Its shortcuts win over the workspace's, so "new" makes a canvas here.
+  return (
+    <HotkeysProvider scope="canvas-list">
+      <CanvasList />
+    </HotkeysProvider>
+  );
+}
+
+function CanvasList() {
   const router = useRouter();
+  const newCanvasButton = useRef<HTMLButtonElement>(null);
+  const searchField = useRef<HTMLInputElement>(null);
   const [searchQuery, setSearchQuery] = useState("");
   // The workspace already has every title. Thumbnails load as they scroll into view.
   const { preloadedCanvases } = useNotesData();
@@ -30,6 +43,13 @@ export function CanvasListPageClient() {
     const canvasId = await createCanvas({ title });
     router.push(`/canvas/${canvasId}`);
   }
+
+  // The create dialog keeps its own state, so open it the way a click does. While it is open
+  // it owns the keyboard, so this doesn't fire again.
+  useHotkey(appHotkeys["canvas.new"], () => newCanvasButton.current?.click());
+  useHotkey(appHotkeys["canvas.search"], () => searchField.current?.focus(), {
+    enabled: canvases.length > 0,
+  });
 
   // Pinned canvases already come first.
   const query = searchQuery.trim().toLowerCase();
@@ -44,6 +64,7 @@ export function CanvasListPageClient() {
             <div className="relative order-last w-full sm:order-none sm:w-64">
               <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
+                ref={searchField}
                 aria-label="Search canvases"
                 placeholder="Search"
                 value={searchQuery}
@@ -56,7 +77,7 @@ export function CanvasListPageClient() {
             <Link href="/trash" aria-label="Recently deleted" title="Recently deleted"><Trash2 /></Link>
           </Button>
           <CreateWorkspaceDialog kind="canvas" onCreate={handleCreateCanvas}>
-            <Button className="rounded-xl"><Plus />New Canvas</Button>
+            <Button ref={newCanvasButton} className="rounded-xl"><Plus />New Canvas</Button>
           </CreateWorkspaceDialog>
         </div>
 

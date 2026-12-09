@@ -33,8 +33,6 @@ function drag(from: [number, number], to: [number, number], init: PointerEventIn
   pointer("pointerup", ...to, init);
 }
 
-const key = (value: string, init: KeyboardEventInit = {}) => new KeyboardEvent("keydown", { key: value, ...init });
-
 beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   host = document.body.appendChild(document.createElement("div"));
@@ -66,7 +64,7 @@ describe("canvas history", () => {
     const engine = start([box("a")]);
     pointer("pointerdown", 50, 50, { altKey: true });
     pointer("pointermove", 400, 400, { altKey: true });
-    engine.handleKey(key("Escape"));
+    engine.runCommand("cancel");
     pointer("pointerup", 400, 400);
     expect(engine.getShapes()).toEqual([box("a")]);
     expect(engine.getDisplayed()).toBe(engine.getShapes());
@@ -76,7 +74,7 @@ describe("canvas history", () => {
   it("treats a held arrow key as one step", () => {
     const engine = start([box("a")]);
     engine.select(["a"]);
-    for (let i = 0; i < 5; i++) engine.handleKey(key("ArrowRight"));
+    for (let i = 0; i < 5; i++) engine.runCommand({ nudge: "right" });
     expect(engine.getShapes()[0]).toMatchObject({ x: 5 });
     engine.undo();
     expect(engine.getShapes()[0]).toMatchObject({ x: 0 });

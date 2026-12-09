@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
 import type { Preloaded } from "convex/react";
 import { useConvexAuth, useMutation } from "convex/react";
+import { useHotkey } from "@tanstack/react-hotkeys";
 import { ArrowLeft, Pin, Trash2 } from "lucide-react";
 
 import { api } from "@/convex/_generated/api";
@@ -19,6 +20,7 @@ import { TagAssigner } from "@/components/TagManager";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/components/ui/toast-notification";
+import { appHotkeys } from "@/lib/hotkeys";
 import { useUndoDelete } from "@/lib/use-undo-delete";
 
 interface CanvasEditorPageClientProps {
@@ -139,7 +141,18 @@ interface CanvasTitleProps {
 
 function CanvasTitle({ title, pending, onSave }: CanvasTitleProps) {
   const [draft, setDraft] = useState<string | null>(null);
+  const [field, setField] = useState<HTMLTextAreaElement | null>(null);
   const cancelled = useRef(false);
+
+  // Targeted at the field itself, which keeps every other key for typing.
+  useHotkey(
+    appHotkeys["canvas.rename.cancel"],
+    () => {
+      cancelled.current = true;
+      setDraft(null);
+    },
+    { target: field, enabled: draft !== null },
+  );
 
   function save() {
     const next = cancelled.current ? "" : draft?.trim();
@@ -164,21 +177,15 @@ function CanvasTitle({ title, pending, onSave }: CanvasTitleProps) {
     );
   return (
     <TitleTextarea
+      ref={setField}
       autoFocus
       aria-label="Canvas title"
       value={draft}
       readOnly={pending}
       onValueChange={setDraft}
-      onEnter={(field) => field.blur()}
+      onEnter={(element) => element.blur()}
       onFocus={(event) => event.target.select()}
       onBlur={save}
-      onKeyDown={(event) => {
-        if (event.nativeEvent.isComposing) return;
-        if (event.key === "Escape") {
-          cancelled.current = true;
-          setDraft(null);
-        }
-      }}
       // Phones zoom in on fields with smaller text.
       className="min-w-0 flex-1 rounded-lg bg-accent px-2 py-1.5 text-base leading-5 font-semibold outline-none @lg:text-sm"
     />

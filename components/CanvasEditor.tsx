@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 
 import { useTheme } from "next-themes";
+import { HotkeysProvider, useAppHotkeys, useFormatForDisplay, type HotkeysProviderOptions } from "@tanstack/react-hotkeys";
 import {
   Download,
   Expand,
@@ -32,6 +33,7 @@ import { useNotesData } from "@/providers/notes-provider";
 import { CanvasDock } from "@/components/canvas/CanvasDock";
 import { SURFACE, ToolButton } from "@/components/canvas/CanvasControls";
 import type { CanvasDialog } from "@/components/canvas/CanvasDialogs";
+import { CanvasHotkeys } from "@/components/canvas/CanvasHotkeys";
 import { CanvasNavigator } from "@/components/canvas/CanvasNavigator";
 import { CanvasTextEditor } from "@/components/canvas/CanvasTextEditor";
 import { SelectionBar } from "@/components/canvas/SelectionBar";
@@ -53,6 +55,9 @@ const CanvasDialogs = dynamic(
 
 const CLIPBOARD_TYPE = "application/x-noteworthy-canvas";
 const TEXT_FIELD = 'input, textarea, select, [contenteditable="true"]';
+// Canvas shortcuts leave every key to text fields, Mod chords and Escape included, as typing
+// on the canvas and in its title always has.
+const CANVAS_HOTKEY_DEFAULTS: HotkeysProviderOptions = { hotkey: { ignoreInputs: true } };
 
 interface CanvasEditorProps {
   canvasId: Id<"canvases">;
@@ -75,6 +80,8 @@ export function CanvasEditor({ canvasId, initialCanvas, title, actions, menuItem
   const router = useRouter();
   const { error: showError } = useToast();
   const dark = useTheme().resolvedTheme === "dark";
+  const shortcutsKey = useAppHotkeys()["help.shortcuts"].hotkey;
+  const formatForDisplay = useFormatForDisplay();
   const { preloadedNotes } = useNotesData();
   const notes = useNoteSummaries(preloadedNotes);
   const notesById = useMemo(
@@ -118,30 +125,14 @@ export function CanvasEditor({ canvasId, initialCanvas, title, actions, menuItem
   }
 
   useEffect(() => {
-    // Shortcuts work anywhere on the canvas page, outside of fields, menus, and dialogs.
+    // Copy and paste work anywhere on the canvas page, outside of fields, menus, and dialogs.
+    // These are clipboard events, not key presses, so hotkeys don't cover them.
     function belongsHere(target: EventTarget | null): target is HTMLElement {
       const editor = root.current;
       if (!editor || editor.closest("[inert]") || editor.checkVisibility?.() === false) return false;
       if (!(target instanceof HTMLElement) || target.closest(TEXT_FIELD)) return false;
       if (target === document.body) return !document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]');
       return editor.contains(target);
-    }
-
-    function keyDown(event: KeyboardEvent) {
-      const { target } = event;
-      if (event.defaultPrevented || event.isComposing || !belongsHere(target)) return;
-      // Focused buttons and links keep the keys that operate them.
-      if (target.closest("button, a") && [" ", "Enter", "Tab"].includes(event.key)) return;
-      const key = event.key.toLowerCase();
-      const mod = event.metaKey || event.ctrlKey;
-      if (mod && !event.shiftKey && !event.altKey && key === "f") openDialog("find");
-      else if (!mod && !event.altKey && key === "?") openDialog("shortcuts");
-      else if (!mod && !event.altKey && !event.shiftKey && key === "f") setExpanded((value) => !value);
-      else if (!engine.handleKey(event)) {
-        if (key === "escape") setExpanded(false);
-        return;
-      }
-      event.preventDefault();
     }
 
     function copy(event: ClipboardEvent) {
@@ -164,12 +155,10 @@ export function CanvasEditor({ canvasId, initialCanvas, title, actions, menuItem
       else engine.pasteText(text);
     }
 
-    window.addEventListener("keydown", keyDown);
     document.addEventListener("copy", copy);
     document.addEventListener("cut", copy);
     document.addEventListener("paste", paste);
     return () => {
-      window.removeEventListener("keydown", keyDown);
       document.removeEventListener("copy", copy);
       document.removeEventListener("cut", copy);
       document.removeEventListener("paste", paste);
@@ -196,89 +185,102 @@ export function CanvasEditor({ canvasId, initialCanvas, title, actions, menuItem
   }
 
   return (
-    <div
-      ref={root}
-      className={cn("@container flex min-h-0 min-w-0 select-none flex-col overflow-hidden bg-background", expanded ? "fixed inset-0 z-40" : "absolute inset-0")}
-      inert={doc.loadingSaved}
-      aria-busy={doc.loadingSaved}
-    >
+    // Its shortcuts win over the dashboard's, such as `?`, while it has the keyboard.
+    <HotkeysProvider scope="canvas" enabled={!doc.loadingSaved} defaultOptions={CANVAS_HOTKEY_DEFAULTS}>
       <div
-        ref={stage}
-        className="absolute inset-0 touch-none bg-[#fbfaf8] dark:bg-[#0d0e13]"
-        onDragOver={(event) => {
-          if (event.dataTransfer.types.includes("text/uri-list")) event.preventDefault();
-        }}
-        onDrop={dropNote}
+        ref={root}
+        className={cn("@container flex min-h-0 min-w-0 select-none flex-col overflow-hidden bg-background", expanded ? "fixed inset-0 z-40" : "absolute inset-0")}
+        inert={doc.loadingSaved}
+        aria-busy={doc.loadingSaved}
       >
-        <canvas
-          ref={scene}
-          tabIndex={0}
-          role="application"
-          aria-label="Canvas. Press question mark for shortcuts, or use Find to list everything on it."
-          className="absolute inset-0 size-full outline-none focus-visible:ring-0!"
-        />
-        <canvas ref={overlay} aria-hidden="true" className="pointer-events-none absolute inset-0 size-full" />
-      </div>
-
-      <EmptyHint engine={engine} onEmbed={() => openDialog("notes")} />
-      <CanvasTextEditor engine={engine} dark={dark} onDone={() => scene.current?.focus({ preventScroll: true })} />
-      <SelectionBar engine={engine} />
-      <SelectionStatus engine={engine} />
-
-      <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-3">
-        {title ? <div className={cn(SURFACE, "pointer-events-auto flex min-h-11 min-w-0 flex-1 items-center px-1 py-0.5 @lg:max-w-sm @lg:flex-none")}>{title}</div> : <span />}
-        <span className={cn("pointer-events-auto flex h-11 items-center @3xl:ml-auto", doc.status !== "error" && "hidden @3xl:flex")}>
-          <SaveStatus status={doc.status} retry={doc.retry} quiet />
-        </span>
-        <div className={cn(SURFACE, "pointer-events-auto flex h-11 shrink-0 items-center gap-0.5 px-1")}>
-          <HistoryButtons engine={engine} />
-          {actions}
-          <ToolButton
-            label={expanded ? "Exit full window" : "Full window"}
-            shortcut="F"
-            tip="bottom"
-            className="hidden @lg:grid"
-            onClick={() => setExpanded(!expanded)}
-          >
-            {expanded ? <Shrink size={16} /> : <Expand size={16} />}
-          </ToolButton>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <ToolButton label="Canvas options" tip="none">
-                <MoreHorizontal size={17} />
-              </ToolButton>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" sideOffset={8} className="w-52 max-md:**:[[role=menuitem]]:min-h-10" onCloseAutoFocus={(event) => event.preventDefault()}>
-              <DropdownMenuItem onSelect={() => openDialog("find")}><Search size={15} />Find on canvas</DropdownMenuItem>
-              <DropdownMenuItem onSelect={engine.fitContent}><Maximize size={15} />Fit everything</DropdownMenuItem>
-              <DropdownMenuItem onSelect={exportCanvas}><Download size={15} />Export as image</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => openDialog("shortcuts")}><Keyboard size={15} />Shortcuts</DropdownMenuItem>
-              <DropdownMenuSeparator />
-              {menuItems}
-              <DropdownMenuItem onSelect={() => openDialog("clear")}><Trash2 size={15} />Clear canvas</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+        <div
+          ref={stage}
+          className="absolute inset-0 touch-none bg-[#fbfaf8] dark:bg-[#0d0e13]"
+          onDragOver={(event) => {
+            if (event.dataTransfer.types.includes("text/uri-list")) event.preventDefault();
+          }}
+          onDrop={dropNote}
+        >
+          <canvas
+            ref={scene}
+            tabIndex={0}
+            role="application"
+            aria-label={shortcutsKey
+              ? `Canvas. Press ${formatForDisplay(shortcutsKey, { useSymbols: false })} for shortcuts, or use Find to list everything on it.`
+              : "Canvas. Use Find to list everything on it."}
+            className="absolute inset-0 size-full outline-none focus-visible:ring-0!"
+          />
+          <canvas ref={overlay} aria-hidden="true" className="pointer-events-none absolute inset-0 size-full" />
         </div>
-      </header>
 
-      {doc.conflict ? (
-        <div role="alert" className={cn(SURFACE, "absolute inset-x-3 top-21 z-20 mx-auto flex w-fit max-w-[calc(100%-1.5rem)] flex-wrap items-center justify-center gap-2 px-4 py-2 text-sm")}>
-          <span role="status">
-            {doc.loadingSaved ? "Loading the saved version..." : "This canvas changed in another tab. Your draft is kept."}
+        <EmptyHint engine={engine} onEmbed={() => openDialog("notes")} />
+        <CanvasTextEditor engine={engine} dark={dark} onDone={() => scene.current?.focus({ preventScroll: true })} />
+        <SelectionBar engine={engine} />
+        <SelectionStatus engine={engine} />
+
+        <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-3">
+          {title ? <div className={cn(SURFACE, "pointer-events-auto flex min-h-11 min-w-0 flex-1 items-center px-1 py-0.5 @lg:max-w-sm @lg:flex-none")}>{title}</div> : <span />}
+          <span className={cn("pointer-events-auto flex h-11 items-center @3xl:ml-auto", doc.status !== "error" && "hidden @3xl:flex")}>
+            <SaveStatus status={doc.status} retry={doc.retry} quiet />
           </span>
-          <Button size="sm" variant="outline" onClick={doc.keepMine}>Keep my edits</Button>
-          <Button size="sm" variant="ghost" onClick={() => void doc.loadSaved()}>Load saved version</Button>
-        </div>
-      ) : doc.recovered && (
-        <p role="status" className={cn(SURFACE, "pointer-events-none absolute inset-x-3 top-21 z-20 mx-auto w-fit px-4 py-2 text-sm text-muted-foreground")}>
-          Recovered unsaved edits from this tab.
-        </p>
-      )}
+          <div className={cn(SURFACE, "pointer-events-auto flex h-11 shrink-0 items-center gap-0.5 px-1")}>
+            <HistoryButtons engine={engine} />
+            {actions}
+            <ToolButton
+              label={expanded ? "Exit full window" : "Full window"}
+              shortcut="canvas.fullWindow"
+              tip="bottom"
+              className="hidden @lg:grid"
+              onClick={() => setExpanded(!expanded)}
+            >
+              {expanded ? <Shrink size={16} /> : <Expand size={16} />}
+            </ToolButton>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <ToolButton label="Canvas options" tip="none">
+                  <MoreHorizontal size={17} />
+                </ToolButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" sideOffset={8} className="w-52 max-md:**:[[role=menuitem]]:min-h-10" onCloseAutoFocus={(event) => event.preventDefault()}>
+                <DropdownMenuItem onSelect={() => openDialog("find")}><Search size={15} />Find on canvas</DropdownMenuItem>
+                <DropdownMenuItem onSelect={engine.fitContent}><Maximize size={15} />Fit everything</DropdownMenuItem>
+                <DropdownMenuItem onSelect={exportCanvas}><Download size={15} />Export as image</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => openDialog("shortcuts")}><Keyboard size={15} />Shortcuts</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                {menuItems}
+                <DropdownMenuItem onSelect={() => openDialog("clear")}><Trash2 size={15} />Clear canvas</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </header>
 
-      <CanvasNavigator engine={engine} dark={dark} />
-      <CanvasDock engine={engine} onEmbed={() => openDialog("notes")} />
-      {dialogsNeeded && <CanvasDialogs engine={engine} open={dialog} onClose={() => setDialog(null)} notes={notes} />}
-    </div>
+        {doc.conflict ? (
+          <div role="alert" className={cn(SURFACE, "absolute inset-x-3 top-21 z-20 mx-auto flex w-fit max-w-[calc(100%-1.5rem)] flex-wrap items-center justify-center gap-2 px-4 py-2 text-sm")}>
+            <span role="status">
+              {doc.loadingSaved ? "Loading the saved version..." : "This canvas changed in another tab. Your draft is kept."}
+            </span>
+            <Button size="sm" variant="outline" onClick={doc.keepMine}>Keep my edits</Button>
+            <Button size="sm" variant="ghost" onClick={() => void doc.loadSaved()}>Load saved version</Button>
+          </div>
+        ) : doc.recovered && (
+          <p role="status" className={cn(SURFACE, "pointer-events-none absolute inset-x-3 top-21 z-20 mx-auto w-fit px-4 py-2 text-sm text-muted-foreground")}>
+            Recovered unsaved edits from this tab.
+          </p>
+        )}
+
+        <CanvasNavigator engine={engine} dark={dark} />
+        <CanvasDock engine={engine} onEmbed={() => openDialog("notes")} />
+        {dialogsNeeded && <CanvasDialogs engine={engine} open={dialog} onClose={() => setDialog(null)} notes={notes} />}
+        <CanvasHotkeys
+          engine={engine}
+          root={root}
+          onFind={() => openDialog("find")}
+          onShortcuts={() => openDialog("shortcuts")}
+          onToggleFullWindow={() => setExpanded((value) => !value)}
+          onLeaveFullWindow={() => setExpanded(false)}
+        />
+      </div>
+    </HotkeysProvider>
   );
 }
 
@@ -287,8 +289,8 @@ function HistoryButtons({ engine }: { engine: CanvasEngine }) {
   const canRedo = useCanvas(engine, (snapshot) => snapshot.canRedo);
   return (
     <>
-      <ToolButton label="Undo" tip="bottom" disabled={!canUndo} onClick={engine.undo}><Undo2 size={16} /></ToolButton>
-      <ToolButton label="Redo" tip="bottom" disabled={!canRedo} className="hidden @md:grid" onClick={engine.redo}><Redo2 size={16} /></ToolButton>
+      <ToolButton label="Undo" shortcut="canvas.undo" tip="bottom" disabled={!canUndo} onClick={engine.undo}><Undo2 size={16} /></ToolButton>
+      <ToolButton label="Redo" shortcut="canvas.redo" tip="bottom" disabled={!canRedo} className="hidden @md:grid" onClick={engine.redo}><Redo2 size={16} /></ToolButton>
     </>
   );
 }

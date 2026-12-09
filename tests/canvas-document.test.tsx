@@ -35,7 +35,7 @@ const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync
 const x = () => engine.getShapes()[0].x;
 const nudge = () => act(async () => {
   engine.select(["a"]);
-  engine.handleKey(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+  engine.runCommand({ nudge: "right" });
 });
 const pointer = (type: string, clientX: number, clientY: number) => act(async () => {
   host.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, buttons: 1, pointerId: 1, pointerType: "mouse", clientX, clientY }));

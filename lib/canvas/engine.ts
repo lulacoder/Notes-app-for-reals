@@ -109,10 +109,14 @@ const CURSORS: Record<Handle, string> = {
   n: "ns-resize", s: "ns-resize", e: "ew-resize", w: "ew-resize",
 };
 
-const TOOL_KEYS: Record<string, Tool> = {
-  v: "select", h: "pan", p: "pen", d: "pen", r: "rectangle", o: "circle", c: "circle",
-  l: "line", a: "arrow", t: "text", e: "eraser", s: "sticky", n: "sticky", m: "mindmap",
-};
+export type NudgeDirection = "left" | "right" | "up" | "down";
+
+// What a keyboard shortcut asks the canvas to do.
+export type CanvasCommand =
+  | "cancel" | "delete" | "edit" | "addConnected" | "undo" | "redo" | "selectAll" | "duplicate"
+  | "zoomIn" | "zoomOut" | "zoomReset" | "fitAll" | "fitSelection" | "bringToFront" | "sendToBack"
+  | { tool: Tool }
+  | { nudge: NudgeDirection; far?: boolean };
 
 // The canvas itself. It owns the objects, camera, and gestures, and paints at most
 // once per frame. React subscribes to snapshots and never sees the camera move.
@@ -148,7 +152,8 @@ export class CanvasEngine {
   private touching = false;
   private pointerInside = false;
   private lastTap = { at: 0, x: 0, y: 0 };
-  private spaceHeld = false;
+  // The physical key held down to pan, such as "Space".
+  private panKey: string | null = null;
   private draft: Shape | null = null;
   private guides: Guide[] = [];
   private marquee: Bounds | null = null;
@@ -778,7 +783,7 @@ export class CanvasEngine {
     host.addEventListener("gesturestart", this.trackpadPinch, { ...passive, signal });
     host.addEventListener("gesturechange", this.trackpadPinch, { ...passive, signal });
     window.addEventListener("keyup", this.keyUp, { signal });
-    window.addEventListener("blur", this.releaseSpace, { signal });
+    window.addEventListener("blur", this.releasePan, { signal });
     window.addEventListener("blur", this.losePointers, { signal });
     window.addEventListener("pagehide", this.saveView, { signal });
 
@@ -788,7 +793,7 @@ export class CanvasEngine {
       observer?.disconnect();
       this.losePointers();
       this.finishEditing();
-      this.releaseSpace();
+      this.releasePan();
       this.stopMotion();
       if (this.viewTimer !== null) this.saveView();
       if (this.frameId !== null) cancelAnimationFrame(this.frameId);
@@ -1053,7 +1058,7 @@ export class CanvasEngine {
 
   private beginGesture(event: PointerEvent, point: Point, world: Point, touch: boolean): Gesture | null {
     const pan = (): Gesture => ({ kind: "pan", start: point, view: this.view, samples: [{ at: event.timeStamp, point }] });
-    if (this.tool === "pan" || this.spaceHeld || event.button === 1) return pan();
+    if (this.tool === "pan" || this.panHeld || event.button === 1) return pan();
     switch (this.tool) {
       case "select":
         return this.beginSelect(event, point, world, touch, pan);
@@ -1467,7 +1472,7 @@ export class CanvasEngine {
 
   private updateHover() {
     let hover: string | null = null;
-    if (this.tool === "select" && !this.editing && !this.spaceHeld) {
+    if (this.tool === "select" && !this.editing && !this.panHeld) {
       const overControl =
         this.connectSideAt(this.pointer, false) !== null || this.endpointAt(this.pointer, false) !== null ||
         this.handleAt(this.pointer, false) !== null;
@@ -1488,7 +1493,7 @@ export class CanvasEngine {
     const gesture = this.gesture;
     let cursor = "crosshair";
     if (gesture?.kind === "pan" || gesture?.kind === "pinch") cursor = "grabbing";
-    else if (this.tool === "pan" || this.spaceHeld) cursor = "grab";
+    else if (this.tool === "pan" || this.panHeld) cursor = "grab";
     else if (gesture?.kind === "resize") cursor = CURSORS[gesture.handle];
     else if (this.tool === "text") cursor = "text";
     else if (this.tool === "select" && gesture?.kind !== "marquee" && gesture?.kind !== "connect") {
@@ -1550,83 +1555,89 @@ export class CanvasEngine {
   };
 
   // --- Keyboard ------------------------------------------------------------
+  // Which keys run which command lives in the app's hotkey catalog (lib/hotkeys/canvas.ts).
+
+  // Hold a key to pan with any tool, until that same key is let go.
+  holdToPan(code: string) {
+    if (this.panKey === code) return;
+    this.panKey = code;
+    this.updateCursor();
+  }
 
   private keyUp = (event: KeyboardEvent) => {
-    if (event.code === "Space") this.releaseSpace();
+    if (event.code === this.panKey) this.releasePan();
   };
 
-  private releaseSpace = () => {
-    if (!this.spaceHeld) return;
-    this.spaceHeld = false;
+  private releasePan = () => {
+    if (this.panKey === null) return;
+    this.panKey = null;
     this.updateCursor();
   };
 
-  // Returns whether the key meant something here.
-  handleKey(event: KeyboardEvent): boolean {
-    const key = event.key.toLowerCase();
-    const mod = event.metaKey || event.ctrlKey;
-    if (event.altKey) return false;
-    if (event.code === "Space" && !mod) {
-      this.spaceHeld = true;
-      this.updateCursor();
-      return true;
-    }
-    if (this.gesture) {
-      if (key === "escape") {
-        this.cancelGesture();
-        return true;
-      }
-      return mod ? false : key.length === 1 || key === "delete" || key === "backspace" || key.startsWith("arrow");
-    }
-    if (mod) return this.handleCommand(key, event.shiftKey);
-    if (event.shiftKey && event.code === "Digit1") this.fitContent();
-    else if (event.shiftKey && event.code === "Digit2") this.fitSelection();
-    else if (event.shiftKey && event.code === "Digit0") this.zoomTo(1);
-    else if (key === "+" || key === "=") this.zoomBy(1.25);
-    else if (key === "-" || key === "_") this.zoomBy(0.8);
-    else if (key === "]") this.reorderSelection("front");
-    else if (key === "[") this.reorderSelection("back");
-    else if (key === "escape") {
-      if (this.tool !== "select") this.setTool("select");
-      else if (this.selection.length) this.select([]);
-      else return false;
-    } else if (key === "delete" || key === "backspace") {
-      if (!this.selection.length) return false;
-      this.deleteSelection();
-    } else if (key === "enter") {
-      if (this.selection.length !== 1) return false;
-      this.edit(this.selection[0]);
-    } else if (key === "tab") {
-      const shape = this.selection.length === 1 ? this.index.get(this.selection[0]) : undefined;
-      if (event.shiftKey || shape?.type !== "mindmapNode") return false;
-      this.addConnected(shape, "e");
-    } else if (key.startsWith("arrow")) this.arrow(key, event.shiftKey);
-    else if (!event.shiftKey && TOOL_KEYS[key]) this.setTool(TOOL_KEYS[key]);
-    else return false;
-    return true;
+  private get panHeld() {
+    return this.panKey !== null;
   }
 
-  private handleCommand(key: string, shift: boolean): boolean {
-    if (key === "z") {
-      if (shift) this.redo();
-      else this.undo();
-    } else if (key === "y") this.redo();
-    else if (shift) return false;
-    else if (key === "a") this.selectAll();
-    else if (key === "d") this.duplicateSelection();
-    else if (key === "=" || key === "+") this.zoomBy(1.25);
-    else if (key === "-") this.zoomBy(0.8);
-    else if (key === "0") this.zoomTo(1);
-    else return false;
-    return true;
+  // Run a keyboard command. Returns whether it did something. While something is being
+  // dragged or drawn, keys can't change it halfway: Escape cancels it and the rest do nothing.
+  runCommand(command: CanvasCommand): boolean {
+    if (this.gesture) {
+      if (command !== "cancel") return false;
+      this.cancelGesture();
+      return true;
+    }
+    if (typeof command === "object") {
+      if ("tool" in command) this.setTool(command.tool);
+      else this.nudge(command.nudge, command.far ?? false);
+      return true;
+    }
+    switch (command) {
+      case "cancel":
+        // Step back one thing at a time.
+        if (this.tool !== "select") this.setTool("select");
+        else if (this.selection.length) this.select([]);
+        else return false;
+        return true;
+      case "delete":
+        if (!this.selection.length) return false;
+        this.deleteSelection();
+        return true;
+      case "edit":
+        if (this.selection.length !== 1) return false;
+        this.edit(this.selection[0]);
+        return true;
+      case "addConnected": {
+        const shape = this.selection.length === 1 ? this.index.get(this.selection[0]) : undefined;
+        if (shape?.type !== "mindmapNode") return false;
+        this.addConnected(shape, "e");
+        return true;
+      }
+      case "undo": this.undo(); return true;
+      case "redo": this.redo(); return true;
+      case "selectAll": this.selectAll(); return true;
+      case "duplicate": this.duplicateSelection(); return true;
+      case "zoomIn": this.zoomBy(1.25); return true;
+      case "zoomOut": this.zoomBy(0.8); return true;
+      case "zoomReset": this.zoomTo(1); return true;
+      case "fitAll": this.fitContent(); return true;
+      case "fitSelection": this.fitSelection(); return true;
+      case "bringToFront": this.reorderSelection("front"); return true;
+      case "sendToBack": this.reorderSelection("back"); return true;
+    }
+  }
+
+  // Whether Tab would add a connected idea, so Tab can move focus otherwise.
+  canAddConnected() {
+    const shape = this.selection.length === 1 ? this.index.get(this.selection[0]) : undefined;
+    return !this.gesture && shape?.type === "mindmapNode";
   }
 
   // Arrows move the selection, or the view when nothing is selected.
-  private arrow(key: string, shift: boolean) {
-    const x = key === "arrowleft" ? -1 : key === "arrowright" ? 1 : 0;
-    const y = key === "arrowup" ? -1 : key === "arrowdown" ? 1 : 0;
-    if (!this.selection.length) return this.panBy(-x * (shift ? 240 : 80), -y * (shift ? 240 : 80));
-    const step = shift ? 10 : 1;
+  private nudge(direction: NudgeDirection, far: boolean) {
+    const x = direction === "left" ? -1 : direction === "right" ? 1 : 0;
+    const y = direction === "up" ? -1 : direction === "down" ? 1 : 0;
+    if (!this.selection.length) return this.panBy(-x * (far ? 240 : 80), -y * (far ? 240 : 80));
+    const step = far ? 10 : 1;
     const ids = new Set(this.selection);
     this.commit(
       this.shapes.map((shape) =>
