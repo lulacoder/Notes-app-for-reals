@@ -162,6 +162,10 @@ describe("keyboard shortcuts dialog", () => {
     expect(navigation.textContent).toContain("Go to notes");
     expect(navigation.textContent).toContain("G then N");
     expect(navigation.textContent).toContain("⌘K");
+    // Alternate keys for one action share a row, such as + / = / ⌘= for Zoom in.
+    const zoomIn = [...dialog!.querySelectorAll("li")].filter((row) => row.textContent?.startsWith("Zoom in"));
+    expect(zoomIn).toHaveLength(1);
+    expect(zoomIn[0].textContent).toContain("or");
     // Admin-only shortcuts stay hidden from other users.
     expect(dialog!.textContent).not.toContain("Go to admin panel");
     // Notes shortcuts aren't registered on this page, so they're marked rather than hidden.
