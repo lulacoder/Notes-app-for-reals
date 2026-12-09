@@ -3,10 +3,13 @@
 import { useCallback, useMemo } from "react";
 import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
 import type { Preloaded } from "convex/react";
+import { useHotkey } from "@tanstack/react-hotkeys";
 import { ArrowUpRight, FileText, LayoutDashboard, Pin, Tag, Trash2 } from "lucide-react";
 
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import { DialogHotkeysScope } from "@/components/DialogHotkeysScope";
+import { appHotkeys } from "@/lib/hotkeys";
 import { getRelativeTime } from "@/lib/relative-time";
 import type { PreloadedCanvases, PreloadedNotes } from "@/lib/notes-data";
 import { useNoteSummaries } from "@/lib/use-notes-queries";
@@ -65,6 +68,10 @@ export function QuickSwitcher({
         "max-sm:top-[max(1rem,env(safe-area-inset-top,0px))] max-sm:translate-y-0",
         "[&_[data-slot=dialog-close]]:right-2.5 [&_[data-slot=dialog-close]]:top-2.5 [&_[data-slot=dialog-close]]:grid [&_[data-slot=dialog-close]]:size-10 [&_[data-slot=dialog-close]]:place-items-center [&_[data-slot=dialog-close]]:rounded-xl [&_[data-slot=dialog-close]]:hover:bg-accent", styles.palette)}
     >
+      {/* Owns the keyboard while open, so page shortcuts such as G-sequences don't fire behind it. */}
+      <DialogHotkeysScope name="quick-switcher">
+        <CloseSwitcherHotkey onClose={() => onOpenChange(false)} />
+      </DialogHotkeysScope>
       <div className="px-5 pb-2 pt-5 pr-12">
         <p className="text-sm font-semibold text-foreground">Search workspace</p>
       </div>
@@ -145,4 +152,13 @@ export function QuickSwitcher({
       </div>
     </CommandDialog>
   );
+}
+
+// The page's search shortcut is suspended while this dialog owns the keyboard, so the same keys close it here.
+function CloseSwitcherHotkey({ onClose }: { onClose: () => void }) {
+  useHotkey(appHotkeys["nav.search"], onClose, {
+    // The list uses Ctrl+K to move up and prevents it; the same press still closes the switcher.
+    ignoreDefaultPrevented: false,
+  });
+  return null;
 }

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { HotkeyManager } from "@tanstack/react-hotkeys";
+import { HotkeyManager, useAppHotkeys, useCustomHotkeys } from "@tanstack/react-hotkeys";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { KeyboardShortcutsSection } from "@/app/(dashboard)/account/KeyboardShortcutsSection";
 import { GlobalHotkeys } from "@/components/GlobalHotkeys";
@@ -225,6 +225,22 @@ describe("rebinding shortcuts", () => {
     await press("Enter", { code: "Enter" });
     expect(newNote.dataset.recording).toBeUndefined();
     expect(savedBindings()).toEqual({ "note.new": "Mod+J" });
+  });
+});
+
+describe("shipped defaults", () => {
+  it("never conflict with each other, so every shortcut can be reset", async () => {
+    const conflicts: string[] = [];
+    function Check() {
+      const { findConflicts } = useCustomHotkeys();
+      for (const { id, defaultHotkey } of Object.values(useAppHotkeys())) {
+        if (!defaultHotkey) continue;
+        for (const other of findConflicts(id, defaultHotkey)) conflicts.push(`${id} ↔ ${other.id}`);
+      }
+      return null;
+    }
+    await render(<Check />);
+    expect(conflicts).toEqual([]);
   });
 });
 

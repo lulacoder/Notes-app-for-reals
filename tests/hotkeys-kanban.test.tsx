@@ -8,7 +8,7 @@ import { KanbanPageClient } from "@/app/(dashboard)/kanban/KanbanPageClient";
 import { GlobalHotkeys } from "@/components/GlobalHotkeys";
 import { KanbanBoard } from "@/components/kanban/KanbanBoard";
 import type { Doc } from "@/convex/_generated/dataModel";
-import { KeyboardShortcutsProvider } from "@/providers/hotkeys-provider";
+import { CUSTOM_HOTKEYS_STORAGE_KEY, KeyboardShortcutsProvider } from "@/providers/hotkeys-provider";
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
@@ -288,6 +288,21 @@ describe("task dialog shortcuts", () => {
     expect(mocks.mutate).toHaveBeenCalledExactlyOnceWith(
       "kanban:updateCard",
       expect.objectContaining({ id: "card-b", title: "Book venue", description: "Call two places" }),
+    );
+  });
+
+  it("keeps working while typing after it's rebound", async () => {
+    localStorage.setItem(CUSTOM_HOTKEYS_STORAGE_KEY, JSON.stringify({ "task.save": "Alt+Shift+S" }));
+    await renderBoard();
+    await act(async () => taskButton("Book venue").click());
+    const description = dialogs()[0].querySelector<HTMLTextAreaElement>('textarea[placeholder^="Add context"]')!;
+    await type(description, "Call two places");
+    await focus(description);
+    // macOS reports the Option character, as a real key press would.
+    await press("Í", { code: "KeyS", altKey: true, shiftKey: true }, description);
+    expect(mocks.mutate).toHaveBeenCalledExactlyOnceWith(
+      "kanban:updateCard",
+      expect.objectContaining({ id: "card-b", description: "Call two places" }),
     );
   });
 

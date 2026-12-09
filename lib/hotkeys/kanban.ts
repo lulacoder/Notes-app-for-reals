@@ -79,7 +79,8 @@ export const KANBAN_HOTKEYS = {
   "task.save": {
     hotkey: "Mod+Enter",
     scope: "kanban-task",
-    options: { requireReset: true },
+    // Explicit, so a custom binding keeps working while typing (and must keep a modifier).
+    options: { ignoreInputs: false, requireReset: true },
     meta: { name: "Save task", description: "In the task dialog, even while typing", group: "Boards" },
   },
   "task.openNote": {

@@ -107,12 +107,6 @@ export const CANVAS_HOTKEYS = {
     scope: "canvas",
     meta: { name: "Nudge further", description: NUDGE, group: "Canvas" },
   },
-  "canvas.rename.cancel": {
-    hotkey: "Escape",
-    scope: "canvas",
-    // Registered on the title field itself, so it gets the key while typing there.
-    meta: { name: "Cancel renaming", description: "While editing the canvas title", group: "Canvas" },
-  },
 
   // Canvas list
   "canvas.new": {

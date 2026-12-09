@@ -6,6 +6,7 @@ import { HotkeyManager } from "@tanstack/react-hotkeys";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GlobalHotkeys } from "@/components/GlobalHotkeys";
 import { KeyboardShortcutsDialog } from "@/components/KeyboardShortcuts";
+import { QuickSwitcher } from "@/components/QuickSwitcher";
 import { WorkspaceShell } from "@/components/WorkspaceShell";
 import { CUSTOM_HOTKEYS_STORAGE_KEY, KeyboardShortcutsProvider } from "@/providers/hotkeys-provider";
 
@@ -183,6 +184,37 @@ describe("keyboard shortcuts dialog", () => {
     await press("g", { code: "KeyG" });
     await press("n", { code: "KeyN" });
     expect(mocks.push).toHaveBeenCalledExactlyOnceWith("/notes");
+  });
+});
+
+describe("quick switcher", () => {
+  it("owns the keyboard while open, and Mod+K closes it", async () => {
+    // jsdom lacks the observers the command list uses.
+    vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+    Element.prototype.scrollIntoView ??= () => {};
+    const onOpenChange = vi.fn();
+    await render(
+      <>
+        <GlobalHotkeys isAdmin={false} onOpenShortcuts={() => {}} />
+        <QuickSwitcher
+          open
+          onOpenChange={onOpenChange}
+          onSelectNote={vi.fn()}
+          onSelectCanvas={vi.fn()}
+          preloadedNotes={{} as never}
+          preloadedCanvases={{} as never}
+          preloadedTags={{} as never}
+        />
+      </>,
+    );
+    const close = document.querySelector<HTMLElement>('[role="dialog"] [data-slot="dialog-close"]')!;
+    await act(async () => close.focus());
+    await press("g", { code: "KeyG" });
+    await press("n", { code: "KeyN" });
+    expect(mocks.push).not.toHaveBeenCalled();
+
+    await press("k", { code: "KeyK", metaKey: true });
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });
 
