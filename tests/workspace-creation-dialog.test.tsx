@@ -31,6 +31,7 @@ vi.mock("@convex-dev/better-auth/nextjs/client", () => ({
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: mocks.push }),
+  usePathname: () => "/notes",
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@/components/ui/toast-notification", () => ({

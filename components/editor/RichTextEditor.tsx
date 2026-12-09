@@ -16,12 +16,14 @@ import { TableHeader } from "@tiptap/extension-table-header";
 import CodeBlockLowlight from "@tiptap/extension-code-block-lowlight";
 import { common, createLowlight } from "lowlight";
 import { ListPlus } from "lucide-react";
-import { useEffect, forwardRef, useImperativeHandle } from "react";
+import { useEffect, forwardRef, useImperativeHandle, useState } from "react";
+import { useHotkey } from "@tanstack/react-hotkeys";
 import { EditorToolbar } from "./EditorToolbar";
 import { SlashCommandMenu } from "./SlashCommand";
 import { cn } from "@/lib/utils";
 import { stripHtmlToText } from "@/lib/html-utils";
 import { Button } from "@/components/ui/button";
+import { appHotkeys } from "@/lib/hotkeys";
 
 const lowlight = createLowlight(common);
 
@@ -182,6 +184,22 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
       if (editor && editor.isEditable !== editable) editor.setEditable(editable, false);
     }, [editor, editable]);
 
+    // Mounts after the editor loads, so it's kept in state for the hotkey's target.
+    const [contentElement, setContentElement] = useState<HTMLDivElement | null>(null);
+    // Only while typing in the note, where the selection or the caret's line is the task.
+    useHotkey(
+      appHotkeys["note.createTask"],
+      () => {
+        if (!editor || !onCreateTask) return;
+        const { selection, doc } = editor.state;
+        const text = selection.empty
+          ? selection.$from.parent.textContent
+          : doc.textBetween(selection.from, selection.to, " ");
+        onCreateTask(text.trim());
+      },
+      { target: contentElement, enabled: editable && !!onCreateTask },
+    );
+
     // Update content when prop changes (e.g., switching notes)
     useEffect(() => {
       if (editor && content !== editor.getHTML()) {
@@ -219,7 +237,7 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
         {editable && <SlashCommandMenu editor={editor} onImageUpload={onImageUpload} />}
 
         {/* Editor Content */}
-        <div className="relative flex-1 md:min-h-0 md:overflow-y-auto">
+        <div ref={setContentElement} className="relative flex-1 md:min-h-0 md:overflow-y-auto">
           <EditorContent editor={editor} className="h-full" />
           {editable && onCreateTask && (
             <BubbleMenu

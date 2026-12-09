@@ -12,6 +12,7 @@ import { expect, it, vi } from "vitest";
 
 import { NoteEditor } from "@/components/NoteEditor";
 import { ToastProvider } from "@/components/ui/toast-notification";
+import { KeyboardShortcutsProvider } from "@/providers/hotkeys-provider";
 import { api } from "@/convex/_generated/api";
 
 import { account, setup } from "./convex";
@@ -137,7 +138,7 @@ async function openEditors(withVersion = false) {
     roots.forEach((root, index) => root.render(
       <AppRouterContext.Provider value={router}>
         <ConvexProviderWithAuth client={clients[index]} useAuth={useTestAuth}>
-          <ToastProvider><NoteEditor noteId={id} initialNote={note} /></ToastProvider>
+          <ToastProvider><KeyboardShortcutsProvider platform="mac"><NoteEditor noteId={id} initialNote={note} /></KeyboardShortcutsProvider></ToastProvider>
         </ConvexProviderWithAuth>
       </AppRouterContext.Provider>,
     ));
@@ -159,7 +160,7 @@ async function openEditors(withVersion = false) {
     async restoreEarlierVersion(index: number) {
       await act(async () => {
         await import("@/components/VersionHistory");
-        containers[index].querySelector<HTMLButtonElement>('[title="Version history"]')?.click();
+        containers[index].querySelector<HTMLButtonElement>('[aria-label="Version history"]')?.click();
       });
       const preview = document.querySelector<HTMLButtonElement>('[aria-label="Preview Earlier title version"]');
       if (!preview) throw new Error("Missing earlier version");

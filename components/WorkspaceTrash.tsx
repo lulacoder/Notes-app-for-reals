@@ -5,9 +5,11 @@ import Link from "next/link";
 
 import { useMutation, useQuery, useConvexAuth } from "convex/react";
 import { ArrowLeft, RotateCcw, Trash2 } from "lucide-react";
+import { HotkeysProvider } from "@tanstack/react-hotkeys";
 
 import { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
+import { DialogHotkeysScope } from "@/components/DialogHotkeysScope";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { useToast } from "@/components/ui/toast-notification";
@@ -20,6 +22,15 @@ type TrashedItem = Doc<"canvases"> | Doc<"kanbanBoards"> | Doc<"kanbanCards">;
 type TrashAction = "restore" | "delete";
 
 export function WorkspaceTrash() {
+  // Shortcuts declared with the "trash" scope fire while this page is open.
+  return (
+    <HotkeysProvider scope="trash">
+      <WorkspaceTrashContent />
+    </HotkeysProvider>
+  );
+}
+
+function WorkspaceTrashContent() {
   const [kind, setKind] = useState<Kind>("notes");
   const [pending, setPending] = useState<{ id: string; action: TrashAction } | null>(null);
   const { isAuthenticated } = useConvexAuth();
@@ -93,14 +104,16 @@ export function WorkspaceTrash() {
                       </Button>
                     </AlertDialogTrigger>
                     <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>Restore this {kind.slice(0, -1)}?</AlertDialogTitle>
-                        <AlertDialogDescription className="wrap-anywhere">&quot;{record.title || "Untitled"}&quot; will be restored to your workspace.</AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction disabled={pending !== null} onClick={() => void handleAction(record, "restore")}>Restore</AlertDialogAction>
-                      </AlertDialogFooter>
+                      <DialogHotkeysScope name="restore-item">
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Restore this {kind.slice(0, -1)}?</AlertDialogTitle>
+                          <AlertDialogDescription className="wrap-anywhere">&quot;{record.title || "Untitled"}&quot; will be restored to your workspace.</AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogAction disabled={pending !== null} onClick={() => void handleAction(record, "restore")}>Restore</AlertDialogAction>
+                        </AlertDialogFooter>
+                      </DialogHotkeysScope>
                     </AlertDialogContent>
                   </AlertDialog>
                   {kind !== "cards" && (
@@ -111,18 +124,20 @@ export function WorkspaceTrash() {
                         </Button>
                       </AlertDialogTrigger>
                       <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>Delete {kind === "boards" ? "board" : "canvas"} permanently?</AlertDialogTitle>
-                          <AlertDialogDescription className="wrap-anywhere">
-                            &quot;{record.title || "Untitled"}&quot; will be permanently deleted.
-                            {kind === "boards" ? " All its columns and tasks will also be deleted." : " Its unshared uploaded files will also be deleted."}
-                            {" "}This cannot be undone.
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Cancel</AlertDialogCancel>
-                          <AlertDialogAction className="bg-destructive text-white hover:bg-destructive/90" disabled={pending !== null} onClick={() => void handleAction(record, "delete")}>Delete permanently</AlertDialogAction>
-                        </AlertDialogFooter>
+                        <DialogHotkeysScope name="delete-item">
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Delete {kind === "boards" ? "board" : "canvas"} permanently?</AlertDialogTitle>
+                            <AlertDialogDescription className="wrap-anywhere">
+                              &quot;{record.title || "Untitled"}&quot; will be permanently deleted.
+                              {kind === "boards" ? " All its columns and tasks will also be deleted." : " Its unshared uploaded files will also be deleted."}
+                              {" "}This cannot be undone.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction className="bg-destructive text-white hover:bg-destructive/90" disabled={pending !== null} onClick={() => void handleAction(record, "delete")}>Delete permanently</AlertDialogAction>
+                          </AlertDialogFooter>
+                        </DialogHotkeysScope>
                       </AlertDialogContent>
                     </AlertDialog>
                   )}

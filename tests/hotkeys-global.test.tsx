@@ -157,7 +157,7 @@ describe("keyboard shortcuts dialog", () => {
     const dialog = document.querySelector('[role="dialog"]');
     expect(dialog?.textContent).toContain("Keyboard shortcuts");
     const groups = [...dialog!.querySelectorAll("h3")].map((heading) => heading.textContent);
-    expect(groups).toEqual(["Navigation", "General", "Notes"]);
+    expect(groups).toEqual(["Navigation", "General", "Notes", "Editor"]);
     const navigation = dialog!.querySelector(`ul[aria-labelledby="${dialog!.querySelector("h3")!.id}"]`)!;
     expect(navigation.textContent).toContain("Go to notes");
     expect(navigation.textContent).toContain("G then N");
