@@ -45,7 +45,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
-    "convex": "1.51.1",
+    "convex": "1.51.2",
     "date-fns": "^4.4.0",
     "framer-motion": "^12.26.2",
     "fuse.js": "^7.5.0",
@@ -84,9 +84,6 @@
     "vitest": "4.1.12"
   },
   "overrides": {
-    "convex": {
-      "ws": "8.23.0"
-    },
     "@typescript-eslint/typescript-estree": {
       "minimatch": "11.0.10"
     }
