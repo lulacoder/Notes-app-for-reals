@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, Fragment, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { XIcon } from "lucide-react";
 import {
   HotkeysProvider,
   detectPlatform,
@@ -20,6 +21,7 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -94,6 +96,7 @@ export function KeyboardShortcutsDialog({ open, onOpenChange, isAdmin, customize
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        showCloseButton={false}
         // Radix sees Escape before the recorder does; while recording, Escape only cancels the recording.
         onEscapeKeyDown={(event) => {
           if (recording.isRecording()) event.preventDefault();
@@ -160,20 +163,27 @@ function ShortcutsPanel({ isAdmin, customizeInitially, recording, onClose }: Sho
 
   return (
     <>
-      <DialogHeader className="border-b px-4 py-4 pr-12 text-left sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+      <DialogHeader className="border-b px-4 py-4 text-left sm:px-6">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <DialogTitle>Keyboard shortcuts</DialogTitle>
-          <Button
-            ref={toggleButton}
-            type="button"
-            variant={customizing ? "default" : "outline"}
-            size="sm"
-            className={ACTION_BUTTON_CLASS}
-            aria-pressed={customizing}
-            onClick={toggleCustomizing}
-          >
-            {customizing ? "Done" : "Customize"}
-          </Button>
+          <div className="ml-auto flex items-center gap-3">
+            <Button
+              ref={toggleButton}
+              type="button"
+              variant={customizing ? "default" : "outline"}
+              size="sm"
+              className={ACTION_BUTTON_CLASS}
+              aria-pressed={customizing}
+              onClick={toggleCustomizing}
+            >
+              {customizing ? "Done" : "Customize"}
+            </Button>
+            <DialogClose asChild>
+              <Button variant="ghost" size="icon-sm" className="pointer-coarse:size-11" aria-label="Close">
+                <XIcon />
+              </Button>
+            </DialogClose>
+          </div>
         </div>
         <DialogDescription>
           {customizing
