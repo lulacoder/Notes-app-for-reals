@@ -1,310 +1,259 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Image from "next/image";
+import * as Tabs from "@radix-ui/react-tabs";
 import {
-  Bold,
-  Check,
+  ArrowRight,
+  CalendarDays,
+  CheckCircle2,
+  Columns3,
   FileText,
-  Heading1,
-  ImageIcon,
-  Italic,
-  LayoutDashboard,
   Link2,
-  List,
-  Maximize2,
-  MoreHorizontal,
-  MousePointer2,
-  Network,
-  Plus,
-  Square,
-  Type,
-  Underline,
+  Pin,
+  Search,
+  Shapes,
 } from "lucide-react";
-import styles from "./landing.module.css";
+import styles from "./previews.module.css";
 
-// Lightweight illustrations that never request private workspace data.
-export function NotesPreview({ compact = false }: { compact?: boolean }) {
-  return (
-    <div
-      className={`${styles.notePreview} ${compact ? styles.compactNote : ""}`}
-    >
-      <div className={styles.previewTopbar}>
-        <span>
-          <FileText size={13} /> Notes{" "}
-          <span className={styles.previewSlash}>/</span> Studio website
-        </span>
-        <MoreHorizontal size={17} />
-      </div>
-      <div className={styles.editorToolbar} aria-hidden="true">
-        <Heading1 />
-        <Bold />
-        <Italic />
-        <Underline />
-        <span />
-        <List />
-        <Link2 />
-        <ImageIcon />
-      </div>
-      <div className={styles.noteBody}>
-        <h3>Studio website</h3>
-        <p>
-          A refreshed home for my work. A little more space for the things I
-          want to make.
-        </p>
-        {!compact && (
-          <Image
-            className={styles.notePhoto}
-            src="/images/marketing/studio.webp"
-            alt="A quiet creative studio with a chair and leafy plant"
-            width={540}
-            height={360}
-            sizes="(max-width: 760px) 35vw, 200px"
-          />
-        )}
-        <h4>
-          {compact ? "Ideas for the new site" : "A few things to start with"}
-        </h4>
-        <ul className={styles.noteChecklist}>
-          <li>
-            <Square /> Showcase selected work
-          </li>
-          <li>
-            <Square /> Keep the design minimal
-          </li>
-          <li>
-            <span className={styles.checkedBox}>
-              <Check />
-            </span>{" "}
-            Add a contact form
-          </li>
-          <li>
-            <Square /> Collect a little inspiration
-          </li>
-        </ul>
-        {!compact && (
-          <>
-            <h4>Useful links</h4>
-            <p className={styles.noteLinks}>
-              <Link2 size={12} /> Portfolio references
-              <br />
-              <Link2 size={12} /> Type and layout ideas
-            </p>
-          </>
-        )}
-        <div className={styles.noteTags}>
-          <span>#website</span>
-          <span>#ideas</span>
-          <span>#inspiration</span>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-export function CanvasPreview({
-  compact = false,
-  sidebar = false,
-}: {
-  compact?: boolean;
-  sidebar?: boolean;
-}) {
-  const marker = compact
-    ? "arrow-small"
-    : sidebar
-      ? "arrow-hero"
-      : "arrow-feature";
-  return (
-    <div
-      className={`${styles.canvasPreview} ${compact ? styles.compactCanvas : ""} ${sidebar ? styles.withSidebar : ""}`}
-    >
-      {sidebar && (
-        <div className={styles.canvasSidebar} aria-hidden="true">
-          <strong>Noteworthy</strong>
-          <span>
-            <FileText /> Notes
-          </span>
-          <span className={styles.sidebarActive}>
-            <Network /> Canvas
-          </span>
-          <span>
-            <LayoutDashboard /> Boards
-          </span>
-          <span className={styles.sidebarNew}>
-            <Plus /> New
-          </span>
-        </div>
-      )}
-      <div className={styles.canvasMain}>
-        <div className={styles.canvasTopbar}>
-          <span>
-            <Network size={13} /> Studio website
-          </span>
-          <span aria-hidden="true">
-            <Maximize2 size={12} />
-            <span>100%</span>
-            <Plus size={14} />
-          </span>
-        </div>
-        <div className={styles.canvasSurface}>
-          {!compact && (
-            <div className={styles.canvasTools} aria-hidden="true">
-              <MousePointer2 />
-              <Square />
-              <Type />
-              <ImageIcon />
-              <Plus />
-            </div>
-          )}
-          <svg
-            className={styles.canvasConnections}
-            viewBox="0 0 600 390"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            <defs>
-              <marker
-                id={marker}
-                viewBox="0 0 10 10"
-                refX="8"
-                refY="5"
-                markerWidth="5"
-                markerHeight="5"
-                orient="auto-start-reverse"
-              >
-                <path
-                  d="m1 1 7 4-7 4"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                />
-              </marker>
-            </defs>
-            <g
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              markerEnd={`url(#${marker})`}
-            >
-              <path d="M170 120 Q255 120 280 183" />
-              <path d="M310 180 Q340 135 335 105" />
-              <path d="M330 192 Q440 190 465 130" />
-              <path d="M280 220 Q210 300 155 305" />
-              <path d="M315 225 Q350 285 335 310" />
-              <path d="M345 210 Q465 225 470 290" />
-            </g>
-          </svg>
-          <div className={`${styles.sticky} ${styles.stickyPink}`}>
-            <strong>Studio website</strong>
-            <ul>
-              <li>A clear story</li>
-              <li>Selected work</li>
-              <li>Get in touch</li>
-            </ul>
-          </div>
-          <div className={`${styles.sticky} ${styles.stickyYellow}`}>
-            <strong>Inspiration</strong>
-            <Image
-              src="/images/marketing/studio.webp"
-              alt=""
-              width={540}
-              height={360}
-              sizes="120px"
-            />
-          </div>
-          <div className={`${styles.sticky} ${styles.stickyBlue}`}>
-            <strong>Structure</strong>
-            <ul>
-              <li>Homepage</li>
-              <li>Work</li>
-              <li>About</li>
-              <li>Contact</li>
-            </ul>
-          </div>
-          <div className={styles.canvasCenter}>
-            Build
-            <br />
-            website
-          </div>
-          <div className={`${styles.sticky} ${styles.stickyGreen}`}>
-            <strong>Visual style</strong>
-            <Image
-              src="/images/marketing/studio.webp"
-              alt=""
-              width={540}
-              height={360}
-              sizes="120px"
-            />
-          </div>
-          <div className={`${styles.sticky} ${styles.stickyPurple}`}>
-            <strong>Content</strong>
-            <ul>
-              <li>Headlines</li>
-              <li>Project images</li>
-              <li>Short blurbs</li>
-            </ul>
-          </div>
-          {!compact && (
-            <div className={styles.embeddedNote}>
-              <FileText size={12} />
-              <strong>Draft homepage</strong>
-              <span>
-                <Square /> Write headline
-              </span>
-              <span>
-                <Square /> Add hero image
-              </span>
-              <small>#website &nbsp; #ideas</small>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-const columns = [
+const tools = [
   {
-    title: "To do",
-    tasks: ["Collect references", "Draft homepage", "Write about page"],
+    id: "canvas",
+    title: "Canvas",
+    Icon: Shapes,
+    description:
+      "Bring in a note, add sticky notes and freehand sketches, then draw arrows between related ideas.",
+    Preview: CanvasPreview,
   },
-  { title: "In progress", tasks: ["Design visual style", "Review navigation"] },
   {
-    title: "Done",
-    tasks: ["Set up domain", "Choose typography", "Add images"],
+    id: "notes",
+    title: "Notes",
+    Icon: FileText,
+    description:
+      "Type / to add a checklist, image, table, or code block. Pin a favorite note and organize the rest with tags.",
+    Preview: NotesPreview,
+  },
+  {
+    id: "boards",
+    title: "Task boards",
+    Icon: Columns3,
+    description:
+      "Give a task a due date, link it to a note, and move it across columns as you make progress.",
+    Preview: BoardPreview,
+  },
+  {
+    id: "search",
+    title: "Quick search",
+    Icon: Search,
+    description:
+      "Search inside notes and across canvas titles. Try typing “desk” in the sample workspace.",
+    Preview: SearchPreview,
   },
 ];
 
-export function BoardPreview({ compact = false }: { compact?: boolean }) {
+export function ProductPreviews() {
+  const [active, setActive] = useState("canvas");
+
+  // Project links and bookmarks from the previous landing page open the corresponding tool.
+  useEffect(() => {
+    function followLink() {
+      const id = window.location.hash.slice(1);
+      if (tools.some((tool) => tool.id === id)) setActive(id);
+    }
+    followLink();
+    window.addEventListener("hashchange", followLink);
+    return () => window.removeEventListener("hashchange", followLink);
+  }, []);
+
+  function selectTool(id: string) {
+    setActive(id);
+    if (tools.some((tool) => window.location.hash === "#" + tool.id)) {
+      window.history.replaceState(null, "", "#" + id);
+    }
+  }
+
   return (
-    <div
-      className={`${styles.boardPreview} ${compact ? styles.compactBoard : ""}`}
+    <Tabs.Root
+      className={styles.toolbox}
+      orientation="vertical"
+      value={active}
+      onValueChange={selectTool}
     >
-      <div className={styles.previewTopbar}>
-        <span>
-          <LayoutDashboard size={13} /> Studio website
-        </span>
-        <MoreHorizontal size={17} />
-      </div>
-      <div className={styles.boardColumns}>
-        {columns.map((column, index) => (
-          <div className={styles.boardColumn} key={column.title}>
-            <div className={styles.columnTitle}>
-              <span>
-                {column.title} <small>{column.tasks.length}</small>
-              </span>
-              <MoreHorizontal size={12} />
+      <Tabs.List className={styles.tools} aria-label="Explore the tools">
+        {tools.map(({ id, title, Icon, description }) => (
+          <div key={id}>
+            <span id={id} className={styles.anchor} />
+            <Tabs.Trigger
+              className={styles.tool}
+              value={id}
+              aria-describedby={active === id ? `${id}-description` : undefined}
+            >
+              <Icon aria-hidden="true" />
+              {title}
+              <ArrowRight aria-hidden="true" />
+            </Tabs.Trigger>
+            <div className={styles.description} aria-hidden={active !== id}>
+              <p id={`${id}-description`}>{description}</p>
             </div>
-            {column.tasks.slice(0, compact ? 2 : 3).map((task) => (
-              <div className={styles.taskCard} key={task}>
-                <span className={styles.taskStatus} data-stage={index}>
-                  {index === 2 && <Check size={9} />}
-                </span>
-                <span>{task}</span>
-              </div>
-            ))}
-            <span className={styles.addTask}>
-              <Plus size={12} /> Add a task
-            </span>
           </div>
         ))}
+      </Tabs.List>
+      <div className={styles.stage}>
+        {tools.map(({ id, Preview }) => (
+          <Tabs.Content
+            key={id}
+            value={id}
+            forceMount
+            hidden={active !== id}
+            className={`${styles.preview} ${styles[id]}`}
+          >
+            <Preview />
+          </Tabs.Content>
+        ))}
+      </div>
+    </Tabs.Root>
+  );
+}
+
+function CanvasPreview() {
+  return (
+    <>
+      <div className={styles.sheet}>
+        <span>
+          <FileText />
+          Interior ideas
+        </span>
+        <h3>Studio refresh</h3>
+        Warm wood, soft light, and room for plants.
+        <Image
+          src="/images/marketing/studio.webp"
+          alt="A sunny studio with a wooden desk and plants"
+          width={600}
+          height={400}
+          sizes="(max-width: 700px) 44vw, (max-width: 1280px) 25vw, 300px"
+        />
+      </div>
+      <svg
+        className={styles.loop}
+        viewBox="0 0 115 64"
+        strokeWidth="3"
+        stroke="currentColor"
+        fill="none"
+        strokeLinecap="round"
+        aria-hidden="true"
+      >
+        <path d="M3 4Q35 82 110 30M89 27L111 29L101 48" />
+      </svg>
+      <svg
+        className={styles.sun}
+        viewBox="0 0 90 90"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="3.6"
+        strokeLinecap="round"
+        aria-hidden="true"
+      >
+        <path d="M43 3L45 16M72 9L63 22M87 34L73 38M86 62L73 55M66 81L59 70M38 86L40 73M11 72L21 61M3 41L15 42M10 13L23 24" />
+        <path d="M45 24C73 21 79 65 46 66C14 67 14 20 47 22" fill="#ffdb54" />
+      </svg>
+      <div className={styles.sticky}>
+        Move the desk
+        <br />
+        by the window!
+      </div>
+    </>
+  );
+}
+
+function NotesPreview() {
+  return (
+    <div className={styles.sheet}>
+      <span>
+        <Pin /> Pinned · Studio
+      </span>
+      <h3>Shopping list</h3>
+      {["Light oak desk", "Adjustable lamp", "Two clay pots"].map((item, i) => (
+        <label key={item}>
+          <input type="checkbox" defaultChecked={i === 0} />
+          <span>{item}</span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function BoardPreview() {
+  return (
+    <div className={styles.columns}>
+      <div>
+        To do
+        <div className={styles.sheet}>
+          Pick a paint color
+          <span>
+            <CalendarDays /> Saturday
+          </span>
+          <span>
+            <Link2 /> Studio refresh
+          </span>
+        </div>
+        <div className={styles.sheet}>Repot the fern</div>
+      </div>
+      <div>
+        Done
+        <div className={styles.sheet}>
+          Order the desk
+          <span>
+            <CheckCircle2 /> Completed
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const examples = [
+  {
+    title: "Studio refresh",
+    Icon: FileText,
+    text: "Move the desk by the window",
+  },
+  { title: "Studio floor plan", Icon: Shapes, text: "" },
+  {
+    title: "Shopping list",
+    Icon: FileText,
+    text: "Light oak desk, lamp, clay pots",
+  },
+  { title: "Weekend plans", Icon: FileText, text: "Pick a paint color" },
+];
+
+function SearchPreview() {
+  const [query, setQuery] = useState("Studio");
+  const matches = examples.filter(({ title, text }) =>
+    (title + " " + text).toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  return (
+    <div className={styles.sheet}>
+      <label>
+        <Search />
+        <input
+          type="search"
+          aria-label="Search sample notes and canvases"
+          placeholder="Search examples"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      </label>
+      <div aria-live="polite">
+        {matches.map(({ Icon, title, text }) => (
+          <div key={title}>
+            <Icon />
+            <div>
+              {title}
+              <small>{text || "Canvas"}</small>
+            </div>
+          </div>
+        ))}
+        {!matches.length && <p>No matches. Try “desk” or “studio”.</p>}
       </div>
     </div>
   );
