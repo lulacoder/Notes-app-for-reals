@@ -72,3 +72,18 @@
   display: grid;
   place-items: center;
 }
+
+.paperTrail {
+  --ink: #211f1b;
+  --muted: #554f45;
+  --line: #d1cbbe;
+  --blue: #2b4fe2;
+  --ring: var(--blue);
+  --cream: #fffcf3;
+  --yellow: #ffdc45;
+  --ease: cubic-bezier(0.2, 0.82, 0.22, 1);
+  font-family: var(--font-geist-sans), sans-serif;
+  color-scheme: light;
+  color: var(--ink);
+  background: var(--cream);
+}

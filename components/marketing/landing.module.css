@@ -1,18 +1,7 @@
 .landing {
-  --ink: #211f1b;
-  --muted: #554f45;
-  --line: #d1cbbe;
-  --blue: #2b4fe2;
-  --ring: var(--blue);
-  --cream: #fffcf3;
-  --yellow: #ffdc45;
-  --ease: cubic-bezier(0.2, 0.82, 0.22, 1);
-  font-family: var(--font-geist-sans), sans-serif;
+  composes: paperTrail from "./paper.module.css";
   font-size: clamp(16px, 1.34vw, 19px);
   letter-spacing: -0.018em;
-  color-scheme: light;
-  color: var(--ink);
-  background: var(--cream);
   overflow: clip;
 }
 .landing ::selection {

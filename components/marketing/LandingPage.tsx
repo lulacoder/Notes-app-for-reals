@@ -1,4 +1,3 @@
-import { Bricolage_Grotesque, Caveat } from "next/font/google";
 import Image from "next/image";
 import {
   ArrowRight,
@@ -15,14 +14,8 @@ import { Brand } from "./Brand";
 import { NavigationLink } from "./NavigationLink";
 import { ProductPreviews } from "./ProductPreviews";
 import { WorkflowDemo } from "./WorkflowDemo";
+import { paperTrailFonts } from "./paperTrailFonts";
 import styles from "./landing.module.css";
-
-const display = Bricolage_Grotesque({
-  subsets: ["latin"],
-  axes: ["opsz"],
-  variable: "--display",
-});
-const hand = Caveat({ subsets: ["latin"], weight: "700", variable: "--hand" });
 
 const projects = [
   {
@@ -226,10 +219,7 @@ function Hero() {
 
 export function LandingPage() {
   return (
-    <div
-      className={`${styles.landing} ${display.variable} ${hand.variable}`}
-      id="top"
-    >
+    <div className={`${styles.landing} ${paperTrailFonts}`} id="top">
       <a className={styles.skipLink} href="#main">
         Skip to content
       </a>
