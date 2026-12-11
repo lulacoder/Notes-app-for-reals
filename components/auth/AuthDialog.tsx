@@ -46,6 +46,14 @@ export function AuthDialog({ mode, returnTo, notice, oauthError }: AuthDialogPro
     return () => window.removeEventListener("pageshow", recoverFromProvider);
   }, []);
 
+  function showRateLimitError({ response }: { response: Response }) {
+    if (response.status !== 429) return;
+    const seconds = Number(response.headers.get("X-Retry-After") ?? response.headers.get("Retry-After"));
+    setError(Number.isSafeInteger(seconds) && seconds > 0
+      ? `Too many attempts. Try again in ${seconds} ${seconds === 1 ? "second" : "seconds"}.`
+      : "Too many attempts. Please wait a moment before trying again.");
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting.current || closing) return;
@@ -62,15 +70,14 @@ export function AuthDialog({ mode, returnTo, notice, oauthError }: AuthDialogPro
     setError("");
     try {
       const result = isRegister
-        ? await signUp.email({ name, email, password })
-        : await signIn.email({ email, password });
+        ? await signUp.email({ name, email, password }, { onError: showRateLimitError })
+        : await signIn.email({ email, password }, { onError: showRateLimitError });
       if (result.error) {
-        setError(
-          result.error.message ||
-            (isRegister
-              ? "Could not create your account. Please try again."
-              : "Could not sign in. Please try again."),
-        );
+        if (result.error.status !== 429) {
+          setError(result.error.message || (isRegister
+            ? "Could not create your account. Please try again."
+            : "Could not sign in. Please try again."));
+        }
       } else {
         // Start with fresh server data and remove the auth page from browser history.
         replaceAuthLocation(oauthError === "account_not_linked"
@@ -95,9 +102,11 @@ export function AuthDialog({ mode, returnTo, notice, oauthError }: AuthDialogPro
         provider: "google",
         callbackURL: getReturnPath(returnTo),
         errorCallbackURL: getAuthHref("login", returnTo),
-      });
+      }, { onError: showRateLimitError });
       if (!result.error && result.data?.url) return;
-      setError("Could not start Google sign-in. Try again or use your password.");
+      if (result.error?.status !== 429) {
+        setError("Could not start Google sign-in. Try again or use your password.");
+      }
     } catch {
       setError("Could not connect. Check your connection and try again.");
     }

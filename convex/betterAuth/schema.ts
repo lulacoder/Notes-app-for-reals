@@ -108,7 +108,7 @@ export const tables = {
     key: v.optional(v.union(v.null(), v.string())),
     count: v.optional(v.union(v.null(), v.number())),
     lastRequest: v.optional(v.union(v.null(), v.number())),
-  }).index("key", ["key"]),
+  }).index("key", ["key"]).index("lastRequest", ["lastRequest"]),
 };
 
 const schema = defineSchema(tables);

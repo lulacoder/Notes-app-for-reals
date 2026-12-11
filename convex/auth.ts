@@ -19,6 +19,7 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
   return {
     baseURL: siteUrl,
     database: authComponent.adapter(ctx),
+    rateLimit: { enabled: true, storage: "database" },
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: false,
