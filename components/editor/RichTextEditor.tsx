@@ -1,40 +1,42 @@
 "use client";
 
-import { useEditor, EditorContent } from "@tiptap/react";
-import { BubbleMenu } from "@tiptap/react/menus";
-import { TextSelection } from "@tiptap/pm/state";
+import { createDocument, useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
 import Image from "@tiptap/extension-image";
 import Link from "@tiptap/extension-link";
 import Underline from "@tiptap/extension-underline";
 import Typography from "@tiptap/extension-typography";
+import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { Table } from "@tiptap/extension-table";
 import { TableRow } from "@tiptap/extension-table-row";
 import { TableCell } from "@tiptap/extension-table-cell";
 import { TableHeader } from "@tiptap/extension-table-header";
 import CodeBlockLowlight from "@tiptap/extension-code-block-lowlight";
 import { common, createLowlight } from "lowlight";
-import { ListPlus } from "lucide-react";
-import { useEffect, forwardRef, useImperativeHandle, useState } from "react";
+import { useEffect, forwardRef, useImperativeHandle, useState, type ReactNode } from "react";
 import { useHotkey } from "@tanstack/react-hotkeys";
 import { EditorToolbar } from "./EditorToolbar";
+import { LinkPopover } from "./LinkPopover";
+import { SelectionMenu } from "./SelectionMenu";
 import { SlashCommandMenu } from "./SlashCommand";
 import { cn } from "@/lib/utils";
 import { stripHtmlToText } from "@/lib/html-utils";
-import { Button } from "@/components/ui/button";
 import { appHotkeys } from "@/lib/hotkeys";
 
 const lowlight = createLowlight(common);
 
 interface RichTextEditorProps {
   content: string;
-  onChange: (content: string) => void;
+  onChange?: (content: string) => void;
   onImageUpload?: (file: File) => Promise<string>;
   onCreateTask?: (selection: string) => void;
   placeholder?: string;
   editable?: boolean;
-  className?: string;
+  /** Shown above the text and scrolls with it, such as the note's title. */
+  header?: ReactNode;
+  /** Shown beside the toolbar, which stays in place while the note scrolls. */
+  actions?: ReactNode;
 }
 
 export interface RichTextEditorRef {
@@ -52,9 +54,10 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
       onChange,
       onImageUpload,
       onCreateTask,
-      placeholder = "Start writing... Use '/' for commands",
+      placeholder = "Start writing, or press / for commands",
       editable = true,
-      className,
+      header,
+      actions,
     },
     ref
   ) {
@@ -70,71 +73,32 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
           },
         }),
         Placeholder.configure({
-          placeholder,
+          placeholder: ({ node }) => node.type.name === "heading" ? `Heading ${node.attrs.level}` : placeholder,
           emptyEditorClass: "is-editor-empty",
         }),
         Image.configure({
           allowBase64: true,
-          HTMLAttributes: {
-            class: "rounded-lg max-w-full h-auto mx-auto my-4",
-          },
         }),
         Link.configure({
           openOnClick: false,
-          HTMLAttributes: {
-            class: "text-primary underline underline-offset-2 cursor-pointer",
-          },
         }),
         Underline,
         Typography,
-        Table.configure({
-          resizable: true,
-          HTMLAttributes: {
-            class: "border-collapse border border-border my-4",
-          },
-        }),
+        Table.configure({ resizable: true }),
         TableRow,
-        TableHeader.configure({
-          HTMLAttributes: {
-            class: "border border-border bg-muted px-3 py-2 text-left font-semibold",
-          },
-        }),
-        TableCell.configure({
-          HTMLAttributes: {
-            class: "border border-border px-3 py-2",
-          },
-        }),
-        CodeBlockLowlight.configure({
-          lowlight,
-          HTMLAttributes: {
-            class: "bg-zinc-900 text-zinc-100 rounded-lg p-4 my-4 overflow-x-auto text-sm font-mono",
-          },
-        }),
+        TableHeader,
+        TableCell,
+        TaskList,
+        TaskItem.configure({ nested: true }),
+        CodeBlockLowlight.configure({ lowlight }),
       ],
       content: content || "",
       editable,
       editorProps: {
         attributes: {
-          class: cn(
-            "prose prose-lg dark:prose-invert max-w-none focus:outline-none min-h-[60dvh] md:min-h-[300px] px-4 sm:px-6 pt-3 sm:pt-4",
-            // Room to scroll the last line clear of the floating phone navigation.
-            "pb-[calc(7rem+env(safe-area-inset-bottom,0px))] md:pb-6",
-            // The caret shows focus. A ring here only leaves a stray line across a phone screen.
-            "max-md:focus-visible:ring-0!",
-            "prose-headings:font-semibold prose-headings:tracking-tight",
-            "prose-h1:text-3xl prose-h1:mt-8 prose-h1:mb-4",
-            "prose-h2:text-2xl prose-h2:mt-6 prose-h2:mb-3",
-            "prose-h3:text-xl prose-h3:mt-4 prose-h3:mb-2",
-            "prose-p:leading-relaxed prose-p:mb-4",
-            "prose-ul:my-4 prose-ol:my-4",
-            "prose-li:my-1",
-            "prose-blockquote:border-l-4 prose-blockquote:border-primary/30 prose-blockquote:pl-4 prose-blockquote:italic prose-blockquote:text-muted-foreground",
-            "prose-a:text-primary prose-a:no-underline hover:prose-a:underline",
-            "prose-code:bg-muted prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:text-sm prose-code:before:content-none prose-code:after:content-none",
-            "prose-hr:border-border prose-hr:my-8",
-            "prose-img:rounded-lg prose-img:shadow-md",
-            className
-          ),
+          // globals.css styles the text. The caret shows focus, so a focus ring here would only
+          // leave a stray line across the page.
+          class: "note-column flex-1 pb-[calc(7rem+env(safe-area-inset-bottom,0px))] focus-visible:ring-0! md:pb-[30vh]",
         },
         handleDrop: (view, event, _slice, moved) => {
           if (!moved && event.dataTransfer?.files?.length && onImageUpload) {
@@ -176,7 +140,7 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
         },
       },
       onUpdate: ({ editor }) => {
-        onChange(editor.getHTML());
+        onChange?.(editor.getHTML());
       },
     });
 
@@ -202,9 +166,11 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
 
     // Update content when prop changes (e.g., switching notes)
     useEffect(() => {
-      if (editor && content !== editor.getHTML()) {
-        editor.commands.setContent(content || "", { emitUpdate: false });
-      }
+      if (!editor || content === editor.getHTML()) return;
+      // Notes saved by earlier versions of the editor can differ only in their markup. Replacing
+      // the same text would leave an undo step that does nothing.
+      if (createDocument(content || "", editor.schema).eq(editor.state.doc)) return;
+      editor.commands.setContent(content || "", { emitUpdate: false });
     }, [content, editor]);
 
     // Expose methods via ref
@@ -216,58 +182,48 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
       clear: () => editor?.commands.clearContent(),
     }));
 
-    if (!editor) {
-      return (
-        <div className="md:h-full md:overflow-y-auto" aria-busy="true">
-          {editable && <div className="h-12.25 border-b" />}
-          <div className="px-4 pt-3 sm:px-6 sm:pt-4 whitespace-pre-wrap wrap-anywhere">
-            <span className="sr-only">Loading editor</span>
-            {stripHtmlToText(content) || placeholder}
-          </div>
-        </div>
-      );
-    }
+    const [editingLink, setEditingLink] = useState(false);
+    const [scrolled, setScrolled] = useState(false);
 
     return (
-      <div className="relative flex flex-col md:h-full">
-        {/* Fixed Toolbar */}
-        {editable && <EditorToolbar editor={editor} onImageUpload={onImageUpload} />}
+      <div className="flex h-full min-h-0 flex-col">
+        {(editable || actions) && (
+          <div
+            className={cn(
+              "flex shrink-0 flex-col-reverse border-b bg-background transition-colors md:px-2 lg:h-12 lg:flex-row lg:items-center lg:justify-between lg:gap-2",
+              !scrolled && "border-transparent",
+            )}
+          >
+            <div className="flex min-h-11 min-w-0 items-center md:min-h-10">
+              {editor && (
+                <EditorToolbar editor={editor} disabled={!editable} onEditLink={() => setEditingLink(true)} onImageUpload={onImageUpload} />
+              )}
+            </div>
+            {actions}
+          </div>
+        )}
 
-        {/* Slash Command Menu */}
-        {editable && <SlashCommandMenu editor={editor} onImageUpload={onImageUpload} />}
-
-        {/* Editor Content */}
-        <div ref={setContentElement} className="relative flex-1 md:min-h-0 md:overflow-y-auto">
-          <EditorContent editor={editor} className="h-full" />
-          {editable && onCreateTask && (
-            <BubbleMenu
-              editor={editor}
-              className="z-10"
-              options={{ placement: "top" }}
-              shouldShow={({ element, view, state }) => {
-                const { selection, doc } = state;
-                return selection instanceof TextSelection
-                  && !selection.empty
-                  && (view.hasFocus() || element.contains(document.activeElement))
-                  && !!doc.textBetween(selection.from, selection.to, " ").trim();
-              }}
-            >
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-10 bg-popover shadow-md md:h-8"
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => {
-                  const { selection, doc } = editor.state;
-                  const text = doc.textBetween(selection.from, selection.to, " ").trim();
-                  if (text) onCreateTask(text);
-                }}
-              >
-                <ListPlus aria-hidden="true" />
-                Create task
-              </Button>
-            </BubbleMenu>
+        <div
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+          onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 0)}
+        >
+          {header && <div className="note-column shrink-0">{header}</div>}
+          {editor ? (
+            <div ref={setContentElement} className="relative flex flex-1 shrink-0 flex-col">
+              <EditorContent editor={editor} className="flex flex-1 flex-col" />
+              {editable && (
+                <>
+                  <SelectionMenu editor={editor} onEditLink={() => setEditingLink(true)} onCreateTask={onCreateTask} />
+                  <SlashCommandMenu editor={editor} onImageUpload={onImageUpload} />
+                  <LinkPopover editor={editor} open={editingLink} onOpenChange={setEditingLink} />
+                </>
+              )}
+            </div>
+          ) : (
+            <div aria-busy="true" className="note-column whitespace-pre-wrap wrap-anywhere">
+              <span className="sr-only">Loading editor</span>
+              {stripHtmlToText(content) || placeholder}
+            </div>
           )}
         </div>
       </div>

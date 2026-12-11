@@ -1,15 +1,14 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState, useEffect, useCallback, useRef, useMemo, ViewTransition } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo, useSyncExternalStore, ViewTransition } from "react";
 import { useQuery, useMutation, useConvexAuth, useConvexConnectionState } from "convex/react";
 import { ConvexError } from "convex/values";
 import { useAppHotkeys, useFormatForDisplay, useHotkey } from "@tanstack/react-hotkeys";
 import { api } from "@/convex/_generated/api";
 import type { Id, Doc } from "@/convex/_generated/dataModel";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { TagAssigner } from "@/components/TagManager";
+import { TagAssigner, TagDot } from "@/components/TagManager";
 import { RichTextEditor } from "@/components/editor";
 import type { RichTextEditorRef } from "@/components/editor/RichTextEditor";
 import { TitleTextarea } from "@/components/editor/TitleTextarea";
@@ -23,9 +22,9 @@ import {
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { useImageUpload } from "@/lib/use-image-upload";
-import { extractTitleFromHtml } from "@/lib/html-utils";
+import { extractTitleFromHtml, stripHtmlToText } from "@/lib/html-utils";
 import { useAutosave } from "@/lib/use-autosave";
-import { tagColorProps } from "@/lib/tag-color";
+import { getRelativeTime } from "@/lib/relative-time";
 import { appHotkeys } from "@/lib/hotkeys";
 import { cn } from "@/lib/utils";
 import { acknowledgeDraft, cacheNote, discardDraft, noteText, rebaseDraft, recordSubmission, writeDraft, type NoteText } from "@/lib/offline-notes";
@@ -42,6 +41,11 @@ interface PendingDraft {
   id: Id<"notes">;
   base: NoteText;
   text: NoteText;
+}
+
+// New notes are stored as "Untitled". Show that as the field's placeholder, not as text to delete.
+function titleText(title: string) {
+  return title === "Untitled" ? "" : title;
 }
 
 interface NoteEditorProps {
@@ -78,7 +82,7 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
   const restoreVersion = useMutation(api.versions.restoreVersion);
 
   const [content, setContent] = useState(initialNote?.content ?? "");
-  const [title, setTitle] = useState(initialNote?.title ?? "");
+  const [title, setTitle] = useState(titleText(initialNote?.title ?? ""));
   const [showVersions, setShowVersions] = useState(false);
   const [showTags, setShowTags] = useState(false);
   const [restoring, setRestoring] = useState(false);
@@ -180,7 +184,7 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
       const noteContent = note.content || "";
       // Use queueMicrotask to avoid synchronous setState in effect
       queueMicrotask(() => {
-        setTitle(note.title);
+        setTitle(titleText(note.title));
         setContent(noteContent);
         setLoadedNoteId(noteId);
         setConflict(false);
@@ -280,7 +284,7 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
     if (autosave.status !== "saved") return;
     lastSubmittedRef.current = { title: liveNote.title, content: liveNote.content };
     queueMicrotask(() => {
-      setTitle(liveNote.title);
+      setTitle(titleText(liveNote.title));
       setContent(liveNote.content);
     });
   }, [liveNote, noteId, loadedNoteId, conflict, restoring, draft, autosave.status]);
@@ -299,7 +303,7 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
       }
     }
     if (!keepLocal) {
-      setTitle(liveNote.title);
+      setTitle(titleText(liveNote.title));
       setContent(liveNote.content);
     }
     setConflict(false);
@@ -314,7 +318,7 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
     if (restoring || conflict || !noteId || !isNoteReady) return;
 
     versionTimeoutRef.current = setTimeout(() => {
-      saveVersion(title, content);
+      saveVersion(draft.title, draft.content);
     }, 5 * 60 * 1000);
 
     return () => {
@@ -322,12 +326,13 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
         clearTimeout(versionTimeoutRef.current);
       }
     };
-  }, [title, content, saveVersion, restoring, conflict, noteId, isNoteReady]);
+  }, [draft, saveVersion, restoring, conflict, noteId, isNoteReady]);
 
   const handleContentChange = (newContent: string) => {
-    const nextTitle = !title || title === "Untitled"
-      ? extractTitleFromHtml(newContent).substring(0, 100) || title
-      : title;
+    // An untitled note takes its first line as the title, and follows that line until the title
+    // is changed by hand.
+    const followsText = !title || title === "Untitled" || title === extractTitleFromHtml(content);
+    const nextTitle = followsText ? extractTitleFromHtml(newContent) : title;
     persistEdit(nextTitle, newContent);
     setContent(newContent);
     setTitle(nextTitle);
@@ -368,7 +373,7 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
       if (prevNoteIdRef.current !== restoringNoteId) return;
       lastSubmittedRef.current = restored;
       lastVersionRef.current = restored;
-      setTitle(restored.title);
+      setTitle(titleText(restored.title));
       setContent(restored.content);
       setShowVersions(false);
       toast({ type: "success", title: "Version restored" });
@@ -488,107 +493,92 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
     );
   }
 
-  return (
-    <motion.div 
-      initial={false}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.2 }}
-      // Phones scroll the title away with the note. Larger screens keep it in place.
-      className="h-full min-h-0 flex-1 overflow-y-auto bg-background [--editor-toolbar-top:3.25rem] md:flex md:flex-col md:overflow-hidden md:[--editor-toolbar-top:0px]"
-    >
-      {/* Title Bar */}
-      <motion.div 
-        initial={false}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ delay: 0.1 }}
-        className="max-md:contents md:flex md:flex-wrap md:items-start md:gap-x-3 md:gap-y-2 md:border-b md:bg-background/95 md:px-6 md:py-4 xl:flex-nowrap"
+  const actions = (
+    <div className="flex h-12 shrink-0 items-center gap-0.5 px-1 md:h-11">
+      <Button
+        variant="ghost"
+        size="icon"
+        className="mr-auto size-10 shrink-0 md:hidden"
+        aria-label="Back to notes"
+        onClick={() => router.push("/notes")}
       >
-        <div className="sticky top-0 z-20 flex h-13 items-center gap-1 bg-background px-2 md:static md:order-2 md:ml-auto md:h-auto md:bg-transparent md:px-0 xl:order-3">
-          {/* Back button - mobile only */}
+        <ArrowLeft className="size-5" />
+      </Button>
+
+      {/* Fixed slot so status changes never shift the toolbar */}
+      <div className="flex min-w-20 justify-end pr-1.5 max-lg:md:mr-auto max-lg:md:justify-start max-lg:md:pl-2">
+        {deviceSave ? (
+          <span role="status" className="whitespace-nowrap text-xs text-muted-foreground">
+            {deviceSave.failed ? "Can't save offline" : "Saved offline"}
+          </span>
+        ) : <SaveStatus status={autosave.status} retry={autosave.retry} savedLabel="Synced" quiet />}
+      </div>
+
+      <div className="flex max-md:[&>button]:size-10">
+        <TagAssigner
+          disabled={restoring}
+          selectedTagIds={note.tagIds || []}
+          onUpdateTags={handleUpdateTags}
+          open={showTags}
+          onOpenChange={setShowTags}
+          shortcutLabel={shortcutLabel("note.tags") ?? undefined}
+        />
+      </div>
+
+      <Button
+        variant="ghost"
+        size="sm"
+        className={cn(
+          "hidden size-8 p-0 md:inline-flex",
+          note.isPinned ? "text-amber-500 hover:text-amber-500" : "text-muted-foreground hover:text-foreground",
+        )}
+        onClick={handleTogglePin}
+        aria-label={note.isPinned ? "Unpin note" : "Pin note"}
+        title={note.isPinned ? "Unpin note" : "Pin note"}
+      >
+        <Pin className={cn("size-4", note.isPinned && "fill-current")} />
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="hidden size-8 p-0 text-muted-foreground hover:text-foreground md:inline-flex"
+        onClick={() => setShowVersions(true)}
+        aria-label="Version history"
+        title={historyLabel ? `Version history (${historyLabel})` : "Version history"}
+      >
+        <History className="size-4" />
+      </Button>
+
+      {/* Phones keep the less common actions in a menu */}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"
-            size="icon"
-            className="mr-auto size-10 shrink-0 md:hidden"
-            aria-label="Back to notes"
-            onClick={() => router.push("/notes")}
+            size="sm"
+            className="size-10 p-0 text-muted-foreground hover:text-foreground md:hidden"
+            aria-label="Note options"
           >
-            <ArrowLeft className="h-5 w-5" />
+            <MoreHorizontal className="size-5" />
           </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-48 *:min-h-10">
+          <DropdownMenuItem onClick={handleTogglePin}>
+            <Pin className={cn(note.isPinned && "fill-amber-500 text-amber-500")} />
+            {note.isPinned ? "Unpin note" : "Pin note"}
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setShowVersions(true)}>
+            <History />
+            Version history
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
 
-          {/* Fixed slot so status changes never shift the toolbar */}
-          <div className="flex min-w-20 justify-end">
-            {deviceSave ? (
-              <span role="status" className="whitespace-nowrap text-xs text-muted-foreground">
-                {deviceSave.failed ? "Can't save offline" : "Saved offline"}
-              </span>
-            ) : <SaveStatus status={autosave.status} retry={autosave.retry} savedLabel="Synced" quiet />}
-          </div>
-          {/* Tag assigner */}
-          <div className="flex max-md:[&>button]:size-10">
-            <TagAssigner
-              disabled={restoring}
-              selectedTagIds={note.tagIds || []}
-              onUpdateTags={handleUpdateTags}
-              open={showTags}
-              onOpenChange={setShowTags}
-              shortcutLabel={shortcutLabel("note.tags") ?? undefined}
-            />
-          </div>
-
-          {/* Desktop: Individual buttons */}
-          <div className="hidden md:flex items-center gap-1">
-            {/* Pin button */}
-            <Button
-              variant="ghost"
-              size="sm"
-              className={`h-9 w-9 p-0 ${
-                note.isPinned ? "text-amber-500" : "text-muted-foreground hover:text-foreground"
-              }`}
-              onClick={handleTogglePin}
-              title={note.isPinned ? "Unpin note" : "Pin note"}
-            >
-              <Pin className={`h-4 w-4 transition-transform ${note.isPinned ? "fill-current scale-110" : ""}`} />
-            </Button>
-
-            {/* Version history button */}
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-9 w-9 p-0 text-muted-foreground hover:text-foreground"
-              onClick={() => setShowVersions(true)}
-              aria-label="Version history"
-              title={historyLabel ? `Version history (${historyLabel})` : "Version history"}
-            >
-              <History className="h-4 w-4" />
-            </Button>
-          </div>
-
-          {/* Mobile: Dropdown menu for actions */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="size-10 p-0 md:hidden text-muted-foreground hover:text-foreground"
-                aria-label="Note options"
-              >
-                <MoreHorizontal className="h-5 w-5" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-48 *:min-h-10">
-              <DropdownMenuItem onClick={handleTogglePin}>
-                <Pin className={`h-4 w-4 mr-2 ${note.isPinned ? "fill-amber-500 text-amber-500" : ""}`} />
-                {note.isPinned ? "Unpin note" : "Pin note"}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setShowVersions(true)}>
-                <History className="h-4 w-4 mr-2" />
-                Version history
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-
-        <ViewTransition name={`note-title-${noteId}`}><div className="px-4 pb-2 sm:px-6 md:order-3 md:w-full md:min-w-0 md:p-0 xl:order-1 xl:w-auto xl:flex-1">
+  const header = (
+    <header className="pt-5 pb-6 md:pt-12 md:pb-8">
+      <ViewTransition name={`note-title-${noteId}`}>
+        <div>
           <TitleTextarea
             ref={titleRef}
             aria-label="Note title"
@@ -597,69 +587,59 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
             onValueChange={(value) => { persistEdit(value, content); setTitle(value); }}
             onEnter={() => editorRef.current?.focus()}
             placeholder="Untitled"
-            className="-mx-1 w-[calc(100%+0.5rem)] rounded-md border-none px-1 py-0.5 text-2xl leading-tight font-bold tracking-tight outline-none placeholder:text-muted-foreground/50"
+            // The caret shows focus, as it does in the text below.
+            className="border-none p-0 text-3xl leading-tight font-bold tracking-tight caret-primary outline-none placeholder:text-muted-foreground/40 focus-visible:ring-0! md:text-[2.5rem]"
           />
-        </div></ViewTransition>
+        </div>
+      </ViewTransition>
 
-        {/* Holds its place while tag names load */}
-        {(noteTags.length > 0 || (!tags && !!note.tagIds?.length)) && (
-          <div className="flex min-h-9 flex-wrap items-center gap-1.5 px-4 pb-3 sm:px-6 md:order-1 md:min-w-0 md:flex-1 md:p-0 xl:order-2 xl:h-9 xl:flex-none">
-            <AnimatePresence>
-              {noteTags.map((tag, index) => {
-                const color = tagColorProps(tag.color);
-                return (
-                  <motion.div
-                    key={tag._id}
-                    initial={{ scale: 0.8, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    exit={{ scale: 0.8, opacity: 0 }}
-                    className={cn("max-w-full", index > 1 && "xl:hidden")}
+      <div className="mt-3 flex min-h-6 flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
+        <NoteFacts content={note.content} updatedAt={note.updatedAt} />
+        {noteTags.length > 0 && (
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <AnimatePresence initial={false}>
+              {noteTags.map((tag) => (
+                <motion.span
+                  key={tag._id}
+                  initial={{ scale: 0.9, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0.9, opacity: 0 }}
+                  transition={{ duration: 0.15 }}
+                  className="inline-flex h-6 max-w-full items-center gap-1.5 rounded-full border px-2 text-xs font-medium text-foreground md:pr-1"
+                >
+                  <TagDot color={tag.color} />
+                  <span className="truncate">{tag.name}</span>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${tag.name} tag`}
+                    title={`Remove ${tag.name}`}
+                    disabled={restoring}
+                    onClick={() => void handleRemoveTag(tag._id)}
+                    // Too small to tap on a phone, where the tag menu removes tags.
+                    className="hidden rounded-full p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground disabled:pointer-events-none md:block"
                   >
-                    <Badge
-                      className={cn("max-w-full shrink gap-0.5 px-2 py-0.5 text-xs text-white md:pr-0.5", color.className)}
-                      style={color.style}
-                    >
-                      <span className="truncate xl:max-w-40">{tag.name}</span>
-                      <button
-                        type="button"
-                        aria-label={`Remove ${tag.name} tag`}
-                        title={`Remove ${tag.name}`}
-                        disabled={restoring}
-                        onClick={() => void handleRemoveTag(tag._id)}
-                        // Too small to tap on a phone, where the tag menu removes tags.
-                        className="hidden rounded-full p-0.5 opacity-70 hover:bg-black/20 hover:opacity-100 focus-visible:opacity-100 disabled:pointer-events-none md:block"
-                      >
-                        <X className="size-3" />
-                      </button>
-                    </Badge>
-                  </motion.div>
-                );
-              })}
+                    <X className="size-3" />
+                  </button>
+                </motion.span>
+              ))}
             </AnimatePresence>
-            {noteTags.length > 2 && (
-              <span className="hidden text-xs text-muted-foreground xl:inline">
-                +{noteTags.length - 2}
-              </span>
-            )}
           </div>
         )}
-      </motion.div>
+      </div>
+    </header>
+  );
 
+  return (
+    <div className="flex h-full min-h-0 flex-1 flex-col bg-background">
       {conflict && (
-        <div role="alert" className="flex flex-wrap items-center gap-2 border-b px-4 py-2 text-sm">
+        <div role="alert" className="flex shrink-0 flex-wrap items-center gap-2 border-b bg-muted/50 px-4 py-2 text-sm">
           <span>This note changed on another device. Choose which version to keep.</span>
           <Button size="sm" variant="outline" onClick={() => void resolveConflict(false)}>Use other version</Button>
           <Button size="sm" variant="outline" onClick={() => void resolveConflict(true)}>Keep my version</Button>
         </div>
       )}
 
-      {/* Rich Text Editor */}
-      <motion.div 
-        initial={false}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.2 }}
-        className="md:min-h-0 md:flex-1 md:overflow-hidden"
-      >
+      <div className="min-h-0 flex-1">
         <RichTextEditor
           ref={editorRef}
           content={content}
@@ -667,13 +647,14 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
           onChange={handleContentChange}
           onImageUpload={handleImageUpload}
           onCreateTask={isAuthenticated && noteId && !note.isDeleted ? setTaskSelection : undefined}
-          placeholder="Start writing... Use '/' for commands"
+          actions={actions}
+          header={header}
         />
-      </motion.div>
+      </div>
 
       {noteId && taskSelection !== null && (
         <KanbanCardModal
-          sourceNote={{ id: noteId, title, selection: taskSelection }}
+          sourceNote={{ id: noteId, title: draft.title, selection: taskSelection }}
           tags={tags ?? []}
           open
           onClose={() => setTaskSelection(null)}
@@ -703,6 +684,32 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
           />
         )}
       </AnimatePresence>
-    </motion.div>
+    </div>
   );
+}
+
+interface NoteFactsProps {
+  /** The saved text, so typing doesn't recount a long note on every key. */
+  content: string;
+  updatedAt: number;
+}
+
+function NoteFacts({ content, updatedAt }: NoteFactsProps) {
+  const text = stripHtmlToText(content);
+  const words = text ? text.split(" ").length : 0;
+  // Left out of the server's HTML, which can't know how long ago it is when the page appears.
+  const edited = useSyncExternalStore(subscribeToMinutes, () => getRelativeTime(updatedAt), () => null);
+
+  return (
+    <p className="tabular-nums">
+      {edited && `Edited ${edited}`}
+      {edited && words > 0 && " · "}
+      {words > 0 && `${words.toLocaleString("en-US")} ${words === 1 ? "word" : "words"}`}
+    </p>
+  );
+}
+
+function subscribeToMinutes(onChange: () => void) {
+  const timer = setInterval(onChange, 60_000);
+  return () => clearInterval(timer);
 }

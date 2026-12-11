@@ -7,6 +7,7 @@ import { HotkeysProvider, useHotkey } from "@tanstack/react-hotkeys";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { Button } from "@/components/ui/button";
+import { RichTextEditor } from "@/components/editor";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   AlertDialog,
@@ -21,8 +22,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { ArrowLeft, History, RotateCcw, Eye, Clock, X } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import { appHotkeys } from "@/lib/hotkeys";
 import { cn } from "@/lib/utils";
 
@@ -183,13 +182,14 @@ function VersionHistoryDialog({ noteId, onClose, onRestore, restoring = false, r
                     </AlertDialogContent>
                   </AlertDialog>
                 </div>
-                <ScrollArea className="min-h-0 flex-1 [&>[data-slot=scroll-area-viewport]>div]:block!">
-                  <div className="prose prose-sm max-w-none p-4 wrap-anywhere dark:prose-invert">
-                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                      {previewVersion.content || "*No content*"}
-                    </ReactMarkdown>
-                  </div>
-                </ScrollArea>
+                <div className="min-h-0 flex-1 pt-4">
+                  <RichTextEditor
+                    key={previewVersion._id}
+                    content={previewVersion.content}
+                    editable={false}
+                    placeholder="This version is empty"
+                  />
+                </div>
               </>
             ) : (
               <div className="flex-1 flex items-center justify-center text-muted-foreground">

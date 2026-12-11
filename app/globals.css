@@ -178,27 +178,89 @@
   }
 }
 
-/* Tiptap Editor Styles */
+/* Note page */
+
+/* Centers the title and text in one readable column. Padding rather than a narrower box, so
+   clicking beside the text still puts the caret in the note. */
+.note-column {
+  --note-gutter: 1.25rem;
+  --note-measure: 44rem;
+  padding-inline: max(var(--note-gutter), calc((100% - var(--note-measure)) / 2));
+}
+
+@media (width >= 48rem) {
+  .note-column {
+    --note-gutter: 2.5rem;
+  }
+}
+
 .ProseMirror {
   @apply outline-none;
+  caret-color: var(--primary);
+  font-size: 1.0625rem;
+  line-height: 1.7;
+}
+
+.ProseMirror p {
+  line-height: inherit;
 }
 
 .ProseMirror > * + * {
   margin-top: 0.75em;
 }
 
-.ProseMirror p.is-editor-empty:first-child::before {
-  @apply text-muted-foreground pointer-events-none float-left h-0;
+.ProseMirror :is(h1, h2, h3) {
+  @apply font-semibold tracking-tight;
+  text-wrap: pretty;
+}
+
+.ProseMirror h1 {
+  font-size: 1.75rem;
+  line-height: 1.25;
+}
+
+.ProseMirror h2 {
+  font-size: 1.375rem;
+  line-height: 1.35;
+}
+
+.ProseMirror h3 {
+  font-size: 1.125rem;
+  line-height: 1.45;
+}
+
+/* Headings sit closer to the text they introduce than to the text before them. */
+.ProseMirror > * + :is(h1, h2) {
+  margin-top: 1.5em;
+}
+
+.ProseMirror > * + h3 {
+  margin-top: 1.4em;
+}
+
+.ProseMirror > :is(h1, h2, h3) + :not(hr) {
+  margin-top: 0.4em;
+}
+
+.ProseMirror p.is-editor-empty:first-child::before,
+.ProseMirror :is(h1, h2, h3).is-empty::before {
+  @apply pointer-events-none float-left h-0;
+  color: color-mix(in oklab, var(--muted-foreground) 65%, transparent);
   content: attr(data-placeholder);
+}
+
+.ProseMirror :not(pre) > code {
+  @apply rounded-md border bg-muted px-1.5 py-0.5 font-mono;
+  font-size: 0.85em;
 }
 
 /* Code block syntax highlighting */
 .ProseMirror pre {
-  @apply bg-zinc-900 text-zinc-100 rounded-xl p-4 my-4 overflow-x-auto overscroll-x-contain;
+  @apply my-5 overflow-x-auto rounded-xl border border-transparent bg-zinc-900 p-4 text-sm leading-relaxed text-zinc-100 dark:border-border overscroll-x-contain;
 }
 
 .ProseMirror pre code {
-  @apply bg-transparent p-0 text-sm whitespace-pre;
+  @apply bg-transparent p-0 font-mono whitespace-pre;
 }
 
 /* Syntax highlighting colors */
@@ -257,11 +319,11 @@
 
 /* Table styles */
 .ProseMirror .tableWrapper {
-  @apply my-4 overflow-x-auto overscroll-x-contain;
+  @apply my-5 overflow-x-auto overscroll-x-contain;
 }
 
 .ProseMirror table {
-  @apply border-collapse w-full my-0;
+  @apply my-0 w-full border-collapse text-[0.9375rem];
 }
 
 .ProseMirror th,
@@ -281,57 +343,113 @@
 
   /* Let a scrolling table run to the edges of the screen. */
   .ProseMirror > .tableWrapper {
-    @apply -mx-4 px-4 sm:-mx-6 sm:px-6;
+    margin-inline: calc(var(--note-gutter) * -1);
+    padding-inline: var(--note-gutter);
   }
 }
 
 .ProseMirror th {
-  @apply bg-muted font-semibold;
+  @apply bg-muted/60 font-medium;
 }
 
 /* Blockquote */
 .ProseMirror blockquote {
-  @apply border-l-4 border-primary/30 pl-4 italic text-muted-foreground my-4;
+  @apply my-5 border-l-2 border-primary/50 pl-4 text-muted-foreground;
 }
 
 /* Lists */
+.ProseMirror :is(ul, ol) {
+  @apply my-3 pl-6;
+}
+
 .ProseMirror ul {
-  @apply list-disc pl-6 my-4;
+  @apply list-disc;
 }
 
 .ProseMirror ol {
-  @apply list-decimal pl-6 my-4;
+  @apply list-decimal;
 }
 
 .ProseMirror li {
+  @apply my-1 pl-0.5;
+}
+
+.ProseMirror li::marker {
+  color: var(--muted-foreground);
+}
+
+.ProseMirror li > :is(ul, ol),
+.ProseMirror li > div > :is(ul, ol) {
   @apply my-1;
 }
 
-.ProseMirror li p {
-  @apply my-0;
+/* Checklists */
+.ProseMirror ul[data-type="taskList"] {
+  @apply list-none pl-0;
+}
+
+.ProseMirror ul[data-type="taskList"] > li {
+  @apply flex items-start gap-2.5 pl-0;
+}
+
+.ProseMirror ul[data-type="taskList"] > li > label {
+  /* One line of text tall, so the box lines up with the first line. */
+  @apply flex h-[1.7em] shrink-0 items-center select-none;
+}
+
+.ProseMirror ul[data-type="taskList"] > li > div {
+  @apply min-w-0 flex-1;
+}
+
+.ProseMirror ul[data-type="taskList"] > li input {
+  @apply relative size-4.5 cursor-pointer appearance-none rounded-[5px] border-[1.5px] border-muted-foreground/50 transition-colors;
+}
+
+/* Easier to tap than the box alone. */
+.ProseMirror ul[data-type="taskList"] > li input::before {
+  @apply absolute -inset-2;
+  content: "";
+}
+
+.ProseMirror ul[data-type="taskList"] > li input:hover {
+  @apply border-primary;
+}
+
+.ProseMirror ul[data-type="taskList"] > li input:checked {
+  @apply border-primary bg-primary;
+}
+
+.ProseMirror ul[data-type="taskList"] > li input:checked::after {
+  @apply absolute inset-0 bg-primary-foreground;
+  content: "";
+  clip-path: polygon(16% 50%, 26% 40%, 42% 56%, 74% 24%, 84% 34%, 42% 76%);
+}
+
+.ProseMirror ul[data-type="taskList"] > li[data-checked="true"] > div > p {
+  @apply text-muted-foreground line-through decoration-muted-foreground/50;
 }
 
 /* Horizontal rule */
 .ProseMirror hr {
-  @apply border-border my-8;
+  @apply my-8 border-border;
+}
+
+.ProseMirror hr.ProseMirror-selectednode {
+  @apply rounded-full ring-2 ring-primary/50;
 }
 
 /* Images */
 .ProseMirror img {
-  @apply rounded-lg max-w-full h-auto my-4 shadow-md;
+  @apply mx-auto my-5 h-auto max-w-full rounded-lg;
 }
 
 .ProseMirror img.ProseMirror-selectednode {
-  @apply ring-2 ring-primary ring-offset-2;
+  @apply ring-2 ring-primary ring-offset-2 ring-offset-background;
 }
 
 /* Links */
 .ProseMirror a {
-  @apply text-primary underline underline-offset-2 transition-colors;
-}
-
-.ProseMirror a:hover {
-  @apply text-primary/80;
+  @apply cursor-pointer text-primary underline decoration-primary/40 underline-offset-3 transition-colors hover:decoration-primary;
 }
 
 /* Mobile bottom navigation */

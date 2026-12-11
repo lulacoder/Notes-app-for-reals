@@ -13,8 +13,8 @@ import {
   Code,
   Minus,
   Image as ImageIcon,
+  ListTodo,
   Table,
-  Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -36,61 +36,67 @@ const COMMAND_DEFINITIONS: CommandDefinition[] = [
     id: "heading1",
     title: "Heading 1",
     description: "Large section heading",
-    icon: <Heading1 className="h-5 w-5" />,
+    icon: <Heading1 className="size-4" />,
   },
   {
     id: "heading2",
     title: "Heading 2",
     description: "Medium section heading",
-    icon: <Heading2 className="h-5 w-5" />,
+    icon: <Heading2 className="size-4" />,
   },
   {
     id: "heading3",
     title: "Heading 3",
     description: "Small section heading",
-    icon: <Heading3 className="h-5 w-5" />,
+    icon: <Heading3 className="size-4" />,
+  },
+  {
+    id: "taskList",
+    title: "Checklist",
+    description: "Track to-dos with checkboxes",
+    icon: <ListTodo className="size-4" />,
   },
   {
     id: "bulletList",
     title: "Bullet List",
     description: "Create a simple bullet list",
-    icon: <List className="h-5 w-5" />,
+    icon: <List className="size-4" />,
   },
   {
     id: "numberedList",
     title: "Numbered List",
     description: "Create a numbered list",
-    icon: <ListOrdered className="h-5 w-5" />,
+    icon: <ListOrdered className="size-4" />,
   },
   {
     id: "quote",
     title: "Quote",
     description: "Capture a quote",
-    icon: <Quote className="h-5 w-5" />,
+    icon: <Quote className="size-4" />,
   },
   {
     id: "codeBlock",
     title: "Code Block",
     description: "Add a code snippet",
-    icon: <Code className="h-5 w-5" />,
+    icon: <Code className="size-4" />,
   },
   {
     id: "divider",
     title: "Divider",
     description: "Horizontal line separator",
-    icon: <Minus className="h-5 w-5" />,
+    icon: <Minus className="size-4" />,
   },
   {
     id: "image",
     title: "Image",
     description: "Upload an image",
-    icon: <ImageIcon className="h-5 w-5" />,
+    icon: <ImageIcon className="size-4" />,
   },
   {
     id: "table",
     title: "Table",
     description: "Insert a table",
-    icon: <Table className="h-5 w-5" />,
+    icon: <Table className="size-4" />,
   },
 ];
 
@@ -120,6 +126,9 @@ export function SlashCommandMenu({ editor, onImageUpload }: SlashCommandMenuProp
         break;
       case "heading3":
         editor.chain().focus().toggleHeading({ level: 3 }).run();
+        break;
+      case "taskList":
+        editor.chain().focus().toggleTaskList().run();
         break;
       case "bulletList":
         editor.chain().focus().toggleBulletList().run();
@@ -268,33 +277,30 @@ export function SlashCommandMenu({ editor, onImageUpload }: SlashCommandMenuProp
     <>
       <div
         ref={menuRef}
-        className="fixed z-50 w-72 overflow-y-auto overscroll-contain bg-popover border border-border rounded-lg shadow-lg p-1"
+        className="fixed z-50 w-72 overflow-y-auto overscroll-contain rounded-xl border bg-popover p-1 shadow-lg"
         style={position}
       >
-        <div className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
-          <Sparkles className="h-3 w-3 inline mr-1" />
-          Slash Commands
-        </div>
         {filteredCommands.map((command, index) => (
           <button
             key={command.id}
+            // Arrow keys can move past the visible part of the list.
+            ref={index === selectedIndex ? scrollToCommand : undefined}
+            type="button"
             onClick={() => selectCommand(index)}
             className={cn(
-              "w-full flex items-center gap-3 p-2 rounded-md text-left transition-colors",
+              "flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors",
               index === selectedIndex
                 ? "bg-accent text-accent-foreground"
                 : "hover:bg-accent/50"
             )}
           >
-            <div className="flex-shrink-0 w-10 h-10 rounded-md bg-muted flex items-center justify-center text-muted-foreground">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-background text-muted-foreground">
               {command.icon}
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="font-medium text-sm">{command.title}</div>
-              <div className="text-xs text-muted-foreground">
-                {command.description}
-              </div>
-            </div>
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-medium">{command.title}</span>
+              <span className="block text-xs text-muted-foreground">{command.description}</span>
+            </span>
           </button>
         ))}
       </div>
@@ -307,6 +313,10 @@ export function SlashCommandMenu({ editor, onImageUpload }: SlashCommandMenuProp
       />
     </>
   );
+}
+
+function scrollToCommand(button: HTMLButtonElement | null) {
+  button?.scrollIntoView?.({ block: "nearest" });
 }
 
 const MENU = { width: 288, maxHeight: 320, gap: 8 };
