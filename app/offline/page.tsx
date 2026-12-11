@@ -173,34 +173,27 @@ export default function OfflinePage() {
         </span>
       </header>
       {open ? (
-        // Phones scroll the title away with the note. Larger screens keep it in place.
-        <div className="-mx-4 min-h-0 flex-1 overflow-y-auto md:mx-0 md:flex md:flex-col md:overflow-hidden">
-          <div className="space-y-1 px-4 pt-3 pb-2 sm:px-6 md:flex md:items-start md:gap-3 md:space-y-0 md:px-0 md:pt-4 md:pb-0">
-            <TitleTextarea
-              aria-label="Note title"
-              placeholder="Untitled"
-              className="min-w-0 border-none text-2xl leading-tight font-bold tracking-tight outline-none placeholder:text-muted-foreground/50 md:flex-1"
-              value={open.text.title}
-              onValueChange={(title) => change({ title })}
-              onEnter={() => editor.current?.focus()}
-            />
-            <p
-              role="status"
-              className={cn(
-                "text-xs md:mt-2 md:max-w-60 md:shrink-0",
-                storageFailed ? "text-destructive" : "text-muted-foreground",
-              )}
-            >
-              {message}
-            </p>
-          </div>
-          <div className="md:min-h-0 md:flex-1 md:py-3">
-            <RichTextEditor
-              ref={editor}
-              content={open.text.content}
-              onChange={(content) => change({ content })}
-            />
-          </div>
+        <div className="-mx-4 min-h-0 flex-1">
+          <RichTextEditor
+            ref={editor}
+            content={open.text.content}
+            onChange={(content) => change({ content })}
+            header={
+              <div className="pt-5 pb-6 md:pt-10">
+                <TitleTextarea
+                  aria-label="Note title"
+                  placeholder="Untitled"
+                  className="border-none text-3xl leading-tight font-bold tracking-tight caret-primary outline-none placeholder:text-muted-foreground/40 focus-visible:ring-0! md:text-[2.5rem]"
+                  value={open.text.title}
+                  onValueChange={(title) => change({ title })}
+                  onEnter={() => editor.current?.focus()}
+                />
+                <p role="status" className={cn("mt-3 text-sm", storageFailed ? "text-destructive" : "text-muted-foreground")}>
+                  {message}
+                </p>
+              </div>
+            }
+          />
         </div>
       ) : (
         <section className="min-h-0 flex-1 overflow-auto py-4">
