@@ -222,7 +222,7 @@ export const RichTextEditor = forwardRef<RichTextEditorRef, RichTextEditorProps>
           ) : (
             <div aria-busy="true" className="note-column whitespace-pre-wrap wrap-anywhere">
               <span className="sr-only">Loading editor</span>
-              {stripHtmlToText(content) || placeholder}
+              <div>{stripHtmlToText(content) || placeholder}</div>
             </div>
           )}
         </div>

@@ -180,17 +180,26 @@
 
 /* Note page */
 
-/* Centers the title and text in one readable column. Padding rather than a narrower box, so
-   clicking beside the text still puts the caret in the note. */
+/* Keep the editor full width so clicks beside the text still place the caret. */
 .note-column {
   --note-gutter: 1.25rem;
-  --note-measure: 44rem;
-  padding-inline: max(var(--note-gutter), calc((100% - var(--note-measure)) / 2));
+  padding-inline: var(--note-gutter);
 }
 
 @media (width >= 48rem) {
   .note-column {
-    --note-gutter: 2.5rem;
+    /* Use the space available in the pane, even when the sidebar is open. */
+    --note-measure: 44rem;
+    --note-gutter: clamp(2.5rem, (100% - var(--note-measure)) / 2, 6rem);
+  }
+
+  /* Let tables and images use the extra space to the right of the text. */
+  .note-column > :not(.tableWrapper, table, img) {
+    max-width: var(--note-measure);
+  }
+
+  .note-column.ProseMirror > img {
+    margin-inline: 0;
   }
 }
 
