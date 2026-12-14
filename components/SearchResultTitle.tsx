@@ -27,11 +27,31 @@ export function SearchResultTitle({ title, content, query, className }: SearchRe
   );
 }
 
+// Note summaries normalize whitespace to single spaces. Finish the words at
+// both edges, but keep long URLs from pushing the match out of the preview.
+function excerptBounds(text: string, start: number, end: number) {
+  const left = Math.max(0, start - 24);
+  const right = Math.min(text.length, end + 64);
+  let from = text[left] === " " ? left + 1 : left;
+  let to = text[right - 1] === " " ? right - 1 : right;
+  while (from > 0 && text[from - 1] !== " " && left - from < 16) from--;
+  while (to < text.length && text[to] !== " " && to - right < 16) to++;
+
+  if (from > 0 && text[from - 1] !== " ") {
+    const space = text.slice(left, start).indexOf(" ");
+    from = space === -1 ? left : left + space + 1;
+  }
+  if (to < text.length && text[to] !== " ") {
+    const space = text.slice(end, right).lastIndexOf(" ");
+    to = space === -1 ? right : end + space;
+  }
+  return { from, to };
+}
+
 function Match({ match, excerpt }: { match: RegExpExecArray; excerpt?: boolean }) {
   const { input, index } = match;
   const end = index + match[0].length;
-  const from = excerpt ? Math.max(0, index - 24) : 0;
-  const to = excerpt ? end + 64 : input.length;
+  const { from, to } = excerpt ? excerptBounds(input, index, end) : { from: 0, to: input.length };
 
   return (
     <>

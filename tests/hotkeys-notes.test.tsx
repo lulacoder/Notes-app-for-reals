@@ -226,6 +226,26 @@ describe("workspace search", () => {
     expect(container.querySelectorAll("a")).toHaveLength(2);
   });
 
+  it("keeps whole words at both ends of a search excerpt", async () => {
+    mocks.notes[0].searchText =
+      "Weekend in Lisbon Book the hotel near the river. Check the train schedule before Friday. Remember to reserve seats for the afternoon departure from Lisbon.";
+    await renderSidebar();
+    await search(container.querySelector<HTMLInputElement>('[aria-label="Search notes"]')!, "train");
+    const highlight = container.querySelector("mark");
+    expect(highlight?.textContent).toBe("train");
+    expect(highlight?.parentElement?.textContent).toBe(
+      "…near the river. Check the train schedule before Friday. Remember to reserve seats for the afternoon…",
+    );
+  });
+
+  it("omits long URLs that cross the preview edges", async () => {
+    const url = "https://example.com/" + "a".repeat(120);
+    mocks.notes[0].searchText = `${url} Check the train schedule ${url}`;
+    await renderSidebar();
+    await search(container.querySelector<HTMLInputElement>('[aria-label="Search notes"]')!, "train");
+    expect(container.querySelector("mark")?.parentElement?.textContent).toBe("…Check the train schedule…");
+  });
+
   it("resets the query and tag together from an empty result", async () => {
     await renderSidebar();
     const input = container.querySelector<HTMLInputElement>('[aria-label="Search notes"]')!;
