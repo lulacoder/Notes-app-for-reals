@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CreateWorkspaceDialog } from "@/components/CreateWorkspaceDialog";
 import { GlobalHotkeys } from "@/components/GlobalHotkeys";
 import { NoteEditor } from "@/components/NoteEditor";
+import { QuickSwitcher } from "@/components/QuickSwitcher";
 import { Sidebar } from "@/components/Sidebar";
 import { WorkspaceTrash } from "@/components/WorkspaceTrash";
 import { RichTextEditor } from "@/components/editor";
@@ -22,7 +23,7 @@ const mocks = vi.hoisted(() => ({
   mutate: vi.fn(),
   pathname: "/notes",
   queries: {} as Record<string, unknown>,
-  notes: [] as Array<{ _id: string; title: string; searchText: string; updatedAt: number; isPinned?: boolean }>,
+  notes: [] as Array<{ _id: string; title: string; searchText: string; updatedAt: number; isPinned?: boolean; tagIds?: string[] }>,
 }));
 
 vi.mock("next/navigation", () => ({
@@ -51,7 +52,9 @@ vi.mock("convex/react", () => ({
   useConvexAuth: () => ({ isAuthenticated: true, isLoading: false }),
   useConvexConnectionState: () => ({ isWebSocketConnected: true }),
 }));
-vi.mock("@convex-dev/better-auth/nextjs/client", () => ({ usePreloadedAuthQuery: () => [] }));
+vi.mock("@convex-dev/better-auth/nextjs/client", () => ({
+  usePreloadedAuthQuery: (query: string) => mocks.queries[query] ?? [],
+}));
 vi.mock("@/lib/use-notes-queries", () => ({ useNoteSummaries: () => mocks.notes, useTrashCount: () => 0 }));
 vi.mock("@/lib/use-undo-delete", () => ({ useUndoDelete: () => vi.fn() }));
 vi.mock("@/lib/use-image-upload", () => ({ useImageUpload: () => ({ uploadImage: vi.fn() }) }));
@@ -151,7 +154,7 @@ function renderSidebar(props: { onViewModeChange?: (mode: "list" | "grid") => vo
         viewMode="list"
         onViewModeChange={props.onViewModeChange}
         preloadedNotes={preloaded}
-        preloadedTags={preloaded}
+        preloadedTags={"tags:listTags" as never}
         preloadedCanvases={preloaded}
         preloadedTrashCount={preloaded}
       />
@@ -177,6 +180,95 @@ async function renderEditor() {
 function versionHistory() {
   return document.querySelector('[role="dialog"][aria-label="Version history"]');
 }
+
+describe("workspace search", () => {
+  beforeEach(() => {
+    mocks.queries["tags:listTags"] = [{ _id: "tag-1", name: "Travel", color: "bg-blue-500" }];
+    mocks.notes = [
+      { _id: NOTE_ID, title: "Plans", searchText: "Intro ".repeat(40) + "Bring a C++ book", updatedAt: 0, tagIds: ["tag-1"] },
+      { _id: "note-2", title: "Groceries", searchText: "Eggs", updatedAt: 0 },
+    ];
+  });
+
+  async function search(input: HTMLInputElement, value: string) {
+    await act(async () => {
+      input.focus();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+
+  it("shows a literal excerpt and clears just the query on Escape or click", async () => {
+    mocks.queries["tags:listTags"] = [
+      { _id: "tag-2", name: "Reading", color: "bg-blue-500" },
+      { _id: "tag-3", name: "Work", color: "bg-blue-500" },
+      { _id: "tag-1", name: "Travel", color: "bg-blue-500" },
+    ];
+    mocks.notes[0].tagIds = ["tag-2", "tag-3", "tag-1"];
+    await renderSidebar();
+    const input = container.querySelector<HTMLInputElement>('[aria-label="Search notes"]')!;
+    await search(input, "  c++  ");
+    expect(container.querySelector("mark")?.textContent).toBe("C++");
+    expect(container.querySelector("a")?.textContent).toContain("Bring a C++ book");
+    expect(container.textContent).not.toContain("Intro ".repeat(10));
+    expect((await press("Escape")).defaultPrevented).toBe(true);
+    expect(input.value).toBe("");
+    expect(container.querySelector("mark")).toBeNull();
+    expect((await press("Escape")).defaultPrevented).toBe(false);
+
+    expect(container.querySelector("a")?.textContent).not.toContain("Travel");
+    await search(input, "travel");
+    expect(container.querySelectorAll("a")).toHaveLength(1);
+    expect(container.querySelector("a")?.textContent).toContain("Plans");
+    expect(container.querySelector("a")?.textContent).toContain("Travel");
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Clear search"]')!.click());
+    expect(document.activeElement).toBe(input);
+    expect(container.querySelectorAll("a")).toHaveLength(2);
+  });
+
+  it("resets the query and tag together from an empty result", async () => {
+    await renderSidebar();
+    const input = container.querySelector<HTMLInputElement>('[aria-label="Search notes"]')!;
+    const tag = container.querySelectorAll<HTMLButtonElement>('[aria-label="Filter by tag"] button')[1];
+    await act(async () => tag.click());
+    await search(input, "Groceries");
+    expect(container.textContent).toContain("No notes found");
+    const reset = [...container.querySelectorAll("button")].find((button) => button.textContent === "Show all notes")!;
+    await act(async () => reset.click());
+    expect(input.value).toBe("");
+    expect(tag.getAttribute("aria-pressed")).toBe("false");
+    expect(container.querySelectorAll("a")).toHaveLength(2);
+  });
+
+  it("finds tagged notes and canvases and opens a body match with Enter", async () => {
+    vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+    Element.prototype.scrollIntoView ??= () => {};
+    mocks.queries["canvases"] = [{ _id: "canvas-1", title: "Sketch", updatedAt: 0, tagIds: ["tag-1"] }];
+    const selectNote = vi.fn();
+    await render(
+      <QuickSwitcher
+        open
+        onOpenChange={vi.fn()}
+        onSelectNote={selectNote}
+        onSelectCanvas={vi.fn()}
+        preloadedNotes={{} as never}
+        preloadedTags={"tags:listTags" as never}
+        preloadedCanvases={"canvases" as never}
+      />,
+    );
+    const input = document.querySelector<HTMLInputElement>('[role="combobox"]')!;
+    await search(input, "travel");
+    expect(document.querySelectorAll('[role="option"]')).toHaveLength(2);
+    expect(document.body.textContent).toContain("Sketch");
+    expect(document.body.textContent).toContain("Plans");
+    await search(input, "groceries");
+    expect(document.querySelector("mark")?.textContent).toBe("Groceries");
+    await search(input, "book");
+    expect(document.querySelector("mark")?.textContent).toBe("book");
+    await press("Enter", { code: "Enter" });
+    expect(selectNote).toHaveBeenCalledExactlyOnceWith(NOTE_ID);
+  });
+});
 
 describe("notes list shortcuts", () => {
   it("focuses the notes search with / without typing it", async () => {

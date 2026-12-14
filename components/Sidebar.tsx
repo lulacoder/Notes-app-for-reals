@@ -7,6 +7,7 @@ import type { Preloaded } from "convex/react";
 import { useMutation } from "convex/react";
 import { useHotkey } from "@tanstack/react-hotkeys";
 import { DocumentLink } from "@/components/DocumentLink";
+import { SearchResultTitle } from "@/components/SearchResultTitle";
 import { CreateWorkspaceDialog } from "@/components/CreateWorkspaceDialog";
 import { usePathname, useRouter } from "next/navigation";
 import { api } from "@/convex/_generated/api";
@@ -29,6 +30,7 @@ import { TagDot, TagFilter } from "@/components/TagManager";
 import {
   Plus,
   Search,
+  X,
   Trash2,
   FileText,
   Pin,
@@ -89,6 +91,7 @@ export function Sidebar({
   const pathname = usePathname();
   const searchRef = useRef<HTMLInputElement>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const query = searchQuery.trim();
   const [selectedTagId, setSelectedTagId] = useState<Id<"tags"> | null>(null);
   const [canvasesExpanded, setCanvasesExpanded] = useState(true);
 
@@ -111,12 +114,13 @@ export function Sidebar({
     return createNotesSearchIndex(
       notes.map((note) => ({
         _id: note._id,
-        title: note.title,
+        title: note.title || "Untitled",
         content: note.searchText,
+        tags: note.tagIds?.map((id) => tagsById.get(id)?.name).filter((name) => name !== undefined),
         updatedAt: note.updatedAt,
       }))
     );
-  }, [notes]);
+  }, [notes, tagsById]);
 
   const filteredNotes = useMemo(() => {
     let result = notes;
@@ -125,14 +129,19 @@ export function Sidebar({
       result = result.filter((note) => note.tagIds?.includes(selectedTagId));
     }
 
-    if (searchQuery.trim()) {
-      const searchResults = searchIndex.search(searchQuery);
+    if (query) {
+      const searchResults = searchIndex.search(query);
       const searchIds = new Set(searchResults.map((r) => r.item._id));
       result = result.filter((note) => searchIds.has(note._id));
     }
 
     return result;
-  }, [notes, searchQuery, searchIndex, selectedTagId]);
+  }, [notes, query, searchIndex, selectedTagId]);
+
+  function clearSearch() {
+    setSearchQuery("");
+    searchRef.current?.focus();
+  }
 
   const pinnedNotes = filteredNotes.filter((note) => note.isPinned);
   const regularNotes = filteredNotes.filter((note) => !note.isPinned);
@@ -200,6 +209,12 @@ export function Sidebar({
     const noteTags = note.tagIds
       ?.map((tagId) => tagsById.get(tagId))
       .filter((tag): tag is NonNullable<typeof tag> => Boolean(tag));
+    // Keep a matching tag visible when the rest collapse into the +N count.
+    if (query && noteTags && noteTags.length > 2) {
+      const term = query.toLowerCase();
+      const index = noteTags.findIndex((tag) => tag.name.toLowerCase().includes(term));
+      if (index >= 2) noteTags.unshift(...noteTags.splice(index, 1));
+    }
 
     return (
       <div
@@ -222,9 +237,12 @@ export function Sidebar({
             <FileText className="mt-0.5 size-4 shrink-0 text-muted-foreground md:size-3.5" />
           )}
           <span className="min-w-0 flex-1">
-            <span className={cn("line-clamp-2 text-sm font-medium leading-snug wrap-anywhere md:text-[13px]", selected && "text-primary")}>
-              {note.title || "Untitled"}
-            </span>
+            <SearchResultTitle
+              title={note.title}
+              content={note.searchText}
+              query={query}
+              className={cn("line-clamp-2 text-sm font-medium leading-snug wrap-anywhere md:text-[13px]", selected && "text-primary")}
+            />
             <span suppressHydrationWarning className="mt-0.5 block text-xs text-muted-foreground md:text-[11px]">
               {getRelativeTime(note.updatedAt)}
             </span>
@@ -305,12 +323,29 @@ export function Sidebar({
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             ref={searchRef}
-            placeholder="Search notes..."
+            placeholder="Search notes and tags"
             aria-label="Search notes"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="h-11 rounded-xl bg-background pl-9 md:h-9 md:rounded-lg"
+            onKeyDownCapture={(event) => {
+              if (event.key === "Escape" && searchQuery && !event.nativeEvent.isComposing) {
+                // Let a second Escape reach the mobile drawer.
+                event.preventDefault();
+                clearSearch();
+              }
+            }}
+            className="h-11 rounded-xl bg-background pr-10 pl-9 md:h-9 md:rounded-lg"
           />
+          {searchQuery && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={clearSearch}
+              className="absolute inset-y-0 right-0 grid aspect-square place-items-center rounded-lg text-muted-foreground hover:text-foreground"
+            >
+              <X className="size-4" />
+            </button>
+          )}
         </div>
 
         {onViewModeChange && (
@@ -350,9 +385,21 @@ export function Sidebar({
       <ScrollArea className="flex-1 min-h-0 overflow-hidden [&_[data-slot=scroll-area-viewport]]:overscroll-contain [&_[data-slot=scroll-area-viewport]>div]:!block">
         <div className="px-2 pt-2 pb-4">
           {filteredNotes.length === 0 && (
-            <p className="px-2 py-4 text-sm text-muted-foreground">
-              {searchQuery || selectedTagId ? "No notes found" : "No notes yet"}
-            </p>
+            <div className="px-2 py-4 text-sm text-muted-foreground">
+              <p role="status">{query || selectedTagId ? "No notes found" : "No notes yet"}</p>
+              {(query || selectedTagId) && (
+                <Button
+                  variant="link"
+                  className="px-0"
+                  onClick={() => {
+                    setSelectedTagId(null);
+                    clearSearch();
+                  }}
+                >
+                  Show all notes
+                </Button>
+              )}
+            </div>
           )}
 
           {pinnedNotes.length > 0 && (
