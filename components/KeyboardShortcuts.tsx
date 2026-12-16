@@ -5,6 +5,7 @@ import { XIcon } from "lucide-react";
 import {
   HotkeysProvider,
   detectPlatform,
+  resolvePlatformHotkey,
   useAppHotkeyList,
   useCustomHotkeys,
   useDefaultHotkeysOptions,
@@ -261,10 +262,14 @@ interface ShortcutRowProps {
 
 /** One shortcut, with rebinding controls in Customize mode. */
 export function ShortcutRow({ item, alternates = [], recording }: ShortcutRowProps) {
+  const { platform } = useDefaultHotkeysOptions();
   if (recording) return <EditableShortcutRow item={item} recording={recording} />;
 
   const entries = [item, ...alternates];
-  const bound = entries.filter((entry) => entry.appHotkey.hotkey);
+  const bound = entries.flatMap(({ appHotkey }) => {
+    const hotkey = resolvePlatformHotkey(appHotkey.hotkey, platform);
+    return hotkey ? [{ id: appHotkey.id, hotkey }] : [];
+  });
   const available = entries.some(isAvailable);
   return (
     <li
@@ -274,10 +279,10 @@ export function ShortcutRow({ item, alternates = [], recording }: ShortcutRowPro
       <ShortcutName item={item} available={available} customized={entries.some((entry) => entry.isCustom)} />
       {bound.length === 0 ? <ShortcutKeys hotkey={null} /> : (
         <span className="flex shrink-0 flex-wrap items-center justify-end gap-1">
-          {bound.map((entry, index) => (
-            <Fragment key={entry.appHotkey.id}>
+          {bound.map(({ id, hotkey }, index) => (
+            <Fragment key={id}>
               {index > 0 && <span className="px-0.5 text-xs text-muted-foreground">or</span>}
-              <ShortcutKeys hotkey={entry.appHotkey.hotkey} />
+              <ShortcutKeys hotkey={hotkey} />
             </Fragment>
           ))}
         </span>
@@ -328,6 +333,7 @@ function EditableShortcutRow({ item, recording }: { item: RegisteredAppHotkeyLis
   const name = appHotkey.meta?.name ?? id;
   const formatForDisplay = useFormatForDisplay();
   const platform = useDefaultHotkeysOptions().platform ?? detectPlatform();
+  const currentHotkey = resolvePlatformHotkey(appHotkey.hotkey, platform);
   const { findConflicts, setCustomHotkey, resetCustomHotkey } = useCustomHotkeys();
   const [message, setMessage] = useState<RowMessage | null>(null);
   const changeButton = useRef<HTMLButtonElement>(null);
@@ -400,7 +406,7 @@ function EditableShortcutRow({ item, recording }: { item: RegisteredAppHotkeyLis
 
   function reset() {
     recording.stopAll();
-    const defaultHotkey: Hotkey | null = appHotkey.defaultHotkey;
+    const defaultHotkey = resolvePlatformHotkey(appHotkey.defaultHotkey, platform);
     if (defaultHotkey) {
       // Another shortcut may have taken the default since.
       const [conflict] = findConflicts(id, defaultHotkey);
@@ -432,7 +438,7 @@ function EditableShortcutRow({ item, recording }: { item: RegisteredAppHotkeyLis
             )}
           </span>
         ) : (
-          <ShortcutKeys hotkey={appHotkey.hotkey} />
+          <ShortcutKeys hotkey={currentHotkey} />
         )}
         <div className="flex flex-wrap items-center gap-1">
           <Button
@@ -447,7 +453,7 @@ function EditableShortcutRow({ item, recording }: { item: RegisteredAppHotkeyLis
           >
             {isRecording ? "Cancel" : "Change"}
           </Button>
-          {appHotkey.hotkey !== null && (
+          {currentHotkey !== null && (
             <Button
               type="button"
               variant="ghost"

@@ -3,11 +3,13 @@
 import { Fragment, useState } from "react";
 import { FileText, GitBranch, Pencil, Square, StickyNote, Type } from "lucide-react";
 import {
+  resolvePlatformHotkey,
   useAppHotkeyList,
   useDefaultHotkeysOptions,
   useFormatForDisplay,
   useHotkey,
   type Hotkey,
+  type HotkeyPlatform,
   type RegisteredAppHotkeyListItem,
 } from "@tanstack/react-hotkeys";
 
@@ -225,7 +227,8 @@ function sectionOf(id: string): (typeof SECTIONS)[number] {
 // Built from the app's shortcut catalog, so the keys shown are the ones the user has set.
 function ShortcutsList({ onClose }: { onClose: () => void }) {
   // The canvas's own `?` pauses while this dialog owns the keyboard, so the same keys close it here.
-  useHotkey(appHotkeys["help.shortcuts"], onClose, { scope: useDefaultHotkeysOptions().hotkey?.scope });
+  const { platform, hotkey } = useDefaultHotkeysOptions();
+  useHotkey(appHotkeys["help.shortcuts"], onClose, { scope: hotkey?.scope });
   const formatForDisplay = useFormatForDisplay();
   const items = useAppHotkeyList().filter((item) => item.appHotkey.scope === "canvas");
   const mod = formatForDisplay("Mod+A", { parts: true })[0];
@@ -248,7 +251,7 @@ function ShortcutsList({ onClose }: { onClose: () => void }) {
           <section key={section}>
             <h3 className="mb-2 text-sm font-semibold">{section}</h3>
             <dl className="space-y-2 text-sm">
-              {shortcutRows(items.filter((item) => sectionOf(item.appHotkey.id) === section)).map((row) => (
+              {shortcutRows(items.filter((item) => sectionOf(item.appHotkey.id) === section), platform).map((row) => (
                 <div key={row.name}>
                   <dt className="text-muted-foreground">{row.name}</dt>
                   <dd className="font-medium">
@@ -284,12 +287,13 @@ function ShortcutsList({ onClose }: { onClose: () => void }) {
 }
 
 // One row per action, in catalog order, with every key bound to it.
-function shortcutRows(items: RegisteredAppHotkeyListItem[]): ShortcutRow[] {
+function shortcutRows(items: RegisteredAppHotkeyListItem[], platform?: HotkeyPlatform): ShortcutRow[] {
   const rows = new Map<string, ShortcutRow>();
   for (const { appHotkey } of items) {
     const name = appHotkey.meta?.name ?? appHotkey.id;
     const row = rows.get(name) ?? { name, description: appHotkey.meta?.description, hotkeys: [] };
-    if (appHotkey.hotkey) row.hotkeys.push(appHotkey.hotkey);
+    const hotkey = resolvePlatformHotkey(appHotkey.hotkey, platform);
+    if (hotkey) row.hotkeys.push(hotkey);
     rows.set(name, row);
   }
   return [...rows.values()];
