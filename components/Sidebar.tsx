@@ -123,19 +123,9 @@ export function Sidebar({
   }, [notes, tagsById]);
 
   const filteredNotes = useMemo(() => {
-    let result = notes;
-
-    if (selectedTagId) {
-      result = result.filter((note) => note.tagIds?.includes(selectedTagId));
-    }
-
-    if (query) {
-      const searchResults = searchIndex.search(query);
-      const searchIds = new Set(searchResults.map((r) => r.item._id));
-      result = result.filter((note) => searchIds.has(note._id));
-    }
-
-    return result;
+    // Keep the search's order, which puts the best matches first.
+    const result = query ? searchIndex.search(query).map(({ refIndex }) => notes[refIndex]) : notes;
+    return selectedTagId ? result.filter((note) => note.tagIds?.includes(selectedTagId)) : result;
   }, [notes, query, searchIndex, selectedTagId]);
 
   function clearSearch() {

@@ -226,6 +226,18 @@ describe("workspace search", () => {
     expect(container.querySelectorAll("a")).toHaveLength(2);
   });
 
+  it("lists the best matches first, with pinned notes still on top", async () => {
+    mocks.notes = [
+      { _id: "pinned", title: "Goals", searchText: "Stay within budget", updatedAt: 1, isPinned: true },
+      { _id: "recent", title: "Meeting notes", searchText: "We discussed the budget", updatedAt: 3 },
+      { _id: "exact", title: "Budget", searchText: "Numbers for next year", updatedAt: 2 },
+    ];
+    await renderSidebar();
+    await search(container.querySelector<HTMLInputElement>('[aria-label="Search notes"]')!, "budget");
+    const links = [...container.querySelectorAll("a")].map((link) => link.getAttribute("href"));
+    expect(links).toEqual(["/notes/pinned", "/notes/exact", "/notes/recent"]);
+  });
+
   it("keeps whole words at both ends of a search excerpt", async () => {
     mocks.notes[0].searchText =
       "Weekend in Lisbon Book the hotel near the river. Check the train schedule before Friday. Remember to reserve seats for the afternoon departure from Lisbon.";
