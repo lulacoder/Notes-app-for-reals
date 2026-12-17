@@ -238,7 +238,7 @@ describe("workspace shortcuts", () => {
     expect(mocks.push).toHaveBeenCalledWith("/notes/note-2", { scroll: false });
   });
 
-  it("pins and moves between notes outside text fields only", async () => {
+  it("pins notes outside text fields only", async () => {
     mocks.notes = [{ _id: "note-1", title: "A" }, { _id: "note-2", title: "B" }];
     await render(<WorkspaceShell owner="user-1"><textarea /></WorkspaceShell>);
     const textarea = container.querySelector("textarea")!;
@@ -249,8 +249,6 @@ describe("workspace shortcuts", () => {
     textarea.blur();
     await press("∏", { code: "KeyP", altKey: true, shiftKey: true });
     expect(mocks.mutate).toHaveBeenCalledExactlyOnceWith("notes:togglePin", { id: "note-1" });
-    await press("ArrowDown", { code: "ArrowDown", altKey: true, shiftKey: true });
-    expect(mocks.push).toHaveBeenCalledExactlyOnceWith("/notes/note-2", { scroll: false });
   });
 
   it("closes the mobile drawer with Escape unless a menu inside it handled the key", async () => {

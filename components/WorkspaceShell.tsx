@@ -153,14 +153,6 @@ function WorkspaceShellContent({ children, owner }: WorkspaceShellProps) {
       router.push("/notes");
   }
 
-  function adjacentNote(direction: number) {
-    if (notes.length === 0) return;
-    const index = notes.findIndex((note) => note._id === selectedNoteId);
-    const next = (index + direction + notes.length) % notes.length;
-    selectNote(notes[next]._id);
-  }
-
-  const onNotesPage = pathname.startsWith("/notes");
   useHotkey(appHotkeys["note.new"], () => void newNote());
   useHotkey(
     appHotkeys["note.togglePin"],
@@ -169,8 +161,6 @@ function WorkspaceShellContent({ children, owner }: WorkspaceShellProps) {
     },
     { enabled: selectedNoteId !== null },
   );
-  useHotkey(appHotkeys["note.next"], () => adjacentNote(1), { enabled: onNotesPage });
-  useHotkey(appHotkeys["note.prev"], () => adjacentNote(-1), { enabled: onNotesPage });
 
   return (
     <div

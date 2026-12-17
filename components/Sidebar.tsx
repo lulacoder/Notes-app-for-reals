@@ -167,6 +167,16 @@ export function Sidebar({
     }
   };
 
+  // Steps through the notes as listed, so search and tag filters apply.
+  function selectAdjacentNote(direction: 1 | -1) {
+    const listed = [...pinnedNotes, ...regularNotes];
+    if (listed.length === 0) return;
+    const index = listed.findIndex((note) => note._id === selectedNoteId);
+    // From a note outside the list, start at whichever end comes first.
+    const next = index === -1 ? (direction === 1 ? 0 : -1) : (index + direction) % listed.length;
+    onSelectNote(listed.at(next)!._id);
+  }
+
   const handleTogglePin = async (id: Id<"notes">) => {
     await togglePin({ id });
   };
@@ -186,6 +196,8 @@ export function Sidebar({
     () => onViewModeChange?.(viewMode === "list" ? "grid" : "list"),
     { enabled: onNotesPage && !!onViewModeChange },
   );
+  useHotkey(appHotkeys["note.next"], () => selectAdjacentNote(1), { enabled: onNotesPage });
+  useHotkey(appHotkeys["note.prev"], () => selectAdjacentNote(-1), { enabled: onNotesPage });
   useHotkey(
     appHotkeys["note.trash"],
     () => {
