@@ -63,6 +63,8 @@ function NotesSidebar() {
     selectedCanvasId={null}
     onNavigate={mocks.onNavigate}
     onSelectNote={() => {}}
+    onCreateNote={() => {}}
+    creatingNote={false}
     onOpenTrash={() => {}}
     preloadedNotes={emptyQuery(api.notes.listNoteSummaries)}
     preloadedTags={emptyQuery(api.tags.listTags)}

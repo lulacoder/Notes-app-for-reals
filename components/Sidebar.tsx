@@ -65,6 +65,8 @@ interface SidebarProps {
   selectedCanvasId: Id<"canvases"> | null;
   onNavigate: () => void;
   onSelectNote: (id: Id<"notes">) => void;
+  onCreateNote: () => void;
+  creatingNote: boolean;
   onOpenTrash: () => void;
   viewMode?: "list" | "grid";
   onViewModeChange?: (mode: "list" | "grid") => void;
@@ -79,6 +81,8 @@ export function Sidebar({
   selectedCanvasId,
   onNavigate,
   onSelectNote, 
+  onCreateNote,
+  creatingNote,
   onOpenTrash,
   viewMode = "list",
   onViewModeChange,
@@ -103,7 +107,6 @@ export function Sidebar({
     return new Map(tags.map((tag) => [tag._id, tag]));
   }, [tags]);
 
-  const createNote = useMutation(api.notes.createNote);
   const createCanvas = useMutation(api.canvases.createCanvas);
   const softDeleteNote = useMutation(api.notes.softDeleteNote);
   const notifyDeleted = useUndoDelete();
@@ -135,11 +138,6 @@ export function Sidebar({
 
   const pinnedNotes = filteredNotes.filter((note) => note.isPinned);
   const regularNotes = filteredNotes.filter((note) => !note.isPinned);
-
-  const handleCreateNote = async () => {
-    const noteId = await createNote({});
-    onSelectNote(noteId);
-  };
 
   async function handleCreateCanvas(title: string) {
     const canvasId = await createCanvas({ title });
@@ -478,7 +476,7 @@ export function Sidebar({
 
       <div className="shrink-0 space-y-1 border-t px-4 pt-3 pb-2 md:px-2 md:pt-2">
         <div className="grid grid-cols-2 gap-2">
-          <Button onClick={handleCreateNote} className="h-11 rounded-xl md:h-8 md:rounded-md md:text-xs">
+          <Button onClick={onCreateNote} disabled={creatingNote} className="h-11 rounded-xl md:h-8 md:rounded-md md:text-xs">
             <Plus className="size-4 md:size-3.5" />
             Note
           </Button>

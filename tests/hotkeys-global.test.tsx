@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   back: vi.fn(),
   mutate: vi.fn(),
   setTheme: vi.fn(),
+  error: vi.fn(),
   isMobile: false,
   notes: [] as Array<{ _id: string; title: string }>,
 }));
@@ -43,6 +44,7 @@ vi.mock("@convex-dev/better-auth/nextjs/client", () => ({ usePreloadedAuthQuery:
 vi.mock("@/providers/notes-provider", () => ({ useNotesData: () => ({}) }));
 vi.mock("@/lib/use-notes-queries", () => ({ useNoteSummaries: () => mocks.notes }));
 vi.mock("@/lib/use-notes-view-mode", () => ({ useNotesViewMode: () => ["list", vi.fn()] }));
+vi.mock("@/components/ui/toast-notification", () => ({ useToast: () => ({ error: mocks.error }) }));
 vi.mock("@/lib/offline-notes", () => ({ cacheCatalog: vi.fn() }));
 vi.mock("@/lib/use-sidebar-drawer", () => ({
   useSidebarDrawer: () => ({ drawerRef: useRef(null), backdropRef: useRef(null), isMobile: mocks.isMobile }),
@@ -236,6 +238,34 @@ describe("workspace shortcuts", () => {
     await press("˜", { code: "KeyN", altKey: true, shiftKey: true }, textarea);
     expect(mocks.mutate).toHaveBeenCalledExactlyOnceWith("notes:createNote", {});
     expect(mocks.push).toHaveBeenCalledWith("/notes/note-2", { scroll: false });
+  });
+
+  it("creates one note when the shortcut repeats before it opens", async () => {
+    let finish!: (id: string) => void;
+    mocks.mutate.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    await render(<WorkspaceShell owner="user-1"><textarea /></WorkspaceShell>);
+    const newNote = () => press("˜", { code: "KeyN", altKey: true, shiftKey: true });
+    await newNote();
+    await newNote();
+    expect(mocks.mutate).toHaveBeenCalledOnce();
+    await act(async () => finish("note-2"));
+    expect(mocks.push).toHaveBeenCalledExactlyOnceWith("/notes/note-2", { scroll: false });
+
+    mocks.mutate.mockResolvedValueOnce("note-3");
+    await newNote();
+    expect(mocks.push).toHaveBeenLastCalledWith("/notes/note-3", { scroll: false });
+  });
+
+  it("reports a note that could not be created and allows another try", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.mutate.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce("note-2");
+    await render(<WorkspaceShell owner="user-1"><textarea /></WorkspaceShell>);
+    await press("˜", { code: "KeyN", altKey: true, shiftKey: true });
+    expect(mocks.error).toHaveBeenCalledExactlyOnceWith("Could not create note", "Please try again.");
+    expect(mocks.push).not.toHaveBeenCalled();
+    await press("˜", { code: "KeyN", altKey: true, shiftKey: true });
+    expect(mocks.push).toHaveBeenCalledExactlyOnceWith("/notes/note-2", { scroll: false });
+    consoleError.mockRestore();
   });
 
   it("pins notes outside text fields only", async () => {

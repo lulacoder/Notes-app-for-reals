@@ -154,6 +154,8 @@ function renderSidebar(props: {
         selectedCanvasId={null}
         onNavigate={vi.fn()}
         onSelectNote={props.onSelectNote ?? vi.fn()}
+        onCreateNote={vi.fn()}
+        creatingNote={false}
         onOpenTrash={vi.fn()}
         viewMode="list"
         onViewModeChange={props.onViewModeChange}
