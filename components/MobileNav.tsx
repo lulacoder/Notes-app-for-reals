@@ -21,6 +21,7 @@ import {
 interface MobileNavProps {
   onToggleSidebar: () => void;
   onNewNote: () => void;
+  creatingNote: boolean;
   onOpenTrash: () => void;
   onOpenSearch?: () => void;
   onOpenCanvas?: () => void;
@@ -30,6 +31,7 @@ interface MobileNavProps {
 export function MobileNav({
   onToggleSidebar,
   onNewNote,
+  creatingNote,
   onOpenTrash,
   onOpenSearch,
   onOpenCanvas,
@@ -70,6 +72,7 @@ export function MobileNav({
           size="sm"
           className="flex-col gap-0.5 h-auto py-1.5 px-2 min-w-0 flex-1 rounded-full text-primary hover:bg-primary/10"
           onClick={onNewNote}
+          disabled={creatingNote}
         >
           <Plus className="h-5 w-5 stroke-[2.5]" />
           <span className="text-[10px] font-semibold tracking-tight">New</span>

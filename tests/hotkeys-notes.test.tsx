@@ -141,7 +141,11 @@ async function nextFrame() {
 // macOS reports the character Option+Shift types, so these pass the physical key too.
 const altShift = (code: string) => ({ code, altKey: true, shiftKey: true });
 
-function renderSidebar(props: { onViewModeChange?: (mode: "list" | "grid") => void; selectedNoteId?: Id<"notes"> | null } = {}) {
+function renderSidebar(props: {
+  onViewModeChange?: (mode: "list" | "grid") => void;
+  onSelectNote?: (id: Id<"notes">) => void;
+  selectedNoteId?: Id<"notes"> | null;
+} = {}) {
   const preloaded = {} as never;
   return render(
     <>
@@ -149,7 +153,9 @@ function renderSidebar(props: { onViewModeChange?: (mode: "list" | "grid") => vo
         selectedNoteId={props.selectedNoteId ?? null}
         selectedCanvasId={null}
         onNavigate={vi.fn()}
-        onSelectNote={vi.fn()}
+        onSelectNote={props.onSelectNote ?? vi.fn()}
+        onCreateNote={vi.fn()}
+        creatingNote={false}
         onOpenTrash={vi.fn()}
         viewMode="list"
         onViewModeChange={props.onViewModeChange}
@@ -224,6 +230,18 @@ describe("workspace search", () => {
     await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Clear search"]')!.click());
     expect(document.activeElement).toBe(input);
     expect(container.querySelectorAll("a")).toHaveLength(2);
+  });
+
+  it("lists the best matches first, with pinned notes still on top", async () => {
+    mocks.notes = [
+      { _id: "pinned", title: "Goals", searchText: "Stay within budget", updatedAt: 1, isPinned: true },
+      { _id: "recent", title: "Meeting notes", searchText: "We discussed the budget", updatedAt: 3 },
+      { _id: "exact", title: "Budget", searchText: "Numbers for next year", updatedAt: 2 },
+    ];
+    await renderSidebar();
+    await search(container.querySelector<HTMLInputElement>('[aria-label="Search notes"]')!, "budget");
+    const links = [...container.querySelectorAll("a")].map((link) => link.getAttribute("href"));
+    expect(links).toEqual(["/notes/pinned", "/notes/exact", "/notes/recent"]);
   });
 
   it("keeps whole words at both ends of a search excerpt", async () => {
@@ -311,6 +329,42 @@ describe("notes list shortcuts", () => {
     await renderSidebar({ onViewModeChange });
     await press("◊", altShift("KeyV"));
     expect(onViewModeChange).toHaveBeenCalledExactlyOnceWith("grid");
+  });
+
+  it("moves between the listed notes, wrapping at the ends", async () => {
+    mocks.queries["tags:listTags"] = [{ _id: "tag-1", name: "Travel", color: "bg-blue-500" }];
+    mocks.notes = [
+      { _id: "note-1", title: "Lisbon", searchText: "", updatedAt: 4, tagIds: ["tag-1"] },
+      { _id: "note-2", title: "Groceries", searchText: "", updatedAt: 3 },
+      { _id: "note-3", title: "Porto", searchText: "", updatedAt: 2, tagIds: ["tag-1"] },
+      { _id: "note-4", title: "Faro", searchText: "", updatedAt: 1, tagIds: ["tag-1"] },
+    ];
+    const onSelectNote = vi.fn();
+    const next = () => press("ArrowDown", altShift("ArrowDown"));
+    const previous = () => press("ArrowUp", altShift("ArrowUp"));
+    await renderSidebar({ onSelectNote, selectedNoteId: NOTE_ID });
+    await next();
+    expect(onSelectNote).toHaveBeenLastCalledWith("note-2");
+    await previous();
+    expect(onSelectNote).toHaveBeenLastCalledWith("note-4");
+
+    const tag = container.querySelectorAll<HTMLButtonElement>('[aria-label="Filter by tag"] button')[1];
+    await act(async () => tag.click());
+    await next();
+    expect(onSelectNote).toHaveBeenLastCalledWith("note-3");
+
+    // The open note is not one of the filtered notes.
+    await renderSidebar({ onSelectNote, selectedNoteId: "note-2" as Id<"notes"> });
+    await next();
+    expect(onSelectNote).toHaveBeenLastCalledWith("note-1");
+    await previous();
+    expect(onSelectNote).toHaveBeenLastCalledWith("note-4");
+
+    onSelectNote.mockClear();
+    const typing = container.querySelector<HTMLTextAreaElement>('[data-testid="typing"]')!;
+    typing.focus();
+    await press("ArrowDown", altShift("ArrowDown"), typing);
+    expect(onSelectNote).not.toHaveBeenCalled();
   });
 
   it("moves the selected note to trash, but not while typing", async () => {

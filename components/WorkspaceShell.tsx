@@ -20,6 +20,7 @@ import { appHotkeys } from "@/lib/hotkeys";
 import { cacheCatalog } from "@/lib/offline-notes";
 import { useNotesData } from "@/providers/notes-provider";
 import { useNoteSummaries } from "@/lib/use-notes-queries";
+import { useCreateNote } from "@/lib/use-create-note";
 import { useNotesViewMode } from "@/lib/use-notes-view-mode";
 import { useSidebarDrawer } from "@/lib/use-sidebar-drawer";
 
@@ -119,7 +120,7 @@ function WorkspaceShellContent({ children, owner }: WorkspaceShellProps) {
   const selectedCanvasId =
     canvases.find((canvas) => pathname === `/canvas/${canvas._id}`)?._id ??
     null;
-  const createNote = useMutation(api.notes.createNote);
+  const { createNote, creating: creatingNote } = useCreateNote(closePanels);
   const togglePin = useMutation(api.notes.togglePin);
 
   function closePanels() {
@@ -136,11 +137,6 @@ function WorkspaceShellContent({ children, owner }: WorkspaceShellProps) {
     router.push(`/canvas/${id}`, { scroll: false });
   }
 
-  async function newNote() {
-    const id = await createNote({});
-    selectNote(id);
-  }
-
   function openTrash() {
     setSidebarPath(null);
     router.push("/trash");
@@ -153,15 +149,7 @@ function WorkspaceShellContent({ children, owner }: WorkspaceShellProps) {
       router.push("/notes");
   }
 
-  function adjacentNote(direction: number) {
-    if (notes.length === 0) return;
-    const index = notes.findIndex((note) => note._id === selectedNoteId);
-    const next = (index + direction + notes.length) % notes.length;
-    selectNote(notes[next]._id);
-  }
-
-  const onNotesPage = pathname.startsWith("/notes");
-  useHotkey(appHotkeys["note.new"], () => void newNote());
+  useHotkey(appHotkeys["note.new"], () => void createNote());
   useHotkey(
     appHotkeys["note.togglePin"],
     () => {
@@ -169,8 +157,6 @@ function WorkspaceShellContent({ children, owner }: WorkspaceShellProps) {
     },
     { enabled: selectedNoteId !== null },
   );
-  useHotkey(appHotkeys["note.next"], () => adjacentNote(1), { enabled: onNotesPage });
-  useHotkey(appHotkeys["note.prev"], () => adjacentNote(-1), { enabled: onNotesPage });
 
   return (
     <div
@@ -203,6 +189,8 @@ function WorkspaceShellContent({ children, owner }: WorkspaceShellProps) {
           selectedNoteId={selectedNoteId}
           selectedCanvasId={selectedCanvasId}
           onSelectNote={selectNote}
+          onCreateNote={() => void createNote()}
+          creatingNote={creatingNote}
           onNavigate={closePanels}
           onOpenTrash={openTrash}
           viewMode={viewMode}
@@ -226,7 +214,8 @@ function WorkspaceShellContent({ children, owner }: WorkspaceShellProps) {
             onToggleSidebar={() =>
               setSidebarPath(showSidebarMobile ? null : pathname)
             }
-            onNewNote={newNote}
+            onNewNote={() => void createNote()}
+            creatingNote={creatingNote}
             onOpenTrash={openTrash}
             onOpenSearch={() => setShowQuickSwitcher(true)}
             onOpenCanvas={() => {

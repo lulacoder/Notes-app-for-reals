@@ -65,6 +65,8 @@ interface SidebarProps {
   selectedCanvasId: Id<"canvases"> | null;
   onNavigate: () => void;
   onSelectNote: (id: Id<"notes">) => void;
+  onCreateNote: () => void;
+  creatingNote: boolean;
   onOpenTrash: () => void;
   viewMode?: "list" | "grid";
   onViewModeChange?: (mode: "list" | "grid") => void;
@@ -79,6 +81,8 @@ export function Sidebar({
   selectedCanvasId,
   onNavigate,
   onSelectNote, 
+  onCreateNote,
+  creatingNote,
   onOpenTrash,
   viewMode = "list",
   onViewModeChange,
@@ -103,7 +107,6 @@ export function Sidebar({
     return new Map(tags.map((tag) => [tag._id, tag]));
   }, [tags]);
 
-  const createNote = useMutation(api.notes.createNote);
   const createCanvas = useMutation(api.canvases.createCanvas);
   const softDeleteNote = useMutation(api.notes.softDeleteNote);
   const notifyDeleted = useUndoDelete();
@@ -123,19 +126,9 @@ export function Sidebar({
   }, [notes, tagsById]);
 
   const filteredNotes = useMemo(() => {
-    let result = notes;
-
-    if (selectedTagId) {
-      result = result.filter((note) => note.tagIds?.includes(selectedTagId));
-    }
-
-    if (query) {
-      const searchResults = searchIndex.search(query);
-      const searchIds = new Set(searchResults.map((r) => r.item._id));
-      result = result.filter((note) => searchIds.has(note._id));
-    }
-
-    return result;
+    // Keep the search's order, which puts the best matches first.
+    const result = query ? searchIndex.search(query).map(({ refIndex }) => notes[refIndex]) : notes;
+    return selectedTagId ? result.filter((note) => note.tagIds?.includes(selectedTagId)) : result;
   }, [notes, query, searchIndex, selectedTagId]);
 
   function clearSearch() {
@@ -145,11 +138,6 @@ export function Sidebar({
 
   const pinnedNotes = filteredNotes.filter((note) => note.isPinned);
   const regularNotes = filteredNotes.filter((note) => !note.isPinned);
-
-  const handleCreateNote = async () => {
-    const noteId = await createNote({});
-    onSelectNote(noteId);
-  };
 
   async function handleCreateCanvas(title: string) {
     const canvasId = await createCanvas({ title });
@@ -177,6 +165,16 @@ export function Sidebar({
     }
   };
 
+  // Steps through the notes as listed, so search and tag filters apply.
+  function selectAdjacentNote(direction: 1 | -1) {
+    const listed = [...pinnedNotes, ...regularNotes];
+    if (listed.length === 0) return;
+    const index = listed.findIndex((note) => note._id === selectedNoteId);
+    // From a note outside the list, start at whichever end comes first.
+    const next = index === -1 ? (direction === 1 ? 0 : -1) : (index + direction) % listed.length;
+    onSelectNote(listed.at(next)!._id);
+  }
+
   const handleTogglePin = async (id: Id<"notes">) => {
     await togglePin({ id });
   };
@@ -196,6 +194,8 @@ export function Sidebar({
     () => onViewModeChange?.(viewMode === "list" ? "grid" : "list"),
     { enabled: onNotesPage && !!onViewModeChange },
   );
+  useHotkey(appHotkeys["note.next"], () => selectAdjacentNote(1), { enabled: onNotesPage });
+  useHotkey(appHotkeys["note.prev"], () => selectAdjacentNote(-1), { enabled: onNotesPage });
   useHotkey(
     appHotkeys["note.trash"],
     () => {
@@ -476,7 +476,7 @@ export function Sidebar({
 
       <div className="shrink-0 space-y-1 border-t px-4 pt-3 pb-2 md:px-2 md:pt-2">
         <div className="grid grid-cols-2 gap-2">
-          <Button onClick={handleCreateNote} className="h-11 rounded-xl md:h-8 md:rounded-md md:text-xs">
+          <Button onClick={onCreateNote} disabled={creatingNote} className="h-11 rounded-xl md:h-8 md:rounded-md md:text-xs">
             <Plus className="size-4 md:size-3.5" />
             Note
           </Button>

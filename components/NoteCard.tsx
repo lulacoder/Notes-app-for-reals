@@ -75,6 +75,7 @@ export function NoteCard({ note, tags, isSelected }: NoteCardProps) {
         <div className="mb-3 -mx-1 -mt-1 rounded-lg overflow-hidden aspect-video bg-muted">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
+            loading="lazy"
             src={thumbnail}
             alt=""
             className="w-full h-full object-cover"
