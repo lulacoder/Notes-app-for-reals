@@ -4,11 +4,19 @@ import { getAuthSession } from "@/lib/auth-session";
 import { LandingPage } from "@/components/marketing/LandingPage";
 
 export default function Home() {
-  return <Suspense fallback={<LandingPage />}><HomeContent /></Suspense>;
+  return (
+    <>
+      {/* Keep the page outside Suspense: as a fallback it would be replaced, replaying its animations. */}
+      <Suspense fallback={null}>
+        <RedirectSignedInUser />
+      </Suspense>
+      <LandingPage />
+    </>
+  );
 }
 
-async function HomeContent() {
+async function RedirectSignedInUser() {
   const session = await getAuthSession();
   if (session && !session.user.banned) redirect("/notes");
-  return <LandingPage />;
+  return null;
 }
