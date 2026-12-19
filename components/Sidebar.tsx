@@ -58,7 +58,8 @@ const VIEW_MODES = [
   { mode: "list", label: "List", icon: LayoutList },
   { mode: "grid", label: "Grid", icon: LayoutGrid },
 ] as const;
-const SECTION_LABEL = "flex min-h-8 items-center gap-2 px-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground md:min-h-7";
+const SECTION_LABEL =
+  "flex min-h-8 items-center gap-2 px-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground md:min-h-7";
 
 interface SidebarProps {
   selectedNoteId: Id<"notes"> | null;
@@ -76,11 +77,11 @@ interface SidebarProps {
   preloadedTrashCount: PreloadedTrashCount;
 }
 
-export function Sidebar({ 
-  selectedNoteId, 
+export function Sidebar({
+  selectedNoteId,
   selectedCanvasId,
   onNavigate,
-  onSelectNote, 
+  onSelectNote,
   onCreateNote,
   creatingNote,
   onOpenTrash,
@@ -121,7 +122,7 @@ export function Sidebar({
         content: note.searchText,
         tags: note.tagIds?.map((id) => tagsById.get(id)?.name).filter((name) => name !== undefined),
         updatedAt: note.updatedAt,
-      }))
+      })),
     );
   }, [notes, tagsById]);
 
@@ -189,11 +190,9 @@ export function Sidebar({
     },
     { enabled: onNotesPage },
   );
-  useHotkey(
-    appHotkeys["note.toggleView"],
-    () => onViewModeChange?.(viewMode === "list" ? "grid" : "list"),
-    { enabled: onNotesPage && !!onViewModeChange },
-  );
+  useHotkey(appHotkeys["note.toggleView"], () => onViewModeChange?.(viewMode === "list" ? "grid" : "list"), {
+    enabled: onNotesPage && !!onViewModeChange,
+  });
   useHotkey(appHotkeys["note.next"], () => selectAdjacentNote(1), { enabled: onNotesPage });
   useHotkey(appHotkeys["note.prev"], () => selectAdjacentNote(-1), { enabled: onNotesPage });
   useHotkey(
@@ -241,7 +240,10 @@ export function Sidebar({
               title={note.title}
               content={note.searchText}
               query={query}
-              className={cn("line-clamp-2 text-sm font-medium leading-snug wrap-anywhere md:text-[13px]", selected && "text-primary")}
+              className={cn(
+                "line-clamp-2 text-sm font-medium leading-snug wrap-anywhere md:text-[13px]",
+                selected && "text-primary",
+              )}
             />
             <span suppressHydrationWarning className="mt-0.5 block text-xs text-muted-foreground md:text-[11px]">
               {getRelativeTime(note.updatedAt)}
@@ -258,9 +260,7 @@ export function Sidebar({
                   </span>
                 ))}
                 {noteTags.length > 2 && (
-                  <span className="px-1 text-xs text-muted-foreground md:text-[11px]">
-                    +{noteTags.length - 2}
-                  </span>
+                  <span className="px-1 text-xs text-muted-foreground md:text-[11px]">+{noteTags.length - 2}</span>
                 )}
               </span>
             )}
@@ -271,7 +271,10 @@ export function Sidebar({
             variant="ghost"
             size="sm"
             aria-label={`${note.isPinned ? "Unpin" : "Pin"} ${note.title || "Untitled"}`}
-            className={cn("hidden h-7 w-7 p-0 md:inline-flex", note.isPinned ? "text-amber-500" : "text-muted-foreground")}
+            className={cn(
+              "hidden h-7 w-7 p-0 md:inline-flex",
+              note.isPinned ? "text-amber-500" : "text-muted-foreground",
+            )}
             onClick={() => handleTogglePin(note._id)}
           >
             <Pin className={cn("size-3.5", note.isPinned && "fill-current")} />
@@ -426,7 +429,9 @@ export function Sidebar({
               >
                 Canvases
                 <span className="ml-auto tabular-nums">{canvases.length}</span>
-                <ChevronDown className={cn("size-3.5 transition-transform duration-200", !canvasesExpanded && "-rotate-90")} />
+                <ChevronDown
+                  className={cn("size-3.5 transition-transform duration-200", !canvasesExpanded && "-rotate-90")}
+                />
               </button>
               <AnimatePresence initial={false}>
                 {canvasesExpanded && (
@@ -454,14 +459,24 @@ export function Sidebar({
                           >
                             <Layers className="mt-0.5 size-4 shrink-0 text-muted-foreground md:size-3.5" />
                             <span className="min-w-0 flex-1">
-                              <span className={cn("line-clamp-2 text-sm font-medium leading-snug wrap-anywhere md:text-[13px]", selected && "text-primary")}>
+                              <span
+                                className={cn(
+                                  "line-clamp-2 text-sm font-medium leading-snug wrap-anywhere md:text-[13px]",
+                                  selected && "text-primary",
+                                )}
+                              >
                                 {canvas.title}
                               </span>
-                              <span suppressHydrationWarning className="mt-0.5 block text-xs text-muted-foreground md:text-[11px]">
+                              <span
+                                suppressHydrationWarning
+                                className="mt-0.5 block text-xs text-muted-foreground md:text-[11px]"
+                              >
                                 {getRelativeTime(canvas.updatedAt)}
                               </span>
                             </span>
-                            {canvas.isPinned && <Pin className="mt-0.5 size-3.5 shrink-0 fill-amber-500 text-amber-500" />}
+                            {canvas.isPinned && (
+                              <Pin className="mt-0.5 size-3.5 shrink-0 fill-amber-500 text-amber-500" />
+                            )}
                           </DocumentLink>
                         );
                       })}
@@ -476,7 +491,11 @@ export function Sidebar({
 
       <div className="shrink-0 space-y-1 border-t px-4 pt-3 pb-2 md:px-2 md:pt-2">
         <div className="grid grid-cols-2 gap-2">
-          <Button onClick={onCreateNote} disabled={creatingNote} className="h-11 rounded-xl md:h-8 md:rounded-md md:text-xs">
+          <Button
+            onClick={onCreateNote}
+            disabled={creatingNote}
+            className="h-11 rounded-xl md:h-8 md:rounded-md md:text-xs"
+          >
             <Plus className="size-4 md:size-3.5" />
             Note
           </Button>
@@ -523,7 +542,9 @@ function NoteMenu({ label, children }: NoteMenuProps) {
       <DropdownMenuTrigger
         asChild
         // Radix opens on touch down, which would pop the menu up at the start of a scroll or swipe. Wait for the tap.
-        onPointerDown={(event) => { if (event.pointerType !== "mouse") event.preventDefault(); }}
+        onPointerDown={(event) => {
+          if (event.pointerType !== "mouse") event.preventDefault();
+        }}
         onClick={() => setOpen(true)}
       >
         <Button

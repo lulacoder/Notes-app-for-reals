@@ -9,11 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  getAdminUserProtection,
-  type AdminUser,
-  type AdminUserActionHandlers,
-} from "@/lib/admin";
+import { getAdminUserProtection, type AdminUser, type AdminUserActionHandlers } from "@/lib/admin";
 
 interface AdminUserMenuProps {
   user: AdminUser;

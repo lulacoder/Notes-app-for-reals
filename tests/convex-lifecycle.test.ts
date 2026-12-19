@@ -10,7 +10,9 @@ describe("tag editing", () => {
     const id = await owner.mutation(api.tags.createTag, { name: "Ideas", color: "bg-blue-500" });
     await owner.mutation(api.tags.createTag, { name: "Work", color: "bg-red-500" });
     await owner.mutation(api.tags.updateTag, { id, name: " Projects ", color: "bg-green-500" });
-    expect(await owner.query(api.tags.listTags)).toContainEqual(expect.objectContaining({ _id: id, name: "Projects", color: "bg-green-500" }));
+    expect(await owner.query(api.tags.listTags)).toContainEqual(
+      expect.objectContaining({ _id: id, name: "Projects", color: "bg-green-500" }),
+    );
     await expect(owner.mutation(api.tags.updateTag, { id, name: "  " })).rejects.toThrow("empty");
     await expect(owner.mutation(api.tags.updateTag, { id, name: "Work" })).rejects.toThrow("already exists");
     await expect(other.mutation(api.tags.updateTag, { id, name: "Stolen" })).rejects.toThrow("unauthorized");
@@ -26,10 +28,30 @@ describe("tag editing", () => {
     const records = await t.run(async (ctx) => {
       const common = { userId: user._id, createdAt: 1, updatedAt: 1 };
       const note = await ctx.db.insert("notes", { ...common, title: "Note", content: "", tagIds: [id, keep] });
-      const canvas = await ctx.db.insert("canvases", { ...common, title: "Canvas", content: "", tagIds: [id], isDeleted: true });
+      const canvas = await ctx.db.insert("canvases", {
+        ...common,
+        title: "Canvas",
+        content: "",
+        tagIds: [id],
+        isDeleted: true,
+      });
       const boardId = await ctx.db.insert("kanbanBoards", { ...common, title: "Board" });
-      const columnId = await ctx.db.insert("kanbanColumns", { boardId, userId: user._id, createdAt: 1, title: "Column", order: 0 });
-      const card = await ctx.db.insert("kanbanCards", { ...common, boardId, columnId, title: "Card", order: 0, tagIds: [id], isDeleted: true });
+      const columnId = await ctx.db.insert("kanbanColumns", {
+        boardId,
+        userId: user._id,
+        createdAt: 1,
+        title: "Column",
+        order: 0,
+      });
+      const card = await ctx.db.insert("kanbanCards", {
+        ...common,
+        boardId,
+        columnId,
+        title: "Card",
+        order: 0,
+        tagIds: [id],
+        isDeleted: true,
+      });
       return { note, canvas, card };
     });
     await expect(other.mutation(api.tags.deleteTag, { id })).rejects.toThrow("unauthorized");
@@ -50,20 +72,38 @@ describe("version restoration", () => {
     const other = (await account(t, "user")).client;
     const expected = { title: "Today", content: "<p>Current draft</p>" };
     const noteId = await owner.mutation(api.notes.createNote, expected);
-    const versionId = await owner.mutation(api.versions.createVersion, { noteId, title: "Yesterday", content: "<p>Earlier</p>" });
+    const versionId = await owner.mutation(api.versions.createVersion, {
+      noteId,
+      title: "Yesterday",
+      content: "<p>Earlier</p>",
+    });
     const args = { noteId, versionId, expected };
     await expect(other.mutation(api.versions.restoreVersion, args)).rejects.toThrow("unauthorized");
     await expect(t.mutation(api.versions.restoreVersion, args)).rejects.toThrow("Not authenticated");
     const differentNote = await owner.mutation(api.notes.createNote, {});
-    await expect(owner.mutation(api.versions.restoreVersion, { ...args, noteId: differentNote })).rejects.toThrow("unauthorized");
-    await expect(owner.mutation(api.versions.restoreVersion, { ...args, expected: { ...expected, content: "Stale" } }))
-      .rejects.toMatchObject({ data: "NOTE_EDIT_CONFLICT" });
+    await expect(owner.mutation(api.versions.restoreVersion, { ...args, noteId: differentNote })).rejects.toThrow(
+      "unauthorized",
+    );
+    await expect(
+      owner.mutation(api.versions.restoreVersion, { ...args, expected: { ...expected, content: "Stale" } }),
+    ).rejects.toMatchObject({ data: "NOTE_EDIT_CONFLICT" });
     expect(await owner.query(api.versions.listVersions, { noteId })).toHaveLength(1);
-    expect(await owner.mutation(api.versions.restoreVersion, args)).toEqual({ title: "Yesterday", content: "<p>Earlier</p>" });
-    expect(await owner.query(api.notes.getNote, { id: noteId })).toMatchObject({ title: "Yesterday", content: "<p>Earlier</p>" });
+    expect(await owner.mutation(api.versions.restoreVersion, args)).toEqual({
+      title: "Yesterday",
+      content: "<p>Earlier</p>",
+    });
+    expect(await owner.query(api.notes.getNote, { id: noteId })).toMatchObject({
+      title: "Yesterday",
+      content: "<p>Earlier</p>",
+    });
     expect(await owner.query(api.versions.listVersions, { noteId })).toContainEqual(expect.objectContaining(expected));
     await owner.mutation(api.notes.softDeleteNote, { id: noteId });
-    await expect(owner.mutation(api.versions.restoreVersion, { ...args, expected: { title: "Yesterday", content: "<p>Earlier</p>" } })).rejects.toThrow("trash");
+    await expect(
+      owner.mutation(api.versions.restoreVersion, {
+        ...args,
+        expected: { title: "Yesterday", content: "<p>Earlier</p>" },
+      }),
+    ).rejects.toThrow("trash");
   });
 
   it("keeps at most 50 versions across creation, update snapshots, and restoration", async () => {
@@ -78,22 +118,34 @@ describe("version restoration", () => {
     const versions = await owner.query(api.versions.listVersions, { noteId });
     expect(versions).toHaveLength(50);
     await owner.mutation(api.versions.restoreVersion, {
-      noteId, versionId: versions[10]._id, expected: { title: "Edited", content: "Current" },
+      noteId,
+      versionId: versions[10]._id,
+      expected: { title: "Edited", content: "Current" },
     });
     expect(await owner.query(api.versions.listVersions, { noteId })).toHaveLength(50);
   });
 });
 
 describe("permanent deletion", () => {
-  beforeEach(() => { vi.useFakeTimers(); });
-  afterEach(() => { vi.useRealTimers(); });
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   it("keeps uploads during soft deletion and removes note uploads and history on permanent deletion", async () => {
     const t = setup();
     const owner = (await account(t, "user")).client;
     const other = (await account(t, "user")).client;
     const noteId = await owner.mutation(api.notes.createNote, {});
     const storageId = await t.run((ctx) => ctx.storage.store(new Blob(["image"])));
-    const { uploadId } = await owner.mutation(api.uploads.saveUpload, { noteId, storageId, filename: "image.png", mimeType: "image/png", size: 5 });
+    const { uploadId } = await owner.mutation(api.uploads.saveUpload, {
+      noteId,
+      storageId,
+      filename: "image.png",
+      mimeType: "image/png",
+      size: 5,
+    });
     await owner.mutation(api.versions.createVersion, { noteId, title: "Old", content: "Old" });
     await expect(other.mutation(api.notes.deleteNote, { id: noteId })).rejects.toThrow("unauthorized");
     await owner.mutation(api.notes.softDeleteNote, { id: noteId });
@@ -106,34 +158,44 @@ describe("permanent deletion", () => {
     expect(await t.run((ctx) => ctx.db.query("noteVersions").collect())).toEqual([]);
   });
 
-  it.each(["note", "version", "canvas", "upload"] as const)("preserves files still referenced by another %s", async (reference) => {
-    const t = setup();
-    const owner = (await account(t, "user")).client;
-    const deletedId = await owner.mutation(api.notes.createNote, {});
-    const storageId = await t.run((ctx) => ctx.storage.store(new Blob(["shared"])));
-    const metadata = { storageId, filename: "shared.png", mimeType: "image/png", size: 6 };
-    const { url } = await owner.mutation(api.uploads.saveUpload, { ...metadata, noteId: deletedId });
-    const content = `<img src="${url}">`;
-    const noteId = await owner.mutation(api.notes.createNote, { content: reference === "note" ? content : "" });
-    if (reference === "note") await owner.mutation(api.notes.softDeleteNote, { id: noteId });
-    if (reference === "version") await owner.mutation(api.versions.createVersion, { noteId, title: "Earlier", content });
-    if (reference === "canvas") {
-      const id = await owner.mutation(api.canvases.createCanvas, {});
-      await owner.mutation(api.canvases.updateCanvas, { id, content });
-    }
-    if (reference === "upload") await owner.mutation(api.uploads.saveUpload, { ...metadata, noteId });
-    await owner.mutation(api.notes.softDeleteNote, { id: deletedId });
-    await owner.mutation(api.notes.deleteNote, { id: deletedId });
-    await t.finishAllScheduledFunctions(vi.runAllTimers);
-    expect(await t.run((ctx) => ctx.db.system.get("_storage", storageId))).not.toBeNull();
-  });
+  it.each(["note", "version", "canvas", "upload"] as const)(
+    "preserves files still referenced by another %s",
+    async (reference) => {
+      const t = setup();
+      const owner = (await account(t, "user")).client;
+      const deletedId = await owner.mutation(api.notes.createNote, {});
+      const storageId = await t.run((ctx) => ctx.storage.store(new Blob(["shared"])));
+      const metadata = { storageId, filename: "shared.png", mimeType: "image/png", size: 6 };
+      const { url } = await owner.mutation(api.uploads.saveUpload, { ...metadata, noteId: deletedId });
+      const content = `<img src="${url}">`;
+      const noteId = await owner.mutation(api.notes.createNote, { content: reference === "note" ? content : "" });
+      if (reference === "note") await owner.mutation(api.notes.softDeleteNote, { id: noteId });
+      if (reference === "version")
+        await owner.mutation(api.versions.createVersion, { noteId, title: "Earlier", content });
+      if (reference === "canvas") {
+        const id = await owner.mutation(api.canvases.createCanvas, {});
+        await owner.mutation(api.canvases.updateCanvas, { id, content });
+      }
+      if (reference === "upload") await owner.mutation(api.uploads.saveUpload, { ...metadata, noteId });
+      await owner.mutation(api.notes.softDeleteNote, { id: deletedId });
+      await owner.mutation(api.notes.deleteNote, { id: deletedId });
+      await t.finishAllScheduledFunctions(vi.runAllTimers);
+      expect(await t.run((ctx) => ctx.db.system.get("_storage", storageId))).not.toBeNull();
+    },
+  );
 
   it("cleans uploads when emptying trash", async () => {
     const t = setup();
     const owner = (await account(t, "user")).client;
     const noteId = await owner.mutation(api.notes.createNote, {});
     const storageId = await t.run((ctx) => ctx.storage.store(new Blob(["image"])));
-    await owner.mutation(api.uploads.saveUpload, { noteId, storageId, filename: "image.png", mimeType: "image/png", size: 5 });
+    await owner.mutation(api.uploads.saveUpload, {
+      noteId,
+      storageId,
+      filename: "image.png",
+      mimeType: "image/png",
+      size: 5,
+    });
     await owner.mutation(api.notes.softDeleteNote, { id: noteId });
     await owner.mutation(api.notes.emptyTrash, { all: true });
     await t.finishAllScheduledFunctions(vi.runAllTimers);
@@ -145,7 +207,13 @@ describe("permanent deletion", () => {
     const owner = (await account(t, "user")).client;
     const originalId = await owner.mutation(api.notes.createNote, {});
     const storageId = await t.run((ctx) => ctx.storage.store(new Blob(["copied"])));
-    const { url } = await owner.mutation(api.uploads.saveUpload, { noteId: originalId, storageId, filename: "image.png", mimeType: "image/png", size: 6 });
+    const { url } = await owner.mutation(api.uploads.saveUpload, {
+      noteId: originalId,
+      storageId,
+      filename: "image.png",
+      mimeType: "image/png",
+      size: 6,
+    });
     const copyId = await owner.mutation(api.notes.createNote, { content: `<img src="${url}">` });
     await owner.mutation(api.notes.softDeleteNote, { id: originalId });
     await owner.mutation(api.notes.deleteNote, { id: originalId });
@@ -163,7 +231,14 @@ describe("permanent deletion", () => {
     const noteId = await owner.mutation(api.notes.createNote, {});
     const canvasId = await owner.mutation(api.canvases.createCanvas, {});
     const storageId = await t.run((ctx) => ctx.storage.store(new Blob(["shared"])));
-    await owner.mutation(api.uploads.saveUpload, { noteId, canvasId, storageId, filename: "image.png", mimeType: "image/png", size: 6 });
+    await owner.mutation(api.uploads.saveUpload, {
+      noteId,
+      canvasId,
+      storageId,
+      filename: "image.png",
+      mimeType: "image/png",
+      size: 6,
+    });
     await owner.mutation(api.notes.softDeleteNote, { id: noteId });
     await owner.mutation(api.notes.deleteNote, { id: noteId });
     await t.finishAllScheduledFunctions(vi.runAllTimers);
@@ -179,11 +254,26 @@ describe("permanent deletion", () => {
     const { client: owner, user } = await account(t, "user");
     const other = (await account(t, "user")).client;
     const id = await owner.mutation(api.canvases.createCanvas, {});
-    const [storageId, legacyStorageId] = await t.run(async (ctx) => Promise.all([
-      ctx.storage.store(new Blob(["new"])), ctx.storage.store(new Blob(["legacy"])),
-    ]));
-    await owner.mutation(api.uploads.saveUpload, { canvasId: id, storageId, filename: "new.png", mimeType: "image/png", size: 3 });
-    await t.run((ctx) => ctx.db.insert("canvasAssets", { canvasId: id, storageId: legacyStorageId, assetId: "old-asset", mimeType: "image/png", userId: user._id, createdAt: 1 }));
+    const [storageId, legacyStorageId] = await t.run(async (ctx) =>
+      Promise.all([ctx.storage.store(new Blob(["new"])), ctx.storage.store(new Blob(["legacy"]))]),
+    );
+    await owner.mutation(api.uploads.saveUpload, {
+      canvasId: id,
+      storageId,
+      filename: "new.png",
+      mimeType: "image/png",
+      size: 3,
+    });
+    await t.run((ctx) =>
+      ctx.db.insert("canvasAssets", {
+        canvasId: id,
+        storageId: legacyStorageId,
+        assetId: "old-asset",
+        mimeType: "image/png",
+        userId: user._id,
+        createdAt: 1,
+      }),
+    );
     await expect(owner.mutation(api.canvases.deleteCanvas, { id })).rejects.toThrow("recently deleted");
     await expect(other.mutation(api.canvases.deleteCanvas, { id })).rejects.toThrow("unauthorized");
     await owner.mutation(api.canvases.softDeleteCanvas, { id });

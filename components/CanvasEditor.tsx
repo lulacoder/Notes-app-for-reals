@@ -5,7 +5,12 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 
 import { useTheme } from "next-themes";
-import { HotkeysProvider, useAppHotkeys, useFormatForDisplay, type HotkeysProviderOptions } from "@tanstack/react-hotkeys";
+import {
+  HotkeysProvider,
+  useAppHotkeys,
+  useFormatForDisplay,
+  type HotkeysProviderOptions,
+} from "@tanstack/react-hotkeys";
 import {
   Download,
   Expand,
@@ -85,7 +90,8 @@ export function CanvasEditor({ canvasId, initialCanvas, title, actions, menuItem
   const { preloadedNotes } = useNotesData();
   const notes = useNoteSummaries(preloadedNotes);
   const notesById = useMemo(
-    () => new Map(notes.map((note) => [note._id as string, { title: note.title, preview: note.searchText.slice(0, 600) }])),
+    () =>
+      new Map(notes.map((note) => [note._id as string, { title: note.title, preview: note.searchText.slice(0, 600) }])),
     [notes],
   );
 
@@ -131,7 +137,8 @@ export function CanvasEditor({ canvasId, initialCanvas, title, actions, menuItem
       const editor = root.current;
       if (!editor || editor.closest("[inert]") || editor.checkVisibility?.() === false) return false;
       if (!(target instanceof HTMLElement) || target.closest(TEXT_FIELD)) return false;
-      if (target === document.body) return !document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]');
+      if (target === document.body)
+        return !document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]');
       return editor.contains(target);
     }
 
@@ -189,7 +196,10 @@ export function CanvasEditor({ canvasId, initialCanvas, title, actions, menuItem
     <HotkeysProvider scope="canvas" enabled={!doc.loadingSaved} defaultOptions={CANVAS_HOTKEY_DEFAULTS}>
       <div
         ref={root}
-        className={cn("@container flex min-h-0 min-w-0 select-none flex-col overflow-hidden bg-background", expanded ? "fixed inset-0 z-40" : "absolute inset-0")}
+        className={cn(
+          "@container flex min-h-0 min-w-0 select-none flex-col overflow-hidden bg-background",
+          expanded ? "fixed inset-0 z-40" : "absolute inset-0",
+        )}
         inert={doc.loadingSaved}
         aria-busy={doc.loadingSaved}
       >
@@ -205,9 +215,11 @@ export function CanvasEditor({ canvasId, initialCanvas, title, actions, menuItem
             ref={scene}
             tabIndex={0}
             role="application"
-            aria-label={shortcutsKey
-              ? `Canvas. Press ${formatForDisplay(shortcutsKey, { useSymbols: false })} for shortcuts, or use Find to list everything on it.`
-              : "Canvas. Use Find to list everything on it."}
+            aria-label={
+              shortcutsKey
+                ? `Canvas. Press ${formatForDisplay(shortcutsKey, { useSymbols: false })} for shortcuts, or use Find to list everything on it.`
+                : "Canvas. Use Find to list everything on it."
+            }
             className="absolute inset-0 size-full outline-none focus-visible:ring-0!"
           />
           <canvas ref={overlay} aria-hidden="true" className="pointer-events-none absolute inset-0 size-full" />
@@ -219,8 +231,24 @@ export function CanvasEditor({ canvasId, initialCanvas, title, actions, menuItem
         <SelectionStatus engine={engine} />
 
         <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-3">
-          {title ? <div className={cn(SURFACE, "pointer-events-auto flex min-h-11 min-w-0 flex-1 items-center px-1 py-0.5 @lg:max-w-sm @lg:flex-none")}>{title}</div> : <span />}
-          <span className={cn("pointer-events-auto flex h-11 items-center @3xl:ml-auto", doc.status !== "error" && "hidden @3xl:flex")}>
+          {title ? (
+            <div
+              className={cn(
+                SURFACE,
+                "pointer-events-auto flex min-h-11 min-w-0 flex-1 items-center px-1 py-0.5 @lg:max-w-sm @lg:flex-none",
+              )}
+            >
+              {title}
+            </div>
+          ) : (
+            <span />
+          )}
+          <span
+            className={cn(
+              "pointer-events-auto flex h-11 items-center @3xl:ml-auto",
+              doc.status !== "error" && "hidden @3xl:flex",
+            )}
+          >
             <SaveStatus status={doc.status} retry={doc.retry} quiet />
           </span>
           <div className={cn(SURFACE, "pointer-events-auto flex h-11 shrink-0 items-center gap-0.5 px-1")}>
@@ -241,31 +269,71 @@ export function CanvasEditor({ canvasId, initialCanvas, title, actions, menuItem
                   <MoreHorizontal size={17} />
                 </ToolButton>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" sideOffset={8} className="w-52 max-md:**:[[role=menuitem]]:min-h-10" onCloseAutoFocus={(event) => event.preventDefault()}>
-                <DropdownMenuItem onSelect={() => openDialog("find")}><Search size={15} />Find on canvas</DropdownMenuItem>
-                <DropdownMenuItem onSelect={engine.fitContent}><Maximize size={15} />Fit everything</DropdownMenuItem>
-                <DropdownMenuItem onSelect={exportCanvas}><Download size={15} />Export as image</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => openDialog("shortcuts")}><Keyboard size={15} />Shortcuts</DropdownMenuItem>
+              <DropdownMenuContent
+                align="end"
+                sideOffset={8}
+                className="w-52 max-md:**:[[role=menuitem]]:min-h-10"
+                onCloseAutoFocus={(event) => event.preventDefault()}
+              >
+                <DropdownMenuItem onSelect={() => openDialog("find")}>
+                  <Search size={15} />
+                  Find on canvas
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={engine.fitContent}>
+                  <Maximize size={15} />
+                  Fit everything
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={exportCanvas}>
+                  <Download size={15} />
+                  Export as image
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => openDialog("shortcuts")}>
+                  <Keyboard size={15} />
+                  Shortcuts
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 {menuItems}
-                <DropdownMenuItem onSelect={() => openDialog("clear")}><Trash2 size={15} />Clear canvas</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => openDialog("clear")}>
+                  <Trash2 size={15} />
+                  Clear canvas
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
         </header>
 
         {doc.conflict ? (
-          <div role="alert" className={cn(SURFACE, "absolute inset-x-3 top-21 z-20 mx-auto flex w-fit max-w-[calc(100%-1.5rem)] flex-wrap items-center justify-center gap-2 px-4 py-2 text-sm")}>
+          <div
+            role="alert"
+            className={cn(
+              SURFACE,
+              "absolute inset-x-3 top-21 z-20 mx-auto flex w-fit max-w-[calc(100%-1.5rem)] flex-wrap items-center justify-center gap-2 px-4 py-2 text-sm",
+            )}
+          >
             <span role="status">
-              {doc.loadingSaved ? "Loading the saved version..." : "This canvas changed in another tab. Your draft is kept."}
+              {doc.loadingSaved
+                ? "Loading the saved version..."
+                : "This canvas changed in another tab. Your draft is kept."}
             </span>
-            <Button size="sm" variant="outline" onClick={doc.keepMine}>Keep my edits</Button>
-            <Button size="sm" variant="ghost" onClick={() => void doc.loadSaved()}>Load saved version</Button>
+            <Button size="sm" variant="outline" onClick={doc.keepMine}>
+              Keep my edits
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => void doc.loadSaved()}>
+              Load saved version
+            </Button>
           </div>
-        ) : doc.recovered && (
-          <p role="status" className={cn(SURFACE, "pointer-events-none absolute inset-x-3 top-21 z-20 mx-auto w-fit px-4 py-2 text-sm text-muted-foreground")}>
-            Recovered unsaved edits from this tab.
-          </p>
+        ) : (
+          doc.recovered && (
+            <p
+              role="status"
+              className={cn(
+                SURFACE,
+                "pointer-events-none absolute inset-x-3 top-21 z-20 mx-auto w-fit px-4 py-2 text-sm text-muted-foreground",
+              )}
+            >
+              Recovered unsaved edits from this tab.
+            </p>
+          )
         )}
 
         <CanvasNavigator engine={engine} dark={dark} />
@@ -289,8 +357,19 @@ function HistoryButtons({ engine }: { engine: CanvasEngine }) {
   const canRedo = useCanvas(engine, (snapshot) => snapshot.canRedo);
   return (
     <>
-      <ToolButton label="Undo" shortcut="canvas.undo" tip="bottom" disabled={!canUndo} onClick={engine.undo}><Undo2 size={16} /></ToolButton>
-      <ToolButton label="Redo" shortcut="canvas.redo" tip="bottom" disabled={!canRedo} className="hidden @md:grid" onClick={engine.redo}><Redo2 size={16} /></ToolButton>
+      <ToolButton label="Undo" shortcut="canvas.undo" tip="bottom" disabled={!canUndo} onClick={engine.undo}>
+        <Undo2 size={16} />
+      </ToolButton>
+      <ToolButton
+        label="Redo"
+        shortcut="canvas.redo"
+        tip="bottom"
+        disabled={!canRedo}
+        className="hidden @md:grid"
+        onClick={engine.redo}
+      >
+        <Redo2 size={16} />
+      </ToolButton>
     </>
   );
 }
@@ -304,7 +383,9 @@ function SelectionStatus({ engine }: { engine: CanvasEngine }) {
     <span role="status" className="sr-only">
       {shape
         ? `${describeShape(shape)}${label ? `: ${label.slice(0, 80)}` : ""} selected`
-        : selection.length > 1 ? `${selection.length} objects selected` : ""}
+        : selection.length > 1
+          ? `${selection.length} objects selected`
+          : ""}
     </span>
   );
 }
@@ -312,7 +393,8 @@ function SelectionStatus({ engine }: { engine: CanvasEngine }) {
 function EmptyHint({ engine, onEmbed }: { engine: CanvasEngine; onEmbed: () => void }) {
   const empty = useCanvas(
     engine,
-    (snapshot) => snapshot.shapes.length === 0 && snapshot.editing === null && !snapshot.busy && snapshot.tool === "select",
+    (snapshot) =>
+      snapshot.shapes.length === 0 && snapshot.editing === null && !snapshot.busy && snapshot.tool === "select",
   );
   if (!empty) return null;
   return (
@@ -322,8 +404,12 @@ function EmptyHint({ engine, onEmbed }: { engine: CanvasEngine; onEmbed: () => v
         Double click to type, paste some text, or drag a note in from the sidebar.
       </p>
       <div className="pointer-events-auto mt-5 flex flex-wrap justify-center gap-2">
-        <Button size="sm" onClick={() => engine.place("sticky")}>Add a sticky note</Button>
-        <Button size="sm" variant="outline" onClick={onEmbed}>Add a note</Button>
+        <Button size="sm" onClick={() => engine.place("sticky")}>
+          Add a sticky note
+        </Button>
+        <Button size="sm" variant="outline" onClick={onEmbed}>
+          Add a note
+        </Button>
       </div>
     </div>
   );

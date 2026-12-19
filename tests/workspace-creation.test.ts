@@ -38,7 +38,10 @@ describe("workspace creation titles", () => {
       isPinned: false,
       isDeleted: false,
     });
-    expect((await owner.query(api.kanban.listColumns, { boardId: id })).map((column) => column.title))
-      .toEqual(["To Do", "In Progress", "Done"]);
+    expect((await owner.query(api.kanban.listColumns, { boardId: id })).map((column) => column.title)).toEqual([
+      "To Do",
+      "In Progress",
+      "Done",
+    ]);
   });
 });

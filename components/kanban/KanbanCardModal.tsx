@@ -5,26 +5,12 @@ import Link from "next/link";
 
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { HotkeysProvider, useHotkey } from "@tanstack/react-hotkeys";
-import {
-  Calendar,
-  Check,
-  FileText,
-  Loader2,
-  MoveRight,
-  Tag,
-  Trash2,
-  X,
-} from "lucide-react";
+import { Calendar, Check, FileText, Loader2, MoveRight, Tag, Trash2, X } from "lucide-react";
 import { format } from "date-fns";
 
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -103,8 +89,8 @@ function TaskDialog({
 }: KanbanCardModalProps & { hotkeyScope: string }) {
   const id = useId();
   const [initial, setInitial] = useState(() => ({
-    title: card?.title ?? sourceNote?.selection.replace(/\s+/g, " ").trim()
-      .slice(0, MAX_TASK_TITLE_LENGTH).trimEnd() ?? "",
+    title:
+      card?.title ?? sourceNote?.selection.replace(/\s+/g, " ").trim().slice(0, MAX_TASK_TITLE_LENGTH).trimEnd() ?? "",
     description: card?.description ?? "",
     date: card?.dueDate === undefined ? "" : format(card.dueDate, "yyyy-MM-dd"),
     tagIds: card?.tagIds ?? [],
@@ -125,21 +111,14 @@ function TaskDialog({
   const draft = { title, description, date, tagIds };
   const dirty = JSON.stringify(initial) !== JSON.stringify(draft);
   const { isAuthenticated } = useConvexAuth();
-  const boards = useQuery(
-    api.kanban.listBoards,
-    open && sourceNote && isAuthenticated ? {} : "skip",
-  );
+  const boards = useQuery(api.kanban.listBoards, open && sourceNote && isAuthenticated ? {} : "skip");
   const selectedBoard = boards?.find((board) => board._id === selectedBoardId);
-  const noteTaskColumns = useQuery(
-    api.kanban.listColumns,
-    selectedBoard ? { boardId: selectedBoard._id } : "skip",
-  );
+  const noteTaskColumns = useQuery(api.kanban.listColumns, selectedBoard ? { boardId: selectedBoard._id } : "skip");
   const columns = boardColumns ?? noteTaskColumns ?? [];
   const destinationBoardId = boardId ?? selectedBoard?._id;
   const destinationColumnId = columns.find((column) => column._id === selectedColumn)?._id;
-  const boardPlaceholder = boards === undefined
-    ? "Loading boards..."
-    : boards.length === 0 ? "Create a board first" : "Choose a board";
+  const boardPlaceholder =
+    boards === undefined ? "Loading boards..." : boards.length === 0 ? "Create a board first" : "Choose a board";
   let columnPlaceholder = "Choose a column";
   if (sourceNote) {
     if (!selectedBoard) columnPlaceholder = "Choose a board first";
@@ -150,8 +129,7 @@ function TaskDialog({
     api.notes.getActiveNoteTitle,
     open && card?.sourceNoteId && isAuthenticated ? { id: card.sourceNoteId } : "skip",
   );
-  const linkedNoteHref = card?.sourceNoteId && linkedNoteTitle != null
-    ? `/notes/${card.sourceNoteId}` : null;
+  const linkedNoteHref = card?.sourceNoteId && linkedNoteTitle != null ? `/notes/${card.sourceNoteId}` : null;
   const create = useMutation(api.kanban.createCard);
   const update = useMutation(api.kanban.updateCard);
   const move = useMutation(api.kanban.moveCardToColumnEnd);
@@ -198,11 +176,7 @@ function TaskDialog({
       onClose();
     } catch (cause) {
       console.error("Failed KanbanCardModal action:", cause);
-      setMessage(
-        cause instanceof Error
-          ? cause.message
-          : "Could not save. Please try again.",
-      );
+      setMessage(cause instanceof Error ? cause.message : "Could not save. Please try again.");
     } finally {
       running.current = false;
       setPending(false);
@@ -295,10 +269,7 @@ function TaskDialog({
                 disabled={pending}
                 className={sourceNote ? "grid min-w-0 gap-5 sm:grid-cols-2 sm:gap-6" : "min-w-0 space-y-5"}
               >
-                <label
-                  className="block space-y-2 text-sm font-medium sm:col-span-2"
-                  htmlFor={`${id}-title`}
-                >
+                <label className="block space-y-2 text-sm font-medium sm:col-span-2" htmlFor={`${id}-title`}>
                   Task title
                   <KanbanTitleField
                     id={`${id}-title`}
@@ -344,7 +315,9 @@ function TaskDialog({
                     />
                   </label>
                 )}
-                <div className={sourceNote ? "min-w-0" : "grid min-w-0 gap-5 sm:flex sm:flex-wrap sm:items-end sm:gap-3"}>
+                <div
+                  className={sourceNote ? "min-w-0" : "grid min-w-0 gap-5 sm:flex sm:flex-wrap sm:items-end sm:gap-3"}
+                >
                   {!sourceNote && (
                     <label className="min-w-0 space-y-2 text-sm">
                       <span className="flex items-center gap-2 font-medium">
@@ -388,7 +361,9 @@ function TaskDialog({
                 </div>
                 {(sourceNote || card?.sourceNoteId) && (
                   <div className="space-y-1 text-sm sm:col-span-2">
-                    <p className="flex items-center gap-2 font-medium"><FileText size={14} /> Source note</p>
+                    <p className="flex items-center gap-2 font-medium">
+                      <FileText size={14} /> Source note
+                    </p>
                     {sourceNote ? (
                       <p className="break-words text-muted-foreground">{sourceNote.title || "Untitled note"}</p>
                     ) : linkedNoteHref ? (
@@ -412,45 +387,44 @@ function TaskDialog({
                     )}
                   </div>
                 )}
-                {!sourceNote && <div>
-                  <span className="mb-2 flex items-center gap-2 text-sm font-medium">
-                    <Tag size={14} />
-                    Tags
-                  </span>
-                  <div className="flex flex-wrap gap-2">
-                    {tags.map((tag) => {
-                      const color = tagColorProps(tag.color);
-                      return (
-                        <button
-                          key={tag._id}
-                          type="button"
-                          aria-pressed={tagIds.includes(tag._id)}
-                          onClick={() =>
-                            setTagIds((ids) =>
-                              ids.includes(tag._id)
-                                ? ids.filter((item) => item !== tag._id)
-                                : [...ids, tag._id],
-                            )
-                          }
-                          className={cn(
-                            "inline-flex min-h-9 max-w-full items-center gap-2 rounded-full border px-3 py-1 text-left text-sm [overflow-wrap:anywhere] sm:min-h-7 sm:gap-1.5 sm:px-2.5 sm:text-xs",
-                            tagIds.includes(tag._id) &&
-                              "border-primary bg-primary/5 text-primary",
-                          )}
-                        >
-                          <span style={color.style} className={cn("size-2 shrink-0 rounded-full", color.className)} />
-                          {tag.name}
-                          {tagIds.includes(tag._id) && <Check size={11} className="shrink-0" />}
-                        </button>
-                      );
-                    })}
-                    {tags.length === 0 && (
-                      <p className="text-xs text-muted-foreground">
-                        Create tags in your notes workspace to use them here.
-                      </p>
-                    )}
+                {!sourceNote && (
+                  <div>
+                    <span className="mb-2 flex items-center gap-2 text-sm font-medium">
+                      <Tag size={14} />
+                      Tags
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      {tags.map((tag) => {
+                        const color = tagColorProps(tag.color);
+                        return (
+                          <button
+                            key={tag._id}
+                            type="button"
+                            aria-pressed={tagIds.includes(tag._id)}
+                            onClick={() =>
+                              setTagIds((ids) =>
+                                ids.includes(tag._id) ? ids.filter((item) => item !== tag._id) : [...ids, tag._id],
+                              )
+                            }
+                            className={cn(
+                              "inline-flex min-h-9 max-w-full items-center gap-2 rounded-full border px-3 py-1 text-left text-sm [overflow-wrap:anywhere] sm:min-h-7 sm:gap-1.5 sm:px-2.5 sm:text-xs",
+                              tagIds.includes(tag._id) && "border-primary bg-primary/5 text-primary",
+                            )}
+                          >
+                            <span style={color.style} className={cn("size-2 shrink-0 rounded-full", color.className)} />
+                            {tag.name}
+                            {tagIds.includes(tag._id) && <Check size={11} className="shrink-0" />}
+                          </button>
+                        );
+                      })}
+                      {tags.length === 0 && (
+                        <p className="text-xs text-muted-foreground">
+                          Create tags in your notes workspace to use them here.
+                        </p>
+                      )}
+                    </div>
                   </div>
-                </div>}
+                )}
               </fieldset>
             </div>
             {message && (
@@ -461,18 +435,29 @@ function TaskDialog({
                 {message} Your changes are still here. Try saving again.
               </p>
             )}
-            <footer className={cn("flex shrink-0 items-center justify-between gap-2 border-t px-4 py-3 sm:px-6 sm:py-4", sourceNote && "sm:px-8")}>
-              {card ? <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-10 px-2 text-destructive has-[>svg]:px-2 sm:h-8 sm:has-[>svg]:px-2.5"
-                disabled={pending}
-                onClick={() => setDeleting(true)}
-              >
-                <Trash2 size={14} />
-                <span>Delete<span className="sr-only sm:not-sr-only"> task</span></span>
-              </Button> : <span />}
+            <footer
+              className={cn(
+                "flex shrink-0 items-center justify-between gap-2 border-t px-4 py-3 sm:px-6 sm:py-4",
+                sourceNote && "sm:px-8",
+              )}
+            >
+              {card ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-10 px-2 text-destructive has-[>svg]:px-2 sm:h-8 sm:has-[>svg]:px-2.5"
+                  disabled={pending}
+                  onClick={() => setDeleting(true)}
+                >
+                  <Trash2 size={14} />
+                  <span>
+                    Delete<span className="sr-only sm:not-sr-only"> task</span>
+                  </span>
+                </Button>
+              ) : (
+                <span />
+              )}
               <div className="flex gap-2">
                 <Button
                   type="button"
@@ -484,7 +469,12 @@ function TaskDialog({
                 >
                   Cancel
                 </Button>
-                <Button ref={submitRef} size="sm" className="h-10 sm:h-8" disabled={pending || !title.trim() || (!card && (!destinationBoardId || !destinationColumnId))}>
+                <Button
+                  ref={submitRef}
+                  size="sm"
+                  className="h-10 sm:h-8"
+                  disabled={pending || !title.trim() || (!card && (!destinationBoardId || !destinationColumnId))}
+                >
                   {pending && <Loader2 size={13} className="animate-spin" />}
                   {pending ? "Saving..." : card ? "Save changes" : sourceNote ? "Create task" : "Add task"}
                 </Button>
@@ -493,13 +483,16 @@ function TaskDialog({
           </form>
         </DialogContent>
       </Dialog>
-      <AlertDialog open={discarding !== null} onOpenChange={(open) => { if (!open) setDiscarding(null); }}>
+      <AlertDialog
+        open={discarding !== null}
+        onOpenChange={(open) => {
+          if (!open) setDiscarding(null);
+        }}
+      >
         <AlertDialogContent>
           <DialogHotkeysScope name="kanban-discard-task">
             <AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Your edits to this task have not been saved.
-            </AlertDialogDescription>
+            <AlertDialogDescription>Your edits to this task have not been saved.</AlertDialogDescription>
             <AlertDialogFooter>
               <AlertDialogCancel>Keep editing</AlertDialogCancel>
               {discarding === "source" ? (
@@ -518,12 +511,9 @@ function TaskDialog({
       <AlertDialog open={deleting} onOpenChange={setDeleting}>
         <AlertDialogContent>
           <DialogHotkeysScope name="kanban-delete-task">
-            <AlertDialogTitle>
-              Move this task to recently deleted?
-            </AlertDialogTitle>
+            <AlertDialogTitle>Move this task to recently deleted?</AlertDialogTitle>
             <AlertDialogDescription>
-              You can restore the saved task later from Recently deleted. Unsaved
-              edits will be discarded.
+              You can restore the saved task later from Recently deleted. Unsaved edits will be discarded.
             </AlertDialogDescription>
             {message && (
               <p role="alert" className="text-sm text-destructive">

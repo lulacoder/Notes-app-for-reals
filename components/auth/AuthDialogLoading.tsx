@@ -19,32 +19,17 @@ export function AuthDialogLoading({ mode }: { mode: "login" | "register" }) {
       }}
     >
       <Dialog.Overlay className={styles.authOverlay} />
-      <Dialog.Content
-        className={styles.authContent}
-        onCloseAutoFocus={(event) => event.preventDefault()}
-      >
+      <Dialog.Content className={styles.authContent} onCloseAutoFocus={(event) => event.preventDefault()}>
         <AuthBrandPanel />
         <div className={styles.formPanel}>
-          <Dialog.Close
-            className={styles.authClose}
-            disabled={closing}
-            aria-label="Close and return home"
-          >
+          <Dialog.Close className={styles.authClose} disabled={closing} aria-label="Close and return home">
             <X size={20} />
           </Dialog.Close>
           <AuthHeading mode={mode} />
           <div className={styles.authLoading} role="status">
-            <Loader2
-              size={24}
-              className="animate-spin motion-reduce:animate-none"
-              aria-hidden="true"
-            />
+            <Loader2 size={24} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
             <span>
-              {closing
-                ? "Returning home..."
-                : mode === "register"
-                  ? "Loading sign up..."
-                  : "Loading sign in..."}
+              {closing ? "Returning home..." : mode === "register" ? "Loading sign up..." : "Loading sign in..."}
             </span>
           </div>
         </div>

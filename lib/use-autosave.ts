@@ -7,11 +7,7 @@ const MAX_SAVE_DELAY = 10000;
 export type SaveState = "saved" | "pending" | "saving" | "error";
 
 // Serialize writes, retain a failed snapshot, and flush the document being left.
-export function useAutosave<T>(
-  value: T,
-  save: (value: T) => Promise<void>,
-  enabled = true,
-) {
+export function useAutosave<T>(value: T, save: (value: T) => Promise<void>, enabled = true) {
   const [status, setStatus] = useState<SaveState>("saved");
   const pendingRef = useRef<{
     value: T;
@@ -39,18 +35,11 @@ export function useAutosave<T>(
       if (pending.generation !== generation.current) return;
       try {
         await pending.save(pending.value);
-        if (
-          mounted.current &&
-          pending.generation === generation.current &&
-          revision.current === pending.revision
-        )
+        if (mounted.current && pending.generation === generation.current && revision.current === pending.revision)
           setStatus("saved");
       } catch (error: unknown) {
         // Never replace an edit made while this request was in flight.
-        if (
-          pending.generation === generation.current &&
-          revision.current === pending.revision
-        ) {
+        if (pending.generation === generation.current && revision.current === pending.revision) {
           pendingRef.current = pending;
           if (mounted.current) setStatus("error");
         }
@@ -100,8 +89,7 @@ export function useAutosave<T>(
     });
     if (idleTimerRef.current !== null) clearTimeout(idleTimerRef.current);
     idleTimerRef.current = setTimeout(flush, SAVE_DELAY);
-    if (maxTimerRef.current === null)
-      maxTimerRef.current = setTimeout(flush, MAX_SAVE_DELAY);
+    if (maxTimerRef.current === null) maxTimerRef.current = setTimeout(flush, MAX_SAVE_DELAY);
   }, [value, save, enabled, flush]);
 
   useEffect(() => {

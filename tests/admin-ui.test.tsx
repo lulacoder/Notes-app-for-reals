@@ -16,8 +16,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock("convex/react", () => ({
   useQuery: (reference: Parameters<typeof getFunctionName>[0], args: unknown) =>
     mocks.query(getFunctionName(reference), args),
-  useMutation: (reference: Parameters<typeof getFunctionName>[0]) =>
-    (args: unknown) => mocks.mutate(getFunctionName(reference), args),
+  useMutation: (reference: Parameters<typeof getFunctionName>[0]) => (args: unknown) =>
+    mocks.mutate(getFunctionName(reference), args),
 }));
 vi.mock("@/components/ui/toast-notification", () => ({
   useToast: () => ({ success: mocks.success, error: mocks.error, info: vi.fn() }),
@@ -33,9 +33,17 @@ let currentUser: { _id: string; role: string; banned: boolean } | null;
 
 function account(id: string, name: string, day: number, fields: Partial<AdminUser> = {}): AdminUser {
   return {
-    _id: id, id, name, email: `${id}@example.com`, role: "user", banned: false,
-    banReason: null, banExpires: null, image: null,
-    createdAt: Date.UTC(2026, 10, day), ...fields,
+    _id: id,
+    id,
+    name,
+    email: `${id}@example.com`,
+    role: "user",
+    banned: false,
+    banReason: null,
+    banExpires: null,
+    image: null,
+    createdAt: Date.UTC(2026, 10, day),
+    ...fields,
   };
 }
 
@@ -79,8 +87,9 @@ async function choose(label: string, optionLabel: string) {
     trigger.focus();
     trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
   });
-  const choice = [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')]
-    .find((item) => item.textContent === optionLabel);
+  const choice = [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find(
+    (item) => item.textContent === optionLabel,
+  );
   if (!choice) throw new Error(`Missing dropdown option: ${optionLabel}`);
   await act(async () => {
     choice.focus();
@@ -107,7 +116,8 @@ beforeEach(() => {
     if (args === "skip") return undefined;
     if (name === "auth:getCurrentUser") return currentUser;
     if (name === "admin:listUsers") return users;
-    if (name === "admin:getDeploymentStats") return { notesCount: 2840, canvasesCount: 186, boardsCount: 42, tagsCount: 96 };
+    if (name === "admin:getDeploymentStats")
+      return { notesCount: 2840, canvasesCount: 186, boardsCount: 42, tagsCount: 96 };
     throw new Error(`Unexpected query: ${name}`);
   });
   container = document.createElement("div");
@@ -116,7 +126,14 @@ beforeEach(() => {
   narrowScreen = false;
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.startsWith("(max-width") && narrowScreen }));
   Element.prototype.scrollIntoView = scrollIntoView;
-  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
 });
 
 afterEach(async () => {
@@ -131,7 +148,9 @@ it("selects accounts and follows live changes and deletions without keeping a st
   expect(details().textContent).toContain("Maya Chen");
   await selectAccount("Hana Ali");
   expect(dropdown("Account role").textContent).toBe("Admin");
-  users = users?.map((user) => user.id === "hana" ? { ...user, role: "user", banned: true, banReason: "Review required" } : user);
+  users = users?.map((user) =>
+    user.id === "hana" ? { ...user, role: "user", banned: true, banReason: "Review required" } : user,
+  );
   await render();
   expect(dropdown("Account role").textContent).toBe("User");
   expect(details().textContent).toContain("Review required");
@@ -157,7 +176,13 @@ it("shows every account column in a labelled table that keyboards can scroll", a
   await render();
   const region = container.querySelector<HTMLElement>('[role="region"][aria-label="User accounts table"]');
   expect(region?.tabIndex).toBe(0);
-  expect([...region?.querySelectorAll("th") ?? []].map((heading) => heading.textContent)).toEqual(["Account", "Status", "Role", "Joined", "Actions"]);
+  expect([...(region?.querySelectorAll("th") ?? [])].map((heading) => heading.textContent)).toEqual([
+    "Account",
+    "Status",
+    "Role",
+    "Joined",
+    "Actions",
+  ]);
 });
 
 it("searches, filters active admins consistently, and clears the pane when nothing matches", async () => {
@@ -228,7 +253,10 @@ it("chooses a new account's role inside the dialog without submitting the form e
   expect(dropdown("New user role").textContent).toBe("Admin (full access)");
   await act(async () => button("Create account").click());
   expect(mocks.mutate).toHaveBeenCalledWith("admin:createUser", {
-    name: "New admin", email: "new@example.com", password: "secure-test-password", role: "admin",
+    name: "New admin",
+    email: "new@example.com",
+    password: "secure-test-password",
+    role: "admin",
   });
 });
 
@@ -241,7 +269,12 @@ it("suspends the selected account with a reason and duration after confirmation"
   const now = Date.UTC(2026, 10, 19);
   vi.spyOn(Date, "now").mockReturnValue(now);
   await act(async () => button("Confirm Suspension").click());
-  expect(mocks.mutate).toHaveBeenCalledWith("admin:setBanned", { userId: "maya", banned: true, banReason: "Spam", banExpires: now + 7 * 86400000 });
+  expect(mocks.mutate).toHaveBeenCalledWith("admin:setBanned", {
+    userId: "maya",
+    banned: true,
+    banReason: "Spam",
+    banExpires: now + 7 * 86400000,
+  });
   await selectAccount("Alex Morgan");
   await act(async () => button("Reactivate account", details()).click());
   expect(mocks.mutate).toHaveBeenCalledWith("admin:setBanned", { userId: "alex", banned: false });
@@ -268,13 +301,18 @@ it("opens row actions with the keyboard and resets that account rather than the 
     trigger.focus();
     trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
   });
-  const reset = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent === "Reset password");
+  const reset = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+    (item) => item.textContent === "Reset password",
+  );
   if (!reset) throw new Error("Missing reset password action");
   await act(async () => reset.click());
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain("maya@example.com");
   await fill("#new-pwd-input", "secure-test-password");
   await act(async () => button("Update Password").click());
-  expect(mocks.mutate).toHaveBeenCalledWith("admin:resetPassword", { userId: "maya", newPassword: "secure-test-password" });
+  expect(mocks.mutate).toHaveBeenCalledWith("admin:resetPassword", {
+    userId: "maya",
+    newPassword: "secure-test-password",
+  });
 });
 
 it("distinguishes loading accounts from an empty deployment", async () => {
@@ -288,11 +326,14 @@ it("distinguishes loading accounts from an empty deployment", async () => {
   expect(details().querySelector('[aria-label^="Account role:"]')).toBeNull();
 });
 
-it.each([null, { _id: "self", role: "user", banned: false }, { _id: "self", role: "admin", banned: true }])("blocks access for an unauthorized account: %j", async (identity) => {
-  currentUser = identity;
-  await render();
-  expect(container.textContent).toContain("Access Denied");
-  expect(container.querySelector("table")).toBeNull();
-  expect(mocks.query).toHaveBeenCalledWith("admin:listUsers", "skip");
-  expect(mocks.query).toHaveBeenCalledWith("admin:getDeploymentStats", "skip");
-});
+it.each([null, { _id: "self", role: "user", banned: false }, { _id: "self", role: "admin", banned: true }])(
+  "blocks access for an unauthorized account: %j",
+  async (identity) => {
+    currentUser = identity;
+    await render();
+    expect(container.textContent).toContain("Access Denied");
+    expect(container.querySelector("table")).toBeNull();
+    expect(mocks.query).toHaveBeenCalledWith("admin:listUsers", "skip");
+    expect(mocks.query).toHaveBeenCalledWith("admin:getDeploymentStats", "skip");
+  },
+);

@@ -38,7 +38,9 @@ vi.mock("@/components/ui/dropdown-menu", () => ({
   DropdownMenuTrigger: ({ children }: { children: ReactNode }) => children,
   DropdownMenuContent: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   DropdownMenuSeparator: () => null,
-  DropdownMenuItem: ({ children, onClick }: { children: ReactNode; onClick?: () => void }) => <div onClick={onClick}>{children}</div>,
+  DropdownMenuItem: ({ children, onClick }: { children: ReactNode; onClick?: () => void }) => (
+    <div onClick={onClick}>{children}</div>
+  ),
 }));
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -61,14 +63,23 @@ afterEach(async () => {
 describe("sign out", () => {
   it("hides changing workspace content until navigation and keeps it mounted if sign-out fails", async () => {
     let finishSignOut!: (value: { error: { message: string } } | { error: null }) => void;
-    mocks.signOut.mockImplementation(() => new Promise((resolve) => { finishSignOut = resolve; }));
+    mocks.signOut.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishSignOut = resolve;
+        }),
+    );
     const preloaded = {} as Preloaded<typeof api.auth.getCurrentUser>;
 
-    await act(async () => root.render(
-      <KeyboardShortcutsProvider platform="windows">
-        <DashboardShell preloadedCurrentUser={preloaded}><input defaultValue="Draft" /></DashboardShell>
-      </KeyboardShortcutsProvider>,
-    ));
+    await act(async () =>
+      root.render(
+        <KeyboardShortcutsProvider platform="windows">
+          <DashboardShell preloadedCurrentUser={preloaded}>
+            <input defaultValue="Draft" />
+          </DashboardShell>
+        </KeyboardShortcutsProvider>,
+      ),
+    );
     const input = container.querySelector("input")!;
     const signOut = [...container.querySelectorAll("div")].find((element) => element.textContent === "Sign out")!;
     await act(async () => signOut.click());

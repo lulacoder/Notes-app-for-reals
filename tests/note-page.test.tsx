@@ -73,7 +73,10 @@ describe("note title", () => {
     await render(<NoteEditor noteId={NOTE_ID} initialNote={note} />);
     const field = container.querySelector<HTMLTextAreaElement>('[aria-label="Note title"]')!;
     async function type(text: string) {
-      for (const letter of text) await act(async () => { currentEditor().commands.insertContent(letter); });
+      for (const letter of text)
+        await act(async () => {
+          currentEditor().commands.insertContent(letter);
+        });
     }
     return { field, type };
   }
@@ -88,7 +91,9 @@ describe("note title", () => {
     const { field, type } = await openNote(NOTE);
     await type("Tom & Sam");
     expect(field.value).toBe("Tom & Sam");
-    await act(async () => { currentEditor().commands.splitBlock(); });
+    await act(async () => {
+      currentEditor().commands.splitBlock();
+    });
     await type("Agenda");
     expect(field.value).toBe("Tom & Sam");
   });
@@ -109,7 +114,8 @@ it("finds the first line with text", () => {
 });
 
 it("opens notes saved with older markup without adding an undo step", async () => {
-  const saved = '<p>See <a target="_blank" rel="noopener noreferrer nofollow" class="text-primary underline" href="https://example.com">this</a></p>';
+  const saved =
+    '<p>See <a target="_blank" rel="noopener noreferrer nofollow" class="text-primary underline" href="https://example.com">this</a></p>';
   await render(<RichTextEditor content={saved} />);
   expect(currentEditor().getText()).toBe("See this");
   expect(currentEditor().can().undo()).toBe(false);
@@ -118,7 +124,9 @@ it("opens notes saved with older markup without adding an undo step", async () =
 it("keeps checklists and what is ticked", async () => {
   const onChange = vi.fn();
   await render(<RichTextEditor content="<p>Milk</p>" onChange={onChange} />);
-  await act(async () => { currentEditor().commands.toggleTaskList(); });
+  await act(async () => {
+    currentEditor().commands.toggleTaskList();
+  });
   await act(async () => container.querySelector<HTMLInputElement>('li input[type="checkbox"]')!.click());
   const saved = onChange.mock.lastCall?.[0] as string;
   expect(saved).toContain('data-checked="true"');
@@ -130,7 +138,12 @@ it("keeps checklists and what is ticked", async () => {
 });
 
 it("previews a version as formatted text", async () => {
-  const version = { _id: "version-1", title: "Plans", content: "<h2>Agenda</h2><p>Some <strong>bold</strong> text</p>", createdAt: 0 };
+  const version = {
+    _id: "version-1",
+    title: "Plans",
+    content: "<h2>Agenda</h2><p>Some <strong>bold</strong> text</p>",
+    createdAt: 0,
+  };
   mocks.queries = { "versions:listVersions": [version], "versions:getVersion": version };
   await render(<VersionHistory noteId={NOTE_ID} onClose={vi.fn()} onRestore={vi.fn()} />);
   await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Preview Plans version"]')!.click());

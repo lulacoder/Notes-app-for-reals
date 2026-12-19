@@ -28,11 +28,13 @@ async function listAuthUsers(ctx: QueryCtx | MutationCtx, role?: string) {
   const users: Array<ReturnType<typeof authUserSchema.parse>> = [];
   let cursor: string | null = null;
   for (;;) {
-    const result = authUsersPageSchema.parse(await ctx.runQuery(components.betterAuth.adapter.findMany, {
-      model: "user",
-      ...(role ? { where: [{ field: "role", operator: "eq", value: role }] } : {}),
-      paginationOpts: { numItems: 200, cursor },
-    }));
+    const result = authUsersPageSchema.parse(
+      await ctx.runQuery(components.betterAuth.adapter.findMany, {
+        model: "user",
+        ...(role ? { where: [{ field: "role", operator: "eq", value: role }] } : {}),
+        paginationOpts: { numItems: 200, cursor },
+      }),
+    );
     users.push(...result.page);
     if (result.isDone) return { page: users };
     cursor = result.continueCursor;
@@ -42,10 +44,12 @@ async function listAuthUsers(ctx: QueryCtx | MutationCtx, role?: string) {
 async function deleteAuthRecords(ctx: MutationCtx, model: "session" | "account", userId: string) {
   let cursor: string | null = null;
   for (;;) {
-    const result = paginationSchema.parse(await ctx.runMutation(components.betterAuth.adapter.deleteMany, {
-      input: { model, where: [{ field: "userId", operator: "eq", value: userId }] },
-      paginationOpts: { numItems: 200, cursor },
-    }));
+    const result = paginationSchema.parse(
+      await ctx.runMutation(components.betterAuth.adapter.deleteMany, {
+        input: { model, where: [{ field: "userId", operator: "eq", value: userId }] },
+        paginationOpts: { numItems: 200, cursor },
+      }),
+    );
     if (result.isDone) return;
     cursor = result.continueCursor;
   }
@@ -71,7 +75,7 @@ export const setupInitialAdmin = internalMutation({
     if (existingAdmins.length > 0) {
       if (!caller || caller.banned || caller.role !== "admin") {
         throw new Error(
-          "Forbidden: Administrator already exists. Only an active administrator can invoke admin setup."
+          "Forbidden: Administrator already exists. Only an active administrator can invoke admin setup.",
         );
       }
     }
@@ -85,10 +89,12 @@ export const setupInitialAdmin = internalMutation({
     const hashedPassword = await hashPassword(targetPassword);
 
     // Look for existing user by email
-    const existingUser = authUserSchema.nullable().parse((await ctx.runQuery(components.betterAuth.adapter.findOne, {
-      model: "user",
-      where: [{ field: "email", operator: "eq", value: targetEmail }],
-    })));
+    const existingUser = authUserSchema.nullable().parse(
+      await ctx.runQuery(components.betterAuth.adapter.findOne, {
+        model: "user",
+        where: [{ field: "email", operator: "eq", value: targetEmail }],
+      }),
+    );
 
     if (existingUser) {
       const userId = existingUser._id;
@@ -109,13 +115,15 @@ export const setupInitialAdmin = internalMutation({
       });
 
       // Check if credential account exists
-      const existingAccount = authAccountSchema.nullable().parse((await ctx.runQuery(components.betterAuth.adapter.findOne, {
-        model: "account",
-        where: [
-          { field: "userId", operator: "eq", value: userId },
-          { field: "providerId", operator: "eq", value: "credential" },
-        ],
-      })));
+      const existingAccount = authAccountSchema.nullable().parse(
+        await ctx.runQuery(components.betterAuth.adapter.findOne, {
+          model: "account",
+          where: [
+            { field: "userId", operator: "eq", value: userId },
+            { field: "providerId", operator: "eq", value: "credential" },
+          ],
+        }),
+      );
 
       if (existingAccount) {
         const accountId = existingAccount._id;
@@ -154,20 +162,22 @@ export const setupInitialAdmin = internalMutation({
     } else {
       // Create brand new user
       const now = Date.now();
-      const newUser = authUserSchema.parse((await ctx.runMutation(components.betterAuth.adapter.create, {
-        input: {
-          model: "user",
-          data: {
-            name: "Admin",
-            email: targetEmail,
-            emailVerified: true,
-            role: "admin",
-            banned: false,
-            createdAt: now,
-            updatedAt: now,
+      const newUser = authUserSchema.parse(
+        await ctx.runMutation(components.betterAuth.adapter.create, {
+          input: {
+            model: "user",
+            data: {
+              name: "Admin",
+              email: targetEmail,
+              emailVerified: true,
+              role: "admin",
+              banned: false,
+              createdAt: now,
+              updatedAt: now,
+            },
           },
-        },
-      })));
+        }),
+      );
 
       const userId = newUser._id;
 
@@ -235,10 +245,12 @@ export const setRole = mutation({
     const currentAdminId = adminUser._id;
 
     // Fetch target user
-    const targetUser = authUserSchema.nullable().parse((await ctx.runQuery(components.betterAuth.adapter.findOne, {
-      model: "user",
-      where: [{ field: "_id", operator: "eq", value: args.userId }],
-    })));
+    const targetUser = authUserSchema.nullable().parse(
+      await ctx.runQuery(components.betterAuth.adapter.findOne, {
+        model: "user",
+        where: [{ field: "_id", operator: "eq", value: args.userId }],
+      }),
+    );
 
     if (!targetUser) {
       throw new Error("User not found");
@@ -247,35 +259,23 @@ export const setRole = mutation({
     const targetUserId = targetUser._id;
 
     // Prevent changing self role
-    if (
-      currentAdminId === targetUserId ||
-      adminUser.email.toLowerCase() === targetUser.email.toLowerCase()
-    ) {
+    if (currentAdminId === targetUserId || adminUser.email.toLowerCase() === targetUser.email.toLowerCase()) {
       throw new Error("You cannot change your own role");
     }
 
     // Protect root admin from demotion
-    if (
-      targetUser.email.toLowerCase() === ROOT_ADMIN_EMAIL &&
-      args.role !== "admin"
-    ) {
-      throw new Error(
-        `The primary system administrator (${ROOT_ADMIN_EMAIL}) cannot be demoted.`
-      );
+    if (targetUser.email.toLowerCase() === ROOT_ADMIN_EMAIL && args.role !== "admin") {
+      throw new Error(`The primary system administrator (${ROOT_ADMIN_EMAIL}) cannot be demoted.`);
     }
 
     // If demoting an admin, ensure at least one other active admin remains
     if (targetUser.role === "admin" && args.role === "user") {
       const allAdmins = await listAuthUsers(ctx, "admin");
 
-      const otherActiveAdmins = (allAdmins?.page || []).filter(
-        (u) => !u.banned && (u._id) !== targetUserId
-      );
+      const otherActiveAdmins = (allAdmins?.page || []).filter((u) => !u.banned && u._id !== targetUserId);
 
       if (otherActiveAdmins.length === 0) {
-        throw new Error(
-          "Cannot demote this user: the system must retain at least one active administrator."
-        );
+        throw new Error("Cannot demote this user: the system must retain at least one active administrator.");
       }
     }
 
@@ -307,10 +307,12 @@ export const setBanned = mutation({
     const currentAdminId = adminUser._id;
 
     // Fetch target user
-    const targetUser = authUserSchema.nullable().parse((await ctx.runQuery(components.betterAuth.adapter.findOne, {
-      model: "user",
-      where: [{ field: "_id", operator: "eq", value: args.userId }],
-    })));
+    const targetUser = authUserSchema.nullable().parse(
+      await ctx.runQuery(components.betterAuth.adapter.findOne, {
+        model: "user",
+        where: [{ field: "_id", operator: "eq", value: args.userId }],
+      }),
+    );
 
     if (!targetUser) {
       throw new Error("User not found");
@@ -319,32 +321,23 @@ export const setBanned = mutation({
     const targetUserId = targetUser._id;
 
     // Prevent self-ban
-    if (
-      currentAdminId === targetUserId ||
-      adminUser.email.toLowerCase() === targetUser.email.toLowerCase()
-    ) {
+    if (currentAdminId === targetUserId || adminUser.email.toLowerCase() === targetUser.email.toLowerCase()) {
       throw new Error("You cannot ban your own account");
     }
 
     // Protect root admin from ban
     if (targetUser.email.toLowerCase() === ROOT_ADMIN_EMAIL && args.banned) {
-      throw new Error(
-        `The primary system administrator (${ROOT_ADMIN_EMAIL}) cannot be banned.`
-      );
+      throw new Error(`The primary system administrator (${ROOT_ADMIN_EMAIL}) cannot be banned.`);
     }
 
     // If banning an admin, ensure at least one other active admin remains
     if (targetUser.role === "admin" && args.banned) {
       const allAdmins = await listAuthUsers(ctx, "admin");
 
-      const otherActiveAdmins = (allAdmins?.page || []).filter(
-        (u) => !u.banned && (u._id) !== targetUserId
-      );
+      const otherActiveAdmins = (allAdmins?.page || []).filter((u) => !u.banned && u._id !== targetUserId);
 
       if (otherActiveAdmins.length === 0) {
-        throw new Error(
-          "Cannot ban this administrator: the system must retain at least one active administrator."
-        );
+        throw new Error("Cannot ban this administrator: the system must retain at least one active administrator.");
       }
     }
 
@@ -354,9 +347,7 @@ export const setBanned = mutation({
         where: [{ field: "_id", operator: "eq", value: targetUserId }],
         update: {
           banned: args.banned,
-          banReason: args.banned
-            ? args.banReason || "Suspended by administrator"
-            : null,
+          banReason: args.banned ? args.banReason || "Suspended by administrator" : null,
           banExpires: args.banned ? args.banExpires || null : null,
           updatedAt: Date.now(),
         },
@@ -384,10 +375,12 @@ export const deleteUser = mutation({
     const currentAdminId = adminUser._id;
 
     // Fetch target user
-    const targetUser = authUserSchema.nullable().parse((await ctx.runQuery(components.betterAuth.adapter.findOne, {
-      model: "user",
-      where: [{ field: "_id", operator: "eq", value: args.userId }],
-    })));
+    const targetUser = authUserSchema.nullable().parse(
+      await ctx.runQuery(components.betterAuth.adapter.findOne, {
+        model: "user",
+        where: [{ field: "_id", operator: "eq", value: args.userId }],
+      }),
+    );
 
     if (!targetUser) {
       throw new Error("User not found");
@@ -396,32 +389,23 @@ export const deleteUser = mutation({
     const targetUserId = targetUser._id;
 
     // Prevent self-deletion from admin panel
-    if (
-      currentAdminId === targetUserId ||
-      adminUser.email.toLowerCase() === targetUser.email.toLowerCase()
-    ) {
+    if (currentAdminId === targetUserId || adminUser.email.toLowerCase() === targetUser.email.toLowerCase()) {
       throw new Error("You cannot delete your own account from the admin panel");
     }
 
     // Protect root admin from deletion
     if (targetUser.email.toLowerCase() === ROOT_ADMIN_EMAIL) {
-      throw new Error(
-        `The primary system administrator (${ROOT_ADMIN_EMAIL}) cannot be deleted.`
-      );
+      throw new Error(`The primary system administrator (${ROOT_ADMIN_EMAIL}) cannot be deleted.`);
     }
 
     // If deleting an admin, ensure at least one other active admin remains
     if (targetUser.role === "admin") {
       const allAdmins = await listAuthUsers(ctx, "admin");
 
-      const otherActiveAdmins = (allAdmins?.page || []).filter(
-        (u) => !u.banned && (u._id) !== targetUserId
-      );
+      const otherActiveAdmins = (allAdmins?.page || []).filter((u) => !u.banned && u._id !== targetUserId);
 
       if (otherActiveAdmins.length === 0) {
-        throw new Error(
-          "Cannot delete this administrator: the system must retain at least one active administrator."
-        );
+        throw new Error("Cannot delete this administrator: the system must retain at least one active administrator.");
       }
     }
 
@@ -506,9 +490,15 @@ export const deleteUser = mutation({
     }
     for (const storageId of storageIds) await ctx.storage.delete(storageId);
 
-    const backfill = await ctx.db.query("uploadReferenceBackfills").withIndex("by_user", (q) => q.eq("userId", targetUserId)).unique();
+    const backfill = await ctx.db
+      .query("uploadReferenceBackfills")
+      .withIndex("by_user", (q) => q.eq("userId", targetUserId))
+      .unique();
     if (backfill) await ctx.db.delete("uploadReferenceBackfills", backfill._id);
-    const pendingUploads = await ctx.db.query("pendingUploadCleanup").withIndex("by_user", (q) => q.eq("userId", targetUserId)).collect();
+    const pendingUploads = await ctx.db
+      .query("pendingUploadCleanup")
+      .withIndex("by_user", (q) => q.eq("userId", targetUserId))
+      .collect();
     for (const pending of pendingUploads) await ctx.db.delete("pendingUploadCleanup", pending._id);
 
     // 6. Delete Better Auth sessions
@@ -550,10 +540,12 @@ export const createUser = mutation({
       throw new Error("Password must be at least 8 characters long");
     }
 
-    const existingUser = authUserSchema.nullable().parse((await ctx.runQuery(components.betterAuth.adapter.findOne, {
-      model: "user",
-      where: [{ field: "email", operator: "eq", value: email }],
-    })));
+    const existingUser = authUserSchema.nullable().parse(
+      await ctx.runQuery(components.betterAuth.adapter.findOne, {
+        model: "user",
+        where: [{ field: "email", operator: "eq", value: email }],
+      }),
+    );
 
     if (existingUser) {
       throw new Error("A user with this email address already exists");
@@ -562,20 +554,22 @@ export const createUser = mutation({
     const now = Date.now();
     const hashedPassword = await hashPassword(args.password);
 
-    const newUser = authUserSchema.parse((await ctx.runMutation(components.betterAuth.adapter.create, {
-      input: {
-        model: "user",
-        data: {
-          name: args.name.trim() || "User",
-          email,
-          emailVerified: true,
-          role: args.role,
-          banned: false,
-          createdAt: now,
-          updatedAt: now,
+    const newUser = authUserSchema.parse(
+      await ctx.runMutation(components.betterAuth.adapter.create, {
+        input: {
+          model: "user",
+          data: {
+            name: args.name.trim() || "User",
+            email,
+            emailVerified: true,
+            role: args.role,
+            banned: false,
+            createdAt: now,
+            updatedAt: now,
+          },
         },
-      },
-    })));
+      }),
+    );
 
     const userId = newUser._id;
 
@@ -618,10 +612,12 @@ export const resetPassword = mutation({
       throw new Error("New password must be at least 8 characters long");
     }
 
-    const targetUser = authUserSchema.nullable().parse((await ctx.runQuery(components.betterAuth.adapter.findOne, {
-      model: "user",
-      where: [{ field: "_id", operator: "eq", value: args.userId }],
-    })));
+    const targetUser = authUserSchema.nullable().parse(
+      await ctx.runQuery(components.betterAuth.adapter.findOne, {
+        model: "user",
+        where: [{ field: "_id", operator: "eq", value: args.userId }],
+      }),
+    );
 
     if (!targetUser) {
       throw new Error("User not found");
@@ -630,25 +626,22 @@ export const resetPassword = mutation({
     const targetUserId = targetUser._id;
 
     // Protect root admin password from being reset by other admins
-    if (
-      targetUser.email.toLowerCase() === ROOT_ADMIN_EMAIL &&
-      adminUser.email.toLowerCase() !== ROOT_ADMIN_EMAIL
-    ) {
-      throw new Error(
-        `Only the primary administrator can reset the primary administrator's password.`
-      );
+    if (targetUser.email.toLowerCase() === ROOT_ADMIN_EMAIL && adminUser.email.toLowerCase() !== ROOT_ADMIN_EMAIL) {
+      throw new Error(`Only the primary administrator can reset the primary administrator's password.`);
     }
 
     const hashedPassword = await hashPassword(args.newPassword);
 
     // Look for credential account
-    const existingAccount = authAccountSchema.nullable().parse((await ctx.runQuery(components.betterAuth.adapter.findOne, {
-      model: "account",
-      where: [
-        { field: "userId", operator: "eq", value: targetUserId },
-        { field: "providerId", operator: "eq", value: "credential" },
-      ],
-    })));
+    const existingAccount = authAccountSchema.nullable().parse(
+      await ctx.runQuery(components.betterAuth.adapter.findOne, {
+        model: "account",
+        where: [
+          { field: "userId", operator: "eq", value: targetUserId },
+          { field: "providerId", operator: "eq", value: "credential" },
+        ],
+      }),
+    );
 
     if (existingAccount) {
       const accountId = existingAccount._id;
@@ -735,27 +728,31 @@ export const seedSampleData = mutation({
 
     // 1. Ensure primary admin exists
     const adminEmail = ROOT_ADMIN_EMAIL;
-    const adminUser = authUserSchema.nullable().parse((await ctx.runQuery(components.betterAuth.adapter.findOne, {
-      model: "user",
-      where: [{ field: "email", operator: "eq", value: adminEmail }],
-    })));
+    const adminUser = authUserSchema.nullable().parse(
+      await ctx.runQuery(components.betterAuth.adapter.findOne, {
+        model: "user",
+        where: [{ field: "email", operator: "eq", value: adminEmail }],
+      }),
+    );
 
     let adminId: string;
     if (!adminUser) {
-      const createdAdmin = authUserSchema.parse((await ctx.runMutation(components.betterAuth.adapter.create, {
-        input: {
-          model: "user",
-          data: {
-            name: "Leul Tesfaye",
-            email: adminEmail,
-            emailVerified: true,
-            role: "admin",
-            banned: false,
-            createdAt: now,
-            updatedAt: now,
+      const createdAdmin = authUserSchema.parse(
+        await ctx.runMutation(components.betterAuth.adapter.create, {
+          input: {
+            model: "user",
+            data: {
+              name: "Leul Tesfaye",
+              email: adminEmail,
+              emailVerified: true,
+              role: "admin",
+              banned: false,
+              createdAt: now,
+              updatedAt: now,
+            },
           },
-        },
-      })));
+        }),
+      );
       adminId = createdAdmin._id;
       await ctx.runMutation(components.betterAuth.adapter.create, {
         input: {
@@ -798,27 +795,31 @@ export const seedSampleData = mutation({
 
     let createdUsersCount = 0;
     for (const sample of sampleUsers) {
-      const existing = authUserSchema.nullable().parse((await ctx.runQuery(components.betterAuth.adapter.findOne, {
-        model: "user",
-        where: [{ field: "email", operator: "eq", value: sample.email }],
-      })));
+      const existing = authUserSchema.nullable().parse(
+        await ctx.runQuery(components.betterAuth.adapter.findOne, {
+          model: "user",
+          where: [{ field: "email", operator: "eq", value: sample.email }],
+        }),
+      );
 
       if (!existing) {
-        const newUser = authUserSchema.parse((await ctx.runMutation(components.betterAuth.adapter.create, {
-          input: {
-            model: "user",
-            data: {
-              name: sample.name,
-              email: sample.email,
-              emailVerified: true,
-              role: sample.role,
-              banned: sample.banned,
-              banReason: "banReason" in sample ? sample.banReason : null,
-              createdAt: now - Math.floor(Math.random() * 7 * 86400000),
-              updatedAt: now,
+        const newUser = authUserSchema.parse(
+          await ctx.runMutation(components.betterAuth.adapter.create, {
+            input: {
+              model: "user",
+              data: {
+                name: sample.name,
+                email: sample.email,
+                emailVerified: true,
+                role: sample.role,
+                banned: sample.banned,
+                banReason: "banReason" in sample ? sample.banReason : null,
+                createdAt: now - Math.floor(Math.random() * 7 * 86400000),
+                updatedAt: now,
+              },
             },
-          },
-        })));
+          }),
+        );
 
         const uid = newUser._id;
         await ctx.runMutation(components.betterAuth.adapter.create, {
@@ -982,8 +983,7 @@ export const seedSampleData = mutation({
         boardId,
         columnId: colDone,
         title: "Setup Better Auth Admin Plugin",
-        description:
-          "<p>Integrated Better Auth admin plugin with local Convex component schema.</p>",
+        description: "<p>Integrated Better Auth admin plugin with local Convex component schema.</p>",
         order: 1,
         userId: adminId,
         createdAt: now,

@@ -14,11 +14,16 @@ export function KeyboardShortcutsSection() {
 
   return (
     <div className="w-full px-5 pb-10 sm:px-10">
-      <section aria-labelledby="keyboard-shortcuts-heading" className="mx-auto max-w-xl rounded-xl border bg-card p-5 sm:p-6">
-        <h2 id="keyboard-shortcuts-heading" className="text-lg font-medium">Keyboard shortcuts</h2>
+      <section
+        aria-labelledby="keyboard-shortcuts-heading"
+        className="mx-auto max-w-xl rounded-xl border bg-card p-5 sm:p-6"
+      >
+        <h2 id="keyboard-shortcuts-heading" className="text-lg font-medium">
+          Keyboard shortcuts
+        </h2>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-          Change, turn off, or reset any shortcut, including single-key ones such as G then N.
-          Changes are saved in this browser.
+          Change, turn off, or reset any shortcut, including single-key ones such as G then N. Changes are saved in this
+          browser.
         </p>
         {customized > 0 && (
           <p className="mt-2 text-sm">

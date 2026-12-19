@@ -24,9 +24,7 @@ import { useCreateNote } from "@/lib/use-create-note";
 import { useNotesViewMode } from "@/lib/use-notes-view-mode";
 import { useSidebarDrawer } from "@/lib/use-sidebar-drawer";
 
-const QuickSwitcher = dynamic(() =>
-  import("@/components/QuickSwitcher").then((module) => module.QuickSwitcher),
-);
+const QuickSwitcher = dynamic(() => import("@/components/QuickSwitcher").then((module) => module.QuickSwitcher));
 const EMPTY: never[] = [];
 
 declare global {
@@ -57,17 +55,15 @@ function WorkspaceShellContent({ children, owner }: WorkspaceShellProps) {
   const account = useQuery(api.auth.getCurrentUser, isAuthenticated ? {} : "skip");
   const notes = useNoteSummaries(data.preloadedNotes);
   useEffect(() => {
-    if (window.indexedDB && account?._id === owner && !account.banned) void cacheCatalog(owner, notes).catch(console.error);
+    if (window.indexedDB && account?._id === owner && !account.banned)
+      void cacheCatalog(owner, notes).catch(console.error);
   }, [owner, account, notes]);
   const canvases = usePreloadedAuthQuery(data.preloadedCanvases) ?? EMPTY;
   const [viewMode, setViewMode] = useNotesViewMode();
   const [sidebarPath, setSidebarPath] = useState<string | null>(null);
   const [showQuickSwitcher, setShowQuickSwitcher] = useState(false);
   const { registerSearch } = useWorkspaceNavigation();
-  useEffect(
-    () => registerSearch(() => setShowQuickSwitcher(true)),
-    [registerSearch],
-  );
+  useEffect(() => registerSearch(() => setShowQuickSwitcher(true)), [registerSearch]);
   useHotkey(appHotkeys["nav.search"], () => setShowQuickSwitcher((open) => !open), {
     // The switcher's list uses Ctrl+K to move up and prevents it; the same press still closes it.
     ignoreDefaultPrevented: false,
@@ -107,7 +103,8 @@ function WorkspaceShellContent({ children, owner }: WorkspaceShellProps) {
     return () => {
       if (!(previous instanceof HTMLElement)) return;
       // Going back to a text field would pop the phone's keyboard up again.
-      const opensKeyboard = window.matchMedia("(pointer: coarse)").matches &&
+      const opensKeyboard =
+        window.matchMedia("(pointer: coarse)").matches &&
         (previous.isContentEditable || previous.matches("input, textarea"));
       if (!opensKeyboard) previous.focus({ preventScroll: true });
     };
@@ -117,9 +114,7 @@ function WorkspaceShellContent({ children, owner }: WorkspaceShellProps) {
     pathname === "/notes" && viewMode === "list"
       ? (notes[0]?._id ?? null)
       : (notes.find((note) => pathname === `/notes/${note._id}`)?._id ?? null);
-  const selectedCanvasId =
-    canvases.find((canvas) => pathname === `/canvas/${canvas._id}`)?._id ??
-    null;
+  const selectedCanvasId = canvases.find((canvas) => pathname === `/canvas/${canvas._id}`)?._id ?? null;
   const { createNote, creating: creatingNote } = useCreateNote(closePanels);
   const togglePin = useMutation(api.notes.togglePin);
 
@@ -145,8 +140,7 @@ function WorkspaceShellContent({ children, owner }: WorkspaceShellProps) {
   function changeViewMode(mode: "list" | "grid") {
     setViewMode(mode);
     closePanels();
-    if (mode === "grid" || pathname.startsWith("/canvas"))
-      router.push("/notes");
+    if (mode === "grid" || pathname.startsWith("/canvas")) router.push("/notes");
   }
 
   useHotkey(appHotkeys["note.new"], () => void createNote());
@@ -211,9 +205,7 @@ function WorkspaceShellContent({ children, owner }: WorkspaceShellProps) {
         {children}
         {pathname.startsWith("/notes") && (
           <MobileNav
-            onToggleSidebar={() =>
-              setSidebarPath(showSidebarMobile ? null : pathname)
-            }
+            onToggleSidebar={() => setSidebarPath(showSidebarMobile ? null : pathname)}
             onNewNote={() => void createNote()}
             creatingNote={creatingNote}
             onOpenTrash={openTrash}

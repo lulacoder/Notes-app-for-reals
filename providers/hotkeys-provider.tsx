@@ -65,10 +65,7 @@ function saveCustomHotkeys(customHotkeys: CustomHotkeys) {
  */
 export function KeyboardShortcutsProvider({ children, platform }: KeyboardShortcutsProviderProps) {
   const saved = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  const customHotkeys = useMemo(
-    () => (saved === undefined ? undefined : parseCustomHotkeys(saved)),
-    [saved],
-  );
+  const customHotkeys = useMemo(() => (saved === undefined ? undefined : parseCustomHotkeys(saved)), [saved]);
   const defaultOptions = useMemo<HotkeysProviderOptions>(
     () => ({
       platform,

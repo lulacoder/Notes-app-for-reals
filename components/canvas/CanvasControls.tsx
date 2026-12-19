@@ -62,7 +62,17 @@ export function Divider({ className }: { className?: string }) {
   return <span aria-hidden="true" className={cn("mx-1 h-5 w-px shrink-0 bg-border", className)} />;
 }
 
-function Swatch({ label, active, color, onClick }: { label: string; active: boolean; color: string; onClick: () => void }) {
+function Swatch({
+  label,
+  active,
+  color,
+  onClick,
+}: {
+  label: string;
+  active: boolean;
+  color: string;
+  onClick: () => void;
+}) {
   return (
     <button
       type="button"
@@ -140,7 +150,13 @@ export function StyleControls({ style, show, onChange }: StyleControlsProps) {
             </div>
           )}
           {show.fill && (
-            <ToolButton label="Fill" tip="none" active={style.filled} className="size-8 rounded-lg" onClick={() => onChange({ filled: !style.filled })}>
+            <ToolButton
+              label="Fill"
+              tip="none"
+              active={style.filled}
+              className="size-8 rounded-lg"
+              onClick={() => onChange({ filled: !style.filled })}
+            >
               <span className="size-4 rounded-[5px] border-2 border-current bg-current/25" />
             </ToolButton>
           )}

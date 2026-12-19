@@ -103,7 +103,8 @@ export function renderScene(ctx: CanvasRenderingContext2D, shapes: Shape[], opti
     const x = Math.min(curve.start.x, curve.end.x, curve.c1.x, curve.c2.x);
     const y = Math.min(curve.start.y, curve.end.y, curve.c1.y, curve.c2.y);
     const area = {
-      x, y,
+      x,
+      y,
       width: Math.max(curve.start.x, curve.end.x, curve.c1.x, curve.c2.x) - x,
       height: Math.max(curve.start.y, curve.end.y, curve.c1.y, curve.c2.y) - y,
     };
@@ -153,7 +154,14 @@ export function renderScene(ctx: CanvasRenderingContext2D, shapes: Shape[], opti
         fillBox(ctx, b, 10, zoom);
         break;
       case "noteEmbed":
-        drawNote(ctx, b, notes?.get(shape.noteId) ?? { title: shape.noteTitle, preview: shape.notePreview }, zoom, theme, shape);
+        drawNote(
+          ctx,
+          b,
+          notes?.get(shape.noteId) ?? { title: shape.noteTitle, preview: shape.notePreview },
+          zoom,
+          theme,
+          shape,
+        );
         break;
       case "mindmapNode":
         ctx.fillStyle = shape.isRoot ? LIGHT.accent : theme.card;
@@ -178,7 +186,14 @@ export function renderScene(ctx: CanvasRenderingContext2D, shapes: Shape[], opti
 // One patterned rectangle covers the view, however many dots that is.
 let dotTile: { key: string; canvas: HTMLCanvasElement } | null = null;
 
-function drawGrid(ctx: CanvasRenderingContext2D, width: number, height: number, view: Viewport, dpr: number, color: string) {
+function drawGrid(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  view: Viewport,
+  dpr: number,
+  color: string,
+) {
   // Keep dots a comfortable distance apart at every zoom.
   let step = 24 * view.zoom;
   while (step < 18) step *= 2;
@@ -222,7 +237,12 @@ function drawShadow(ctx: CanvasRenderingContext2D, b: Bounds, radius: number, zo
   ctx.fillStyle = color;
   for (let spread = -1; spread <= 9; spread += 2) {
     ctx.beginPath();
-    boxPath(ctx, { x: b.x - spread, y: b.y - spread + 4, width: b.width + spread * 2, height: b.height + spread * 2 }, radius + spread, zoom);
+    boxPath(
+      ctx,
+      { x: b.x - spread, y: b.y - spread + 4, width: b.width + spread * 2, height: b.height + spread * 2 },
+      radius + spread,
+      zoom,
+    );
     ctx.fill();
   }
 }
@@ -280,7 +300,14 @@ interface NoteLayout {
 }
 const noteLayouts = new WeakMap<Shape, NoteLayout>();
 
-function drawNote(ctx: CanvasRenderingContext2D, b: Bounds, note: NoteSummary, zoom: number, theme: typeof LIGHT, shape: Shape) {
+function drawNote(
+  ctx: CanvasRenderingContext2D,
+  b: Bounds,
+  note: NoteSummary,
+  zoom: number,
+  theme: typeof LIGHT,
+  shape: Shape,
+) {
   if (Math.max(b.width, b.height) * zoom > 40) drawShadow(ctx, b, 14, zoom, theme.shadow);
   ctx.fillStyle = theme.card;
   ctx.strokeStyle = theme.border;
@@ -291,7 +318,12 @@ function drawNote(ctx: CanvasRenderingContext2D, b: Bounds, note: NoteSummary, z
   ctx.stroke();
   const width = Math.max(20, b.width - 36);
   let layout = noteLayouts.get(shape);
-  if (!layout || layout.revision !== textRevision() || layout.note.title !== note.title || layout.note.preview !== note.preview) {
+  if (
+    !layout ||
+    layout.revision !== textRevision() ||
+    layout.note.title !== note.title ||
+    layout.note.preview !== note.preview
+  ) {
     layout = {
       revision: textRevision(),
       note,
@@ -303,10 +335,20 @@ function drawNote(ctx: CanvasRenderingContext2D, b: Bounds, note: NoteSummary, z
   const base = { align: "left" as const, x: b.x + 18, width };
   ctx.fillStyle = theme.accent;
   fillBox(ctx, { x: b.x + 18, y: b.y + 18, width: 22, height: 4 }, 2, zoom);
-  drawText(ctx, { ...base, fontSize: 16, lineHeight: 21, weight: 600, lines: layout.title, y: b.y + 32 }, zoom, theme.ink);
+  drawText(
+    ctx,
+    { ...base, fontSize: 16, lineHeight: 21, weight: 600, lines: layout.title, y: b.y + 32 },
+    zoom,
+    theme.ink,
+  );
   const y = b.y + 32 + layout.title.length * 21 + 8;
   const rows = Math.max(0, Math.floor((b.y + b.height - 16 - y) / 19));
-  drawText(ctx, { ...base, fontSize: 13, lineHeight: 19, weight: 400, lines: layout.preview.slice(0, rows), y }, zoom, theme.muted);
+  drawText(
+    ctx,
+    { ...base, fontSize: 13, lineHeight: 19, weight: 400, lines: layout.preview.slice(0, rows), y },
+    zoom,
+    theme.muted,
+  );
 }
 
 function arrowHead(ctx: CanvasRenderingContext2D, x: number, y: number, angle: number, strokeWidth: number) {
@@ -332,12 +374,23 @@ function drawLine(ctx: CanvasRenderingContext2D, points: number[], arrow: boolea
   for (let i = 2; i + 1 < points.length; i += 2) ctx.lineTo(points[i], points[i + 1]);
   ctx.stroke();
   const n = points.length;
-  if (arrow) arrowHead(ctx, points[n - 2], points[n - 1], Math.atan2(points[n - 1] - points[n - 3], points[n - 2] - points[n - 4]), strokeWidth);
+  if (arrow)
+    arrowHead(
+      ctx,
+      points[n - 2],
+      points[n - 1],
+      Math.atan2(points[n - 1] - points[n - 3], points[n - 2] - points[n - 4]),
+      strokeWidth,
+    );
 }
 
 // Keep drawn strokes as ready-made paths, with lighter copies for when they are far away.
 const strokePaths = new WeakMap<Shape, (Path2D | undefined)[]>();
-const DETAIL = [{ above: 0.4, tolerance: 0 }, { above: 0.15, tolerance: 2 }, { above: 0, tolerance: 8 }];
+const DETAIL = [
+  { above: 0.4, tolerance: 0 },
+  { above: 0.15, tolerance: 2 },
+  { above: 0, tolerance: 8 },
+];
 
 function strokePath(shape: Extract<Shape, { type: "freehand" }>, zoom: number): Path2D {
   const level = DETAIL.findIndex((detail) => zoom > detail.above);
@@ -353,7 +406,12 @@ export function smoothPath(points: number[]): Path2D {
   path.moveTo(points[0], points[1]);
   if (points.length < 4) path.lineTo(points[0] + 0.01, points[1]);
   for (let i = 2; i + 3 < points.length; i += 2)
-    path.quadraticCurveTo(points[i], points[i + 1], (points[i] + points[i + 2]) / 2, (points[i + 1] + points[i + 3]) / 2);
+    path.quadraticCurveTo(
+      points[i],
+      points[i + 1],
+      (points[i] + points[i + 2]) / 2,
+      (points[i + 1] + points[i + 3]) / 2,
+    );
   if (points.length >= 4) path.lineTo(points[points.length - 2], points[points.length - 1]);
   return path;
 }
@@ -412,8 +470,14 @@ export function renderOverlay(ctx: CanvasRenderingContext2D, options: OverlayOpt
       const curve = connectorCurve(shapeBounds(from), shapeBounds(to));
       drawCurve(
         ctx,
-        { start: toScreen(curve.start, view), c1: toScreen(curve.c1, view), c2: toScreen(curve.c2, view), end: toScreen(curve.end, view) },
-        false, lineWidth,
+        {
+          start: toScreen(curve.start, view),
+          c1: toScreen(curve.c1, view),
+          c2: toScreen(curve.c2, view),
+          end: toScreen(curve.end, view),
+        },
+        false,
+        lineWidth,
       );
       return;
     }
@@ -439,7 +503,12 @@ export function renderOverlay(ctx: CanvasRenderingContext2D, options: OverlayOpt
     ctx.strokeStyle = theme.accent;
     ctx.lineWidth = 1.5;
     ctx.strokeRect(b.x, b.y, b.width, b.height);
-    for (const [x, y] of [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]]) {
+    for (const [x, y] of [
+      [b.x, b.y],
+      [b.x + b.width, b.y],
+      [b.x, b.y + b.height],
+      [b.x + b.width, b.y + b.height],
+    ]) {
       ctx.beginPath();
       ctx.roundRect(x - 4.5, y - 4.5, 9, 9, 3);
       ctx.fillStyle = theme.card;
@@ -523,10 +592,20 @@ function drawDraft(ctx: CanvasRenderingContext2D, shape: Shape, dark: boolean, z
 }
 
 export function screenBounds(b: Bounds, view: Viewport): Bounds {
-  return { x: b.x * view.zoom + view.x, y: b.y * view.zoom + view.y, width: b.width * view.zoom, height: b.height * view.zoom };
+  return {
+    x: b.x * view.zoom + view.x,
+    y: b.y * view.zoom + view.y,
+    width: b.width * view.zoom,
+    height: b.height * view.zoom,
+  };
 }
 
-export function exportImage(shapes: Shape[], bounds: Bounds, dark: boolean, notes: ReadonlyMap<string, NoteSummary>): HTMLCanvasElement | null {
+export function exportImage(
+  shapes: Shape[],
+  bounds: Bounds,
+  dark: boolean,
+  notes: ReadonlyMap<string, NoteSummary>,
+): HTMLCanvasElement | null {
   const padding = 48;
   const zoom = Math.min(2, 4096 / (Math.max(bounds.width, bounds.height) + padding * 2));
   const output = document.createElement("canvas");
@@ -535,7 +614,11 @@ export function exportImage(shapes: Shape[], bounds: Bounds, dark: boolean, note
   const ctx = output.getContext("2d");
   if (!ctx) return null;
   renderScene(ctx, shapes, {
-    width: output.width, height: output.height, dark, grid: false, notes,
+    width: output.width,
+    height: output.height,
+    dark,
+    grid: false,
+    notes,
     view: { zoom, x: (padding - bounds.x) * zoom, y: (padding - bounds.y) * zoom },
   });
   return output;

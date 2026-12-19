@@ -171,7 +171,10 @@ const BASE: Fields = [
   ["fill", "string", true],
   ["type", "string"],
 ];
-const SIZE: Fields = [["width", "number"], ["height", "number"]];
+const SIZE: Fields = [
+  ["width", "number"],
+  ["height", "number"],
+];
 
 const FIELDS = new Map<string, Fields>([
   ["rectangle", [...BASE, ...SIZE, ["text", "string", true]]],
@@ -181,7 +184,10 @@ const FIELDS = new Map<string, Fields>([
   ["text", [...BASE, ["text", "string"], ["fontSize", "number"]]],
   ["sticky", [...BASE, ...SIZE, ["text", "string"], ["colorIndex", "number"]]],
   ["noteEmbed", [...BASE, ...SIZE, ["noteId", "string"], ["noteTitle", "string"], ["notePreview", "string"]]],
-  ["mindmapNode", [...BASE, ...SIZE, ["text", "string"], ["parentId", "parent"], ["isRoot", "boolean"], ["collapsed", "boolean"]]],
+  [
+    "mindmapNode",
+    [...BASE, ...SIZE, ["text", "string"], ["parentId", "parent"], ["isRoot", "boolean"], ["collapsed", "boolean"]],
+  ],
   ["connector", [...BASE, ["fromId", "string"], ["toId", "string"], ["points", "points"], ["arrow", "boolean", true]]],
 ]);
 
@@ -222,7 +228,15 @@ export function readShapes(content: string): Shape[] {
       throw new Error("Canvas content has no shapes");
     return parsed.shapes.map(
       (raw: unknown, index): Shape =>
-        normalizeShape(raw) ?? { id: `unknown_${index}`, type: "unknown", x: 0, y: 0, stroke: INK, strokeWidth: 0, raw },
+        normalizeShape(raw) ?? {
+          id: `unknown_${index}`,
+          type: "unknown",
+          x: 0,
+          y: 0,
+          stroke: INK,
+          strokeWidth: 0,
+          raw,
+        },
     );
   } catch (error) {
     console.error("Failed to parse canvas content:", error);

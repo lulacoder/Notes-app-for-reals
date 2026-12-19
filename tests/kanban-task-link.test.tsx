@@ -57,11 +57,15 @@ it("opens the requested task as soon as its board loads and lets the reader dism
   }
 
   try {
-    await act(async () => root.render(
-      <ConvexProviderWithAuth client={client} useAuth={usePendingAuth}>
-        <ToastProvider><LinkedBoard /></ToastProvider>
-      </ConvexProviderWithAuth>,
-    ));
+    await act(async () =>
+      root.render(
+        <ConvexProviderWithAuth client={client} useAuth={usePendingAuth}>
+          <ToastProvider>
+            <LinkedBoard />
+          </ToastProvider>
+        </ConvexProviderWithAuth>,
+      ),
+    );
     const dialog = document.querySelector('[role="dialog"]');
     expect(dialog?.textContent).toContain("Task details");
     expect(dialog?.querySelector("textarea")?.value).toBe("Send the revised mockup");

@@ -3,17 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import * as Tabs from "@radix-ui/react-tabs";
-import {
-  ArrowRight,
-  CalendarDays,
-  CheckCircle2,
-  Columns3,
-  FileText,
-  Link2,
-  Pin,
-  Search,
-  Shapes,
-} from "lucide-react";
+import { ArrowRight, CalendarDays, CheckCircle2, Columns3, FileText, Link2, Pin, Search, Shapes } from "lucide-react";
 import styles from "./previews.module.css";
 
 const tools = [
@@ -21,8 +11,7 @@ const tools = [
     id: "canvas",
     title: "Canvas",
     Icon: Shapes,
-    description:
-      "Bring in a note, add sticky notes and freehand sketches, then draw arrows between related ideas.",
+    description: "Bring in a note, add sticky notes and freehand sketches, then draw arrows between related ideas.",
     Preview: CanvasPreview,
   },
   {
@@ -37,16 +26,14 @@ const tools = [
     id: "boards",
     title: "Task boards",
     Icon: Columns3,
-    description:
-      "Give a task a due date, link it to a note, and move it across columns as you make progress.",
+    description: "Give a task a due date, link it to a note, and move it across columns as you make progress.",
     Preview: BoardPreview,
   },
   {
     id: "search",
     title: "Quick search",
     Icon: Search,
-    description:
-      "Search inside notes and across canvas titles. Try typing “desk” in the sample workspace.",
+    description: "Search inside notes and across canvas titles. Try typing “desk” in the sample workspace.",
     Preview: SearchPreview,
   },
 ];
@@ -73,12 +60,7 @@ export function ProductPreviews() {
   }
 
   return (
-    <Tabs.Root
-      className={styles.toolbox}
-      orientation="vertical"
-      value={active}
-      onValueChange={selectTool}
-    >
+    <Tabs.Root className={styles.toolbox} orientation="vertical" value={active} onValueChange={selectTool}>
       <Tabs.List className={styles.tools} aria-label="Explore the tools">
         {tools.map(({ id, title, Icon, description }) => (
           <div key={id}>

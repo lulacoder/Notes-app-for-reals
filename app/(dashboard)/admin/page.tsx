@@ -5,7 +5,19 @@ import { flushSync } from "react-dom";
 import Link from "next/link";
 import { useMutation, useQuery } from "convex/react";
 import { useHotkey } from "@tanstack/react-hotkeys";
-import { ArrowLeft, Check, Copy, KeyRound, Loader2, Shield, ShieldAlert, Sparkles, Trash2, UserPlus, UserX } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  Copy,
+  KeyRound,
+  Loader2,
+  Shield,
+  ShieldAlert,
+  Sparkles,
+  Trash2,
+  UserPlus,
+  UserX,
+} from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import { AdminAccountStats, AdminDeploymentSummary } from "@/components/admin/AdminOverview";
 import { AdminUserDetails } from "@/components/admin/AdminUserDetails";
@@ -17,8 +29,24 @@ import { KanbanDropdown } from "@/components/kanban/KanbanDropdown";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useToast } from "@/components/ui/toast-notification";
 import type { AdminRoleFilter, AdminUser, AdminUserActionHandlers, AdminUserSort } from "@/lib/admin";
 import { getErrorMessage } from "@/lib/errors";
@@ -100,10 +128,7 @@ export default function AdminPage() {
     if (!users) return [];
     const q = searchQuery.toLowerCase().trim();
     const filtered = users.filter((user) => {
-      const matchesSearch =
-        !q ||
-        user.name.toLowerCase().includes(q) ||
-        user.email.toLowerCase().includes(q);
+      const matchesSearch = !q || user.name.toLowerCase().includes(q) || user.email.toLowerCase().includes(q);
 
       if (!matchesSearch) return false;
 
@@ -127,7 +152,10 @@ export default function AdminPage() {
   function selectAdjacentUser(step: number) {
     if (filteredUsers.length === 0) return;
     // With nothing chosen the first account is shown, so start from it.
-    const index = Math.max(filteredUsers.findIndex((user) => user.id === selectedUserId), 0);
+    const index = Math.max(
+      filteredUsers.findIndex((user) => user.id === selectedUserId),
+      0,
+    );
     const next = filteredUsers[(index + step + filteredUsers.length) % filteredUsers.length];
     flushSync(() => setSelectedUserId(next.id));
     document.querySelector<HTMLElement>('[aria-controls="admin-user-details"][aria-pressed="true"]')?.focus();
@@ -159,11 +187,14 @@ export default function AdminPage() {
           </div>
           <h2 className="text-xl font-bold tracking-tight">Access Denied</h2>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            Administrative privileges are required to access this portal. If you believe this is
-            an error, contact your system administrator.
+            Administrative privileges are required to access this portal. If you believe this is an error, contact your
+            system administrator.
           </p>
           <Button asChild className="mt-4 gap-2">
-            <Link href="/notes"><ArrowLeft className="h-4 w-4" />Back to Notes</Link>
+            <Link href="/notes">
+              <ArrowLeft className="h-4 w-4" />
+              Back to Notes
+            </Link>
           </Button>
         </div>
       </div>
@@ -172,9 +203,10 @@ export default function AdminPage() {
 
   const currentUserId = currentUser._id;
   // Store only the ID so the pane follows live updates and never keeps a deleted account.
-  const selectedUser = users === undefined
-    ? undefined
-    : filteredUsers.find((user) => user.id === selectedUserId) ?? filteredUsers[0] ?? null;
+  const selectedUser =
+    users === undefined
+      ? undefined
+      : (filteredUsers.find((user) => user.id === selectedUserId) ?? filteredUsers[0] ?? null);
 
   // Handlers
   const handleSelectUser = (id: string) => {
@@ -206,7 +238,7 @@ export default function AdminPage() {
       });
       success(
         "Role Updated",
-        `${selectedUserForRole.name || selectedUserForRole.email} is now assigned the role '${targetRole}'.`
+        `${selectedUserForRole.name || selectedUserForRole.email} is now assigned the role '${targetRole}'.`,
       );
       setRoleDialogOpen(false);
       setSelectedUserForRole(null);
@@ -241,10 +273,7 @@ export default function AdminPage() {
         banReason: banReason.trim() || undefined,
         banExpires,
       });
-      success(
-        "User Suspended",
-        `${selectedUserForBan.email} has been suspended and their active sessions revoked.`
-      );
+      success("User Suspended", `${selectedUserForBan.email} has been suspended and their active sessions revoked.`);
       setBanDialogOpen(false);
       setSelectedUserForBan(null);
       setBanReason("");
@@ -274,10 +303,7 @@ export default function AdminPage() {
     setIsDeleting(true);
     try {
       await deleteUserMutation({ userId: selectedUserForDelete.id });
-      success(
-        "Account Deleted",
-        `${selectedUserForDelete.email} and all user data have been permanently erased.`
-      );
+      success("Account Deleted", `${selectedUserForDelete.email} and all user data have been permanently erased.`);
       setDeleteDialogOpen(false);
       setSelectedUserForDelete(null);
     } catch (err) {
@@ -345,7 +371,7 @@ export default function AdminPage() {
       });
       success(
         "Password Reset",
-        `Password updated for ${selectedUserForPassword.email}. Existing sessions invalidated.`
+        `Password updated for ${selectedUserForPassword.email}. Existing sessions invalidated.`,
       );
       setResetPasswordDialogOpen(false);
       setSelectedUserForPassword(null);
@@ -381,7 +407,10 @@ export default function AdminPage() {
     <div className="min-w-0 flex-1 overflow-y-auto bg-muted/30">
       <div className="mx-auto w-full max-w-[1440px] space-y-6 p-4 sm:p-6 lg:p-8">
         <div id="admin-users" className="scroll-mt-6 space-y-5">
-          <Link href="/notes" className="-mt-3 mb-2 inline-flex h-10 items-center gap-2 rounded-sm text-xs font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+          <Link
+            href="/notes"
+            className="-mt-3 mb-2 inline-flex h-10 items-center gap-2 rounded-sm text-xs font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+          >
             <ArrowLeft className="size-4" />
             Back to Notes
           </Link>
@@ -415,7 +444,10 @@ export default function AdminPage() {
               selectedUserId={selectedUser?.id ?? null}
               currentUserId={currentUserId}
               onSelect={handleSelectUser}
-              onResetFilters={() => { setSearchQuery(""); setRoleFilter("all"); }}
+              onResetFilters={() => {
+                setSearchQuery("");
+                setRoleFilter("all");
+              }}
               actions={userActions}
             />
             {users !== undefined && (
@@ -424,7 +456,12 @@ export default function AdminPage() {
               </p>
             )}
           </section>
-          <AdminUserDetails user={selectedUser} currentUserId={currentUserId} onBackToList={handleBackToList} actions={userActions} />
+          <AdminUserDetails
+            user={selectedUser}
+            currentUserId={currentUserId}
+            onBackToList={handleBackToList}
+            actions={userActions}
+          />
         </div>
 
         <AdminDeploymentSummary stats={stats} isSeeding={isSeeding} onSeed={handleSeedDemoData} />
@@ -451,19 +488,15 @@ export default function AdminPage() {
                 ?
                 {selectedUserForRole?.role !== "admin" && (
                   <span className="block mt-2 text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 p-2 rounded-lg border border-amber-200 dark:border-amber-800">
-                    Warning: Granting administrator privileges allows full access to user
-                    management, role changes, and deployment statistics.
+                    Warning: Granting administrator privileges allows full access to user management, role changes, and
+                    deployment statistics.
                   </span>
                 )}
               </DialogDescription>
             </DialogHeader>
 
             <DialogFooter className="mt-4">
-              <Button
-                variant="outline"
-                onClick={() => setRoleDialogOpen(false)}
-                disabled={isUpdatingRole}
-              >
+              <Button variant="outline" onClick={() => setRoleDialogOpen(false)} disabled={isUpdatingRole}>
                 Cancel
               </Button>
               <Button onClick={handleConfirmRoleChange} disabled={isUpdatingRole} className="gap-2">
@@ -536,7 +569,8 @@ export default function AdminPage() {
                   variant="field"
                   value={banDuration}
                   onChange={(value) => {
-                    if (value === "permanent" || value === "1d" || value === "7d" || value === "30d") setBanDuration(value);
+                    if (value === "permanent" || value === "1d" || value === "7d" || value === "30d")
+                      setBanDuration(value);
                   }}
                   options={[
                     { value: "permanent", label: "Permanent suspension" },
@@ -549,19 +583,10 @@ export default function AdminPage() {
             </div>
 
             <DialogFooter className="mt-2">
-              <Button
-                variant="outline"
-                onClick={() => setBanDialogOpen(false)}
-                disabled={isBanning}
-              >
+              <Button variant="outline" onClick={() => setBanDialogOpen(false)} disabled={isBanning}>
                 Cancel
               </Button>
-              <Button
-                variant="destructive"
-                onClick={handleConfirmBan}
-                disabled={isBanning}
-                className="gap-2"
-              >
+              <Button variant="destructive" onClick={handleConfirmBan} disabled={isBanning} className="gap-2">
                 {isBanning && <Loader2 className="h-4 w-4 animate-spin" />}
                 Confirm Suspension
               </Button>
@@ -580,9 +605,8 @@ export default function AdminPage() {
                 Permanently Delete Account
               </AlertDialogTitle>
               <AlertDialogDescription className="text-left leading-relaxed">
-                This action <strong className="text-foreground font-semibold">cannot be undone</strong>.
-                All notes, versions, tags, infinite canvases, kanban boards, active sessions, and
-                credentials associated with{" "}
+                This action <strong className="text-foreground font-semibold">cannot be undone</strong>. All notes,
+                versions, tags, infinite canvases, kanban boards, active sessions, and credentials associated with{" "}
                 <span className="font-semibold text-foreground wrap-anywhere">
                   <AdminUserEmail email={selectedUserForDelete?.email} />
                 </span>{" "}
@@ -756,11 +780,7 @@ export default function AdminPage() {
                         title="Copy password"
                         aria-label="Copy password"
                       >
-                        {copiedPassword ? (
-                          <Check className="h-4 w-4 text-emerald-500" />
-                        ) : (
-                          <Copy className="h-4 w-4" />
-                        )}
+                        {copiedPassword ? <Check className="h-4 w-4 text-emerald-500" /> : <Copy className="h-4 w-4" />}
                       </button>
                     )}
                   </div>

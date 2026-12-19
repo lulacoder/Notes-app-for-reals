@@ -5,7 +5,15 @@ import { CanvasEngine } from "@/lib/canvas/engine";
 import type { Shape } from "@/lib/canvas/model";
 
 const box = (id: string, x = 0, y = 0): Shape => ({
-  id, type: "rectangle", x, y, width: 100, height: 100, stroke: "#000000", strokeWidth: 2, fill: "#ffffff",
+  id,
+  type: "rectangle",
+  x,
+  y,
+  width: 100,
+  height: 100,
+  stroke: "#000000",
+  strokeWidth: 2,
+  fill: "#ffffff",
 });
 const note = { id: "note", title: "Plan", preview: "Details" };
 
@@ -24,7 +32,19 @@ function start(shapes: Shape[] = []) {
 }
 
 function pointer(type: string, x: number, y: number, init: PointerEventInit = {}) {
-  host.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, button: 0, buttons: type === "pointerup" ? 0 : 1, pointerId: 1, pointerType: "mouse", clientX: x, clientY: y, ...init }));
+  host.dispatchEvent(
+    new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      button: 0,
+      buttons: type === "pointerup" ? 0 : 1,
+      pointerId: 1,
+      pointerType: "mouse",
+      clientX: x,
+      clientY: y,
+      ...init,
+    }),
+  );
 }
 
 function drag(from: [number, number], to: [number, number], init: PointerEventInit = {}) {
@@ -36,7 +56,11 @@ function drag(from: [number, number], to: [number, number], init: PointerEventIn
 beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   host = document.body.appendChild(document.createElement("div"));
-  Object.defineProperties(host, { clientWidth: { value: 1000 }, clientHeight: { value: 800 }, setPointerCapture: { value: () => {} } });
+  Object.defineProperties(host, {
+    clientWidth: { value: 1000 },
+    clientHeight: { value: 800 },
+    setPointerCapture: { value: () => {} },
+  });
 });
 
 afterEach(() => {
@@ -238,7 +262,10 @@ describe("interrupted gestures", () => {
 
   it.each([
     ["the window loses focus", () => window.dispatchEvent(new Event("blur"))],
-    ["the pointer is lost", () => host.dispatchEvent(new PointerEvent("lostpointercapture", { pointerId: 1, bubbles: true }))],
+    [
+      "the pointer is lost",
+      () => host.dispatchEvent(new PointerEvent("lostpointercapture", { pointerId: 1, bubbles: true })),
+    ],
     ["the button was released elsewhere", () => pointer("pointermove", 500, 500, { buttons: 0 })],
   ])("lets go when %s, keeping the work so far", (_, interrupt) => {
     const engine = start([box("a"), box("b", 5000, 5000)]);
@@ -257,7 +284,14 @@ describe("interrupted gestures", () => {
     pointer("pointerdown", 100, 100, { pointerType: "touch" });
     detach();
     const [scene, overlay] = host.querySelectorAll("canvas");
-    detach = engine.attach({ host, scene, overlay, view: { x: 0, y: 0, zoom: 1 }, onView: () => {}, onOpenNote: () => {} });
+    detach = engine.attach({
+      host,
+      scene,
+      overlay,
+      view: { x: 0, y: 0, zoom: 1 },
+      onView: () => {},
+      onOpenNote: () => {},
+    });
     const before = engine.getShapes().length;
     pointer("pointerdown", 300, 300, { pointerType: "touch", pointerId: 7 });
     pointer("pointermove", 400, 300, { pointerType: "touch", pointerId: 7 });

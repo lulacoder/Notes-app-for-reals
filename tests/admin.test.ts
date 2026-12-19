@@ -15,9 +15,15 @@ describe("admin authorization", () => {
   it("prevents self-demotion, self-ban, and self-deletion", async () => {
     const t = setup();
     const admin = await account(t, "admin");
-    await expect(admin.client.mutation(api.admin.setRole, { userId: admin.user._id, role: "user" })).rejects.toThrow("your own role");
-    await expect(admin.client.mutation(api.admin.setBanned, { userId: admin.user._id, banned: true })).rejects.toThrow("your own account");
-    await expect(admin.client.mutation(api.admin.deleteUser, { userId: admin.user._id })).rejects.toThrow("your own account");
+    await expect(admin.client.mutation(api.admin.setRole, { userId: admin.user._id, role: "user" })).rejects.toThrow(
+      "your own role",
+    );
+    await expect(admin.client.mutation(api.admin.setBanned, { userId: admin.user._id, banned: true })).rejects.toThrow(
+      "your own account",
+    );
+    await expect(admin.client.mutation(api.admin.deleteUser, { userId: admin.user._id })).rejects.toThrow(
+      "your own account",
+    );
     expect(await admin.client.query(api.admin.listUsers)).toHaveLength(1);
   });
 
@@ -40,7 +46,9 @@ describe("admin authorization", () => {
     await admin.client.mutation(api.admin.setBanned, { userId: target.user._id, banned: true });
     expect(await target.client.query(api.notes.getNote, { id: noteId })).toBeNull();
     expect(await target.client.query(api.notes.listNoteSummaries)).toEqual([]);
-    await expect(target.client.mutation(api.notes.updateNote, { id: noteId, title: "Changed" })).rejects.toThrow("Not authenticated");
+    await expect(target.client.mutation(api.notes.updateNote, { id: noteId, title: "Changed" })).rejects.toThrow(
+      "Not authenticated",
+    );
   });
 
   it("revokes sessions beyond the first adapter page", async () => {
@@ -50,15 +58,22 @@ describe("admin authorization", () => {
     const now = Date.now();
     for (let i = 0; i < 201; i++) {
       await t.mutation(components.betterAuth.adapter.create, {
-        input: { model: "session", data: {
-          userId: target.user._id, token: `extra-${i}`, expiresAt: now + 3600000,
-          createdAt: now, updatedAt: now,
-        } },
+        input: {
+          model: "session",
+          data: {
+            userId: target.user._id,
+            token: `extra-${i}`,
+            expiresAt: now + 3600000,
+            createdAt: now,
+            updatedAt: now,
+          },
+        },
       });
     }
     await admin.client.mutation(api.admin.setBanned, { userId: target.user._id, banned: true });
     const remaining = await t.query(components.betterAuth.adapter.findMany, {
-      model: "session", where: [{ field: "userId", operator: "eq", value: target.user._id }],
+      model: "session",
+      where: [{ field: "userId", operator: "eq", value: target.user._id }],
       paginationOpts: { numItems: 200, cursor: null },
     });
     expect(remaining.page).toEqual([]);

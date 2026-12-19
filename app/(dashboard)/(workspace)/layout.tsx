@@ -8,12 +8,20 @@ import { getNotesData } from "@/lib/notes-server";
 import { NotesProvider } from "@/providers/notes-provider";
 
 export default function WorkspaceLayout({ children }: { children: ReactNode }) {
-  return <Suspense fallback={<NotesSkeleton />}><WorkspaceData>{children}</WorkspaceData></Suspense>;
+  return (
+    <Suspense fallback={<NotesSkeleton />}>
+      <WorkspaceData>{children}</WorkspaceData>
+    </Suspense>
+  );
 }
 
 async function WorkspaceData({ children }: { children: ReactNode }) {
   const [data, { user }] = await Promise.all([getWorkspaceData(), requireAppSession()]);
-  return <NotesProvider {...data}><WorkspaceShell owner={user._id}>{children}</WorkspaceShell></NotesProvider>;
+  return (
+    <NotesProvider {...data}>
+      <WorkspaceShell owner={user._id}>{children}</WorkspaceShell>
+    </NotesProvider>
+  );
 }
 
 async function getWorkspaceData() {

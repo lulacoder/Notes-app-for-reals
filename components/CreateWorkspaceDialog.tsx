@@ -24,11 +24,7 @@ interface CreateWorkspaceDialogProps {
   children: ReactElement;
 }
 
-export function CreateWorkspaceDialog({
-  kind,
-  onCreate,
-  children,
-}: CreateWorkspaceDialogProps) {
+export function CreateWorkspaceDialog({ kind, onCreate, children }: CreateWorkspaceDialogProps) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
@@ -73,9 +69,7 @@ export function CreateWorkspaceDialog({
         <DialogHotkeysScope name={`create-${kind}`}>
           <DialogHeader>
             <DialogTitle>Create {kind}</DialogTitle>
-            <DialogDescription>
-              Give your {kind} a title before you start.
-            </DialogDescription>
+            <DialogDescription>Give your {kind} a title before you start.</DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-5" aria-busy={creating}>
             <div className="space-y-2">

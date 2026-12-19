@@ -101,7 +101,15 @@ function LinkForm({ editor, onDone }: LinkFormProps) {
               <ExternalLink />
             </a>
           </Button>
-          <Button type="button" variant="ghost" size="icon" className="text-muted-foreground" aria-label="Remove link" title="Remove link" onClick={removeLink}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="text-muted-foreground"
+            aria-label="Remove link"
+            title="Remove link"
+            onClick={removeLink}
+          >
             <Unlink />
           </Button>
         </>

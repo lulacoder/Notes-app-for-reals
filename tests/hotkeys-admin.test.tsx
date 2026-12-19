@@ -18,8 +18,8 @@ vi.mock("convex/react", () => ({
     if (name === "admin:listUsers") return USERS;
     return undefined;
   },
-  useMutation: (reference: Parameters<typeof getFunctionName>[0]) =>
-    (args: unknown) => mocks.mutate(getFunctionName(reference), args),
+  useMutation: (reference: Parameters<typeof getFunctionName>[0]) => (args: unknown) =>
+    mocks.mutate(getFunctionName(reference), args),
 }));
 vi.mock("@/components/ui/toast-notification", () => ({
   useToast: () => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }),
@@ -27,8 +27,16 @@ vi.mock("@/components/ui/toast-notification", () => ({
 
 function account(id: string, name: string, day: number): AdminUser {
   return {
-    _id: id, id, name, email: `${id}@example.com`, role: "user", banned: false,
-    banReason: null, banExpires: null, image: null, createdAt: Date.UTC(2026, 10, day),
+    _id: id,
+    id,
+    name,
+    email: `${id}@example.com`,
+    role: "user",
+    banned: false,
+    banReason: null,
+    banExpires: null,
+    image: null,
+    createdAt: Date.UTC(2026, 10, day),
   };
 }
 
@@ -44,7 +52,14 @@ beforeEach(() => {
   const { jsdom } = globalThis as typeof globalThis & { jsdom: { window: { localStorage: Storage } } };
   vi.stubGlobal("localStorage", jsdom.window.localStorage);
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
-  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   container = document.body.appendChild(document.createElement("div"));
   root = createRoot(container);
 });
@@ -61,13 +76,19 @@ async function render() {
   await act(async () =>
     root.render(
       <KeyboardShortcutsProvider platform="mac">
-        <HotkeysProvider scope="admin"><AdminPage /></HotkeysProvider>
+        <HotkeysProvider scope="admin">
+          <AdminPage />
+        </HotkeysProvider>
       </KeyboardShortcutsProvider>,
     ),
   );
 }
 
-async function press(key: string, init: KeyboardEventInit = {}, target: Element = document.activeElement ?? document.body) {
+async function press(
+  key: string,
+  init: KeyboardEventInit = {},
+  target: Element = document.activeElement ?? document.body,
+) {
   await act(async () => {
     target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init }));
     target.dispatchEvent(new KeyboardEvent("keyup", { key, bubbles: true, cancelable: true, ...init }));

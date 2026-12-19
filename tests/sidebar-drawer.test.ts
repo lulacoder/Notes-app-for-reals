@@ -17,21 +17,50 @@ describe("lockDirection", () => {
 
 describe("releaseVelocity", () => {
   it("measures only the last moments of the drag", () => {
-    const samples = [{ x: 0, time: 0 }, { x: 300, time: 400 }, { x: 290, time: 450 }, { x: 250, time: 480 }];
+    const samples = [
+      { x: 0, time: 0 },
+      { x: 300, time: 400 },
+      { x: 290, time: 450 },
+      { x: 250, time: 480 },
+    ];
     expect(releaseVelocity(samples, 490)).toBeCloseTo(-50 / 80);
   });
 
   it("is zero when the finger paused before letting go", () => {
-    expect(releaseVelocity([{ x: 0, time: 0 }, { x: 200, time: 50 }], 400)).toBe(0);
+    expect(
+      releaseVelocity(
+        [
+          { x: 0, time: 0 },
+          { x: 200, time: 50 },
+        ],
+        400,
+      ),
+    ).toBe(0);
   });
 
   it("still reads a flick when a slow phone delivers few touches", () => {
-    expect(releaseVelocity([{ x: 0, time: 0 }, { x: 100, time: 90 }], 150)).toBeCloseTo(100 / 90);
+    expect(
+      releaseVelocity(
+        [
+          { x: 0, time: 0 },
+          { x: 100, time: 90 },
+        ],
+        150,
+      ),
+    ).toBeCloseTo(100 / 90);
     expect(releaseVelocity([{ x: 0, time: 0 }], 10)).toBe(0);
   });
 
   it("caps impossible speeds", () => {
-    expect(releaseVelocity([{ x: 0, time: 0 }, { x: 300, time: 1 }], 5)).toBe(5);
+    expect(
+      releaseVelocity(
+        [
+          { x: 0, time: 0 },
+          { x: 300, time: 1 },
+        ],
+        5,
+      ),
+    ).toBe(5);
   });
 });
 

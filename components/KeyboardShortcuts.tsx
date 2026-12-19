@@ -42,7 +42,13 @@ type OpenKeyboardShortcuts = (options?: { customize?: boolean }) => void;
 const OpenKeyboardShortcutsContext = createContext<OpenKeyboardShortcuts | null>(null);
 
 /** Lets pages inside the dashboard open the shortcuts dialog that DashboardShell owns. */
-export function KeyboardShortcutsOpenerProvider({ open, children }: { open: OpenKeyboardShortcuts; children: ReactNode }) {
+export function KeyboardShortcutsOpenerProvider({
+  open,
+  children,
+}: {
+  open: OpenKeyboardShortcuts;
+  children: ReactNode;
+}) {
   return <OpenKeyboardShortcutsContext value={open}>{children}</OpenKeyboardShortcutsContext>;
 }
 
@@ -91,7 +97,12 @@ function createRecordingTracker(): RecordingTracker {
 }
 
 /** The cheat sheet: every app shortcut, grouped, with the user's current bindings. */
-export function KeyboardShortcutsDialog({ open, onOpenChange, isAdmin, customize = false }: KeyboardShortcutsDialogProps) {
+export function KeyboardShortcutsDialog({
+  open,
+  onOpenChange,
+  isAdmin,
+  customize = false,
+}: KeyboardShortcutsDialogProps) {
   const [recording] = useState(createRecordingTracker);
 
   return (
@@ -144,9 +155,7 @@ function ShortcutsPanel({ isAdmin, customizeInitially, recording, onClose }: Sho
   const toggleButton = useRef<HTMLButtonElement>(null);
   const { customHotkeys, resetCustomHotkeys } = useCustomHotkeys();
   const hasCustomHotkeys = Object.keys(customHotkeys).length > 0;
-  const items = useAppHotkeyList().filter(
-    (item) => isAdmin || !ADMIN_HOTKEY_IDS.has(item.appHotkey.id),
-  );
+  const items = useAppHotkeyList().filter((item) => isAdmin || !ADMIN_HOTKEY_IDS.has(item.appHotkey.id));
 
   function toggleCustomizing() {
     recording.stopAll();
@@ -195,14 +204,15 @@ function ShortcutsPanel({ isAdmin, customizeInitially, recording, onClose }: Sho
       <div className="min-h-0 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
         {groupShortcuts(items).map((group, index) => (
           <section key={group.name}>
-            <h3 id={`${headingId}-${index}`} className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            <h3
+              id={`${headingId}-${index}`}
+              className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground"
+            >
               {group.name}
             </h3>
             <ul aria-labelledby={`${headingId}-${index}`} className="divide-y divide-border/60">
               {customizing
-                ? group.items.map((item) => (
-                    <ShortcutRow key={item.appHotkey.id} item={item} recording={recording} />
-                  ))
+                ? group.items.map((item) => <ShortcutRow key={item.appHotkey.id} item={item} recording={recording} />)
                 : mergeAlternates(group.items).map(([item, ...alternates]) => (
                     <ShortcutRow key={item.appHotkey.id} item={item} alternates={alternates} />
                   ))}
@@ -212,7 +222,9 @@ function ShortcutsPanel({ isAdmin, customizeInitially, recording, onClose }: Sho
       </div>
       {customizing && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3 sm:px-6">
-          <p role="status" className="min-w-0 text-xs text-muted-foreground">{announcement}</p>
+          <p role="status" className="min-w-0 text-xs text-muted-foreground">
+            {announcement}
+          </p>
           <Button
             type="button"
             variant="outline"
@@ -277,7 +289,9 @@ export function ShortcutRow({ item, alternates = [], recording }: ShortcutRowPro
       className={cn("flex items-center justify-between gap-3 py-2 text-sm", !available && "opacity-60")}
     >
       <ShortcutName item={item} available={available} customized={entries.some((entry) => entry.isCustom)} />
-      {bound.length === 0 ? <ShortcutKeys hotkey={null} /> : (
+      {bound.length === 0 ? (
+        <ShortcutKeys hotkey={null} />
+      ) : (
         <span className="flex shrink-0 flex-wrap items-center justify-end gap-1">
           {bound.map(({ id, hotkey }, index) => (
             <Fragment key={id}>
@@ -315,9 +329,7 @@ function ShortcutName({ item, available = isAvailable(item), customized = item.i
           </span>
         )}
       </p>
-      {appHotkey.meta?.description && (
-        <p className="text-xs text-muted-foreground">{appHotkey.meta.description}</p>
-      )}
+      {appHotkey.meta?.description && <p className="text-xs text-muted-foreground">{appHotkey.meta.description}</p>}
     </div>
   );
 }
@@ -433,7 +445,9 @@ function EditableShortcutRow({ item, recording }: { item: RegisteredAppHotkeyLis
       <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 max-sm:w-full max-sm:justify-between">
         {isRecording ? (
           <span className="flex items-center gap-1 rounded-md border border-dashed border-primary px-2 py-1">
-            {recorder.steps.length > 0 ? <ShortcutKeys hotkey={recorder.steps} /> : (
+            {recorder.steps.length > 0 ? (
+              <ShortcutKeys hotkey={recorder.steps} />
+            ) : (
               <span className="text-xs text-muted-foreground">Press keys…</span>
             )}
           </span>
@@ -532,9 +546,10 @@ function ShortcutKeys({ hotkey }: { hotkey: Hotkey | null }) {
   const formatForDisplay = useFormatForDisplay();
   if (!hotkey) return <span className="shrink-0 text-xs text-muted-foreground">Not set</span>;
 
-  const steps = typeof hotkey === "string"
-    ? [formatForDisplay(hotkey, { parts: true })]
-    : formatForDisplay(hotkey, { parts: true });
+  const steps =
+    typeof hotkey === "string"
+      ? [formatForDisplay(hotkey, { parts: true })]
+      : formatForDisplay(hotkey, { parts: true });
   const label = formatForDisplay(hotkey, { useSymbols: { modifiers: false }, sequenceSeparator: " then " });
 
   return (
@@ -542,7 +557,11 @@ function ShortcutKeys({ hotkey }: { hotkey: Hotkey | null }) {
       <span className="sr-only">{label}</span>
       {steps.map((keys, step) => (
         <Fragment key={step}>
-          {step > 0 && <span aria-hidden className="px-0.5 text-xs text-muted-foreground">then</span>}
+          {step > 0 && (
+            <span aria-hidden className="px-0.5 text-xs text-muted-foreground">
+              then
+            </span>
+          )}
           {keys.map((key, index) => (
             <kbd
               key={index}

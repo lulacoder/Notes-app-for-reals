@@ -11,13 +11,7 @@ export default defineConfig({
   jsPlugins: ["@convex-dev/eslint-plugin"],
   categories: { correctness: "off" },
   env: { builtin: true, browser: true, node: true },
-  ignorePatterns: [
-    ".next/**",
-    "out/**",
-    "build/**",
-    "next-env.d.ts",
-    "convex/**/_generated/**",
-  ],
+  ignorePatterns: [".next/**", "out/**", "build/**", "next-env.d.ts", "convex/**/_generated/**"],
   rules: {
     // eslint:recommended subset used by eslint-config-next
     "no-array-constructor": "error",

@@ -112,47 +112,50 @@ export function SlashCommandMenu({ editor, onImageUpload }: SlashCommandMenuProp
   const filteredCommands = COMMAND_DEFINITIONS.filter(
     (cmd) =>
       cmd.title.toLowerCase().includes(query.toLowerCase()) ||
-      cmd.description.toLowerCase().includes(query.toLowerCase())
+      cmd.description.toLowerCase().includes(query.toLowerCase()),
   );
 
   // Execute command by ID
-  const executeCommand = useCallback((commandId: string) => {
-    switch (commandId) {
-      case "heading1":
-        editor.chain().focus().toggleHeading({ level: 1 }).run();
-        break;
-      case "heading2":
-        editor.chain().focus().toggleHeading({ level: 2 }).run();
-        break;
-      case "heading3":
-        editor.chain().focus().toggleHeading({ level: 3 }).run();
-        break;
-      case "taskList":
-        editor.chain().focus().toggleTaskList().run();
-        break;
-      case "bulletList":
-        editor.chain().focus().toggleBulletList().run();
-        break;
-      case "numberedList":
-        editor.chain().focus().toggleOrderedList().run();
-        break;
-      case "quote":
-        editor.chain().focus().toggleBlockquote().run();
-        break;
-      case "codeBlock":
-        editor.chain().focus().toggleCodeBlock().run();
-        break;
-      case "divider":
-        editor.chain().focus().setHorizontalRule().run();
-        break;
-      case "image":
-        fileInputRef.current?.click();
-        break;
-      case "table":
-        editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
-        break;
-    }
-  }, [editor]);
+  const executeCommand = useCallback(
+    (commandId: string) => {
+      switch (commandId) {
+        case "heading1":
+          editor.chain().focus().toggleHeading({ level: 1 }).run();
+          break;
+        case "heading2":
+          editor.chain().focus().toggleHeading({ level: 2 }).run();
+          break;
+        case "heading3":
+          editor.chain().focus().toggleHeading({ level: 3 }).run();
+          break;
+        case "taskList":
+          editor.chain().focus().toggleTaskList().run();
+          break;
+        case "bulletList":
+          editor.chain().focus().toggleBulletList().run();
+          break;
+        case "numberedList":
+          editor.chain().focus().toggleOrderedList().run();
+          break;
+        case "quote":
+          editor.chain().focus().toggleBlockquote().run();
+          break;
+        case "codeBlock":
+          editor.chain().focus().toggleCodeBlock().run();
+          break;
+        case "divider":
+          editor.chain().focus().setHorizontalRule().run();
+          break;
+        case "image":
+          fileInputRef.current?.click();
+          break;
+        case "table":
+          editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+          break;
+      }
+    },
+    [editor],
+  );
 
   const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -179,7 +182,7 @@ export function SlashCommandMenu({ editor, onImageUpload }: SlashCommandMenuProp
         setQuery("");
       }
     },
-    [editor, filteredCommands, query, executeCommand]
+    [editor, filteredCommands, query, executeCommand],
   );
 
   const menuShown = isOpen && filteredCommands.length > 0;
@@ -221,13 +224,13 @@ export function SlashCommandMenu({ editor, onImageUpload }: SlashCommandMenuProp
       const { state } = editor;
       const { from } = state.selection;
       const text = state.doc.textBetween(Math.max(0, from - 50), from, "\n");
-      
+
       // Find the last "/" and get the query after it
       const slashIndex = text.lastIndexOf("/");
-      
+
       if (slashIndex !== -1) {
         const queryText = text.slice(slashIndex + 1);
-        
+
         // Check if we're at the start of a line or after a space
         const beforeSlash = slashIndex > 0 ? text[slashIndex - 1] : "\n";
         if (beforeSlash === "\n" || beforeSlash === " " || slashIndex === 0) {
@@ -240,7 +243,7 @@ export function SlashCommandMenu({ editor, onImageUpload }: SlashCommandMenuProp
           return;
         }
       }
-      
+
       if (isOpen) {
         setIsOpen(false);
         setQuery("");
@@ -249,7 +252,7 @@ export function SlashCommandMenu({ editor, onImageUpload }: SlashCommandMenuProp
 
     editor.on("update", handleUpdate);
     editor.on("selectionUpdate", handleUpdate);
-    
+
     return () => {
       editor.off("update", handleUpdate);
       editor.off("selectionUpdate", handleUpdate);
@@ -289,9 +292,7 @@ export function SlashCommandMenu({ editor, onImageUpload }: SlashCommandMenuProp
             onClick={() => selectCommand(index)}
             className={cn(
               "flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors",
-              index === selectedIndex
-                ? "bg-accent text-accent-foreground"
-                : "hover:bg-accent/50"
+              index === selectedIndex ? "bg-accent text-accent-foreground" : "hover:bg-accent/50",
             )}
           >
             <span className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-background text-muted-foreground">
@@ -304,13 +305,7 @@ export function SlashCommandMenu({ editor, onImageUpload }: SlashCommandMenuProp
           </button>
         ))}
       </div>
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*"
-        onChange={handleImageChange}
-        className="hidden"
-      />
+      <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageChange} className="hidden" />
     </>
   );
 }

@@ -33,13 +33,21 @@ vi.mock("next/dynamic", async () => {
 });
 vi.mock("convex/react", () => ({ useMutation: () => vi.fn() }));
 vi.mock("@convex-dev/better-auth/nextjs/client", () => ({ usePreloadedAuthQuery: () => mocks.canvases }));
-vi.mock("@/components/CanvasCard", () => ({ CanvasCard: ({ canvas }: { canvas: { title: string } }) => <p>{canvas.title}</p> }));
+vi.mock("@/components/CanvasCard", () => ({
+  CanvasCard: ({ canvas }: { canvas: { title: string } }) => <p>{canvas.title}</p>,
+}));
 vi.mock("@/providers/notes-provider", () => ({ useNotesData: () => ({}) }));
 vi.mock("@/lib/use-notes-queries", () => ({ useNoteSummaries: () => [] }));
 vi.mock("@/components/ui/toast-notification", () => ({ useToast: () => ({ error: vi.fn() }) }));
 vi.mock("@/lib/canvas/use-canvas-document", () => ({
   useCanvasDocument: () => ({
-    status: "saved", retry: vi.fn(), conflict: false, recovered: false, loadingSaved: false, keepMine: vi.fn(), loadSaved: vi.fn(),
+    status: "saved",
+    retry: vi.fn(),
+    conflict: false,
+    recovered: false,
+    loadingSaved: false,
+    keepMine: vi.fn(),
+    loadSaved: vi.fn(),
   }),
 }));
 // Keep hold of the editor's engine to check what the keys did.
@@ -56,7 +64,17 @@ vi.mock("@/lib/canvas/engine", async (importOriginal) => {
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-const box: Shape = { id: "a", type: "rectangle", x: 0, y: 0, width: 100, height: 100, stroke: "#000000", strokeWidth: 2, fill: "transparent" };
+const box: Shape = {
+  id: "a",
+  type: "rectangle",
+  x: 0,
+  y: 0,
+  width: 100,
+  height: 100,
+  stroke: "#000000",
+  strokeWidth: 2,
+  fill: "transparent",
+};
 const canvas = { _id: "canvas-1", title: "Plan", content: serializeShapes([box]) } as unknown as Doc<"canvases">;
 
 let root: Root;
@@ -72,7 +90,11 @@ beforeEach(() => {
   mocks.engine = null;
   mocks.canvases = [];
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
-  Object.assign(Element.prototype, { setPointerCapture() {}, hasPointerCapture: () => false, releasePointerCapture() {} });
+  Object.assign(Element.prototype, {
+    setPointerCapture() {},
+    hasPointerCapture: () => false,
+    releasePointerCapture() {},
+  });
   const { jsdom } = globalThis as typeof globalThis & { jsdom: { window: { localStorage: Storage } } };
   vi.stubGlobal("localStorage", jsdom.window.localStorage);
   container = document.body.appendChild(document.createElement("div"));
@@ -95,7 +117,9 @@ function Page({ children }: { children?: ReactNode }) {
     <>
       <GlobalHotkeys isAdmin={false} onOpenShortcuts={() => setCheatSheet(true)} />
       <KeyboardShortcutsDialog open={cheatSheet} onOpenChange={setCheatSheet} isAdmin={false} />
-      <button type="button" data-testid="sidebar">Sidebar</button>
+      <button type="button" data-testid="sidebar">
+        Sidebar
+      </button>
       <HotkeysProvider scope="workspace">
         <CanvasEditor
           canvasId={"canvas-1" as Id<"canvases">}
@@ -109,7 +133,13 @@ function Page({ children }: { children?: ReactNode }) {
 }
 
 async function render() {
-  await act(async () => root.render(<KeyboardShortcutsProvider platform="mac"><Page /></KeyboardShortcutsProvider>));
+  await act(async () =>
+    root.render(
+      <KeyboardShortcutsProvider platform="mac">
+        <Page />
+      </KeyboardShortcutsProvider>,
+    ),
+  );
 }
 
 // Key events go where focus is, as they do in a browser.
@@ -134,9 +164,19 @@ async function focus(element: HTMLElement | null) {
 function pointer(type: string, x: number, y: number, init: PointerEventInit = {}) {
   const stage = container.querySelector("canvas")!.parentElement!;
   return act(async () => {
-    stage.dispatchEvent(new PointerEvent(type, {
-      bubbles: true, cancelable: true, button: 0, buttons: type === "pointerup" ? 0 : 1, pointerId: 1, pointerType: "mouse", clientX: x, clientY: y, ...init,
-    }));
+    stage.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        buttons: type === "pointerup" ? 0 : 1,
+        pointerId: 1,
+        pointerType: "mouse",
+        clientX: x,
+        clientY: y,
+        ...init,
+      }),
+    );
   });
 }
 
@@ -279,7 +319,11 @@ describe("canvas shortcuts", () => {
     await focus(null);
     const added = await press("Tab", { code: "Tab" });
     expect(added.defaultPrevented).toBe(true);
-    expect(engine().getShapes().filter((shape) => shape.type === "mindmapNode")).toHaveLength(2);
+    expect(
+      engine()
+        .getShapes()
+        .filter((shape) => shape.type === "mindmapNode"),
+    ).toHaveLength(2);
   });
 
   it("pans while Space is held", async () => {
@@ -289,7 +333,9 @@ describe("canvas shortcuts", () => {
     await act(async () => engine().select(["a"]));
     // Held: the key goes down and stays down.
     await act(async () => {
-      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: " ", code: "Space", bubbles: true, cancelable: true }));
+      document.body.dispatchEvent(
+        new KeyboardEvent("keydown", { key: " ", code: "Space", bubbles: true, cancelable: true }),
+      );
     });
     await pointer("pointerdown", 50, 50);
     await pointer("pointermove", 200, 200);
@@ -313,14 +359,16 @@ describe("canvas list shortcuts", () => {
   }
 
   async function renderList(onNewNote = vi.fn()) {
-    await act(async () => root.render(
-      <KeyboardShortcutsProvider platform="mac">
-        <HotkeysProvider scope="workspace">
-          <NoteShortcut onNewNote={onNewNote} />
-          <CanvasListPageClient />
-        </HotkeysProvider>
-      </KeyboardShortcutsProvider>,
-    ));
+    await act(async () =>
+      root.render(
+        <KeyboardShortcutsProvider platform="mac">
+          <HotkeysProvider scope="workspace">
+            <NoteShortcut onNewNote={onNewNote} />
+            <CanvasListPageClient />
+          </HotkeysProvider>
+        </KeyboardShortcutsProvider>,
+      ),
+    );
   }
 
   it("starts a new canvas instead of a note, even from the search field", async () => {

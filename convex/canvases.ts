@@ -19,8 +19,11 @@ export const listCanvasSummaries = query({
       .filter((canvas) => !canvas.isDeleted)
       .sort((a, b) => Number(!!b.isPinned) - Number(!!a.isPinned) || b.updatedAt - a.updatedAt)
       .map((canvas) => ({
-        _id: canvas._id, title: canvas.title, updatedAt: canvas.updatedAt,
-        isPinned: canvas.isPinned, tagIds: canvas.tagIds,
+        _id: canvas._id,
+        title: canvas.title,
+        updatedAt: canvas.updatedAt,
+        isPinned: canvas.isPinned,
+        tagIds: canvas.tagIds,
       }));
   },
 });
@@ -66,9 +69,7 @@ export const listTrash = query({
       .withIndex("by_user", (q) => q.eq("userId", identity.subject))
       .collect();
 
-    return canvases
-      .filter((canvas) => canvas.isDeleted)
-      .sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0));
+    return canvases.filter((canvas) => canvas.isDeleted).sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0));
   },
 });
 
@@ -148,7 +149,12 @@ export const updateCanvas = mutation({
     }
 
     await ctx.db.patch("canvases", args.id, updates);
-    if (contentChanged) await syncFileReferences(ctx, { documentId: args.id, canvasId: args.id, userId: identity.subject }, args.content ?? canvas.content);
+    if (contentChanged)
+      await syncFileReferences(
+        ctx,
+        { documentId: args.id, canvasId: args.id, userId: identity.subject },
+        args.content ?? canvas.content,
+      );
     return args.id;
   },
 });

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { api } from "../convex/_generated/api";
 import { setup, account } from "./convex";
 
-
 describe("authenticated note data", () => {
   it("returns owner-only summaries, preserves search text, and excludes rich HTML", async () => {
     const t = setup();

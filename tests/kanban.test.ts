@@ -49,21 +49,30 @@ describe("board editing and recovery", () => {
 
     expect(await owner.query(api.notes.getActiveNoteTitle, { id: otherNoteId })).toBeNull();
     expect(await t.query(api.notes.getActiveNoteTitle, { id: ownNoteId })).toBeNull();
-    await expect(owner.mutation(api.kanban.createCard, {
-      ...destination, sourceNoteId: otherNoteId,
-    })).rejects.toThrow("source note is no longer available");
+    await expect(
+      owner.mutation(api.kanban.createCard, {
+        ...destination,
+        sourceNoteId: otherNoteId,
+      }),
+    ).rejects.toThrow("source note is no longer available");
 
     await owner.mutation(api.notes.softDeleteNote, { id: ownNoteId });
-    await expect(owner.mutation(api.kanban.createCard, {
-      ...destination, sourceNoteId: ownNoteId,
-    })).rejects.toThrow("source note is no longer available");
+    await expect(
+      owner.mutation(api.kanban.createCard, {
+        ...destination,
+        sourceNoteId: ownNoteId,
+      }),
+    ).rejects.toThrow("source note is no longer available");
     expect(await owner.query(api.kanban.listCards, { boardId })).toHaveLength(1);
 
     await owner.mutation(api.notes.restoreNote, { id: ownNoteId });
     await owner.mutation(api.kanban.softDeleteBoard, { id: boardId });
-    await expect(owner.mutation(api.kanban.createCard, {
-      ...destination, sourceNoteId: ownNoteId,
-    })).rejects.toThrow("Board not found");
+    await expect(
+      owner.mutation(api.kanban.createCard, {
+        ...destination,
+        sourceNoteId: ownNoteId,
+      }),
+    ).rejects.toThrow("Board not found");
   });
 
   it("reorders all columns and rejects incomplete or duplicate lists", async () => {
@@ -73,11 +82,9 @@ describe("board editing and recovery", () => {
       boardId: id,
       orderedIds,
     });
-    expect(
-      (await owner.query(api.kanban.listColumns, { boardId: id })).map(
-        (column) => column._id,
-      ),
-    ).toEqual(orderedIds);
+    expect((await owner.query(api.kanban.listColumns, { boardId: id })).map((column) => column._id)).toEqual(
+      orderedIds,
+    );
     await expect(
       owner.mutation(api.kanban.reorderColumns, {
         boardId: id,
@@ -101,30 +108,22 @@ describe("board editing and recovery", () => {
       id: cardId,
       title: "Renamed",
     });
-    expect(
-      (await owner.query(api.kanban.getCard, { id: cardId }))?.dueDate,
-    ).toBe(1800000000000);
+    expect((await owner.query(api.kanban.getCard, { id: cardId }))?.dueDate).toBe(1800000000000);
     await owner.mutation(api.kanban.updateCard, { id: cardId, dueDate: null });
-    expect(
-      (await owner.query(api.kanban.getCard, { id: cardId }))?.dueDate,
-    ).toBeUndefined();
+    expect((await owner.query(api.kanban.getCard, { id: cardId }))?.dueDate).toBeUndefined();
   });
 
   it("refuses to destroy cards when a column has no destination", async () => {
     const { owner, columns, cardId } = await board();
-    await expect(
-      owner.mutation(api.kanban.deleteColumn, { id: columns[0]._id }),
-    ).rejects.toThrow("Choose another column");
-    expect(
-      await owner.query(api.kanban.getCard, { id: cardId }),
-    ).not.toBeNull();
+    await expect(owner.mutation(api.kanban.deleteColumn, { id: columns[0]._id })).rejects.toThrow(
+      "Choose another column",
+    );
+    expect(await owner.query(api.kanban.getCard, { id: cardId })).not.toBeNull();
     await owner.mutation(api.kanban.deleteColumn, {
       id: columns[0]._id,
       targetColumnId: columns[1]._id,
     });
-    expect(
-      (await owner.query(api.kanban.getCard, { id: cardId }))?.columnId,
-    ).toBe(columns[1]._id);
+    expect((await owner.query(api.kanban.getCard, { id: cardId }))?.columnId).toBe(columns[1]._id);
   });
 
   it("restores deleted cards and isolates recovery by owner", async () => {
@@ -133,9 +132,7 @@ describe("board editing and recovery", () => {
     await owner.mutation(api.kanban.softDeleteCard, { id: cardId });
     expect(await owner.query(api.kanban.listCardTrash, {})).toHaveLength(1);
     expect(await other.query(api.kanban.listCardTrash, {})).toEqual([]);
-    await expect(
-      other.mutation(api.kanban.restoreCard, { id: cardId }),
-    ).rejects.toThrow("unauthorized");
+    await expect(other.mutation(api.kanban.restoreCard, { id: cardId })).rejects.toThrow("unauthorized");
     await owner.mutation(api.kanban.restoreCard, { id: cardId });
     expect(await owner.query(api.kanban.listCardTrash, {})).toEqual([]);
   });

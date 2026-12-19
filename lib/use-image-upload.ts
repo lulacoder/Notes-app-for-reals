@@ -48,7 +48,7 @@ export function useImageUpload(options: UseImageUploadOptions = {}) {
 
       return result.url;
     },
-    [generateUploadUrl, saveUpload, options.noteId, options.canvasId]
+    [generateUploadUrl, saveUpload, options.noteId, options.canvasId],
   );
 
   return { uploadImage };

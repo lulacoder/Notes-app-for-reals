@@ -97,12 +97,25 @@ export function EditorToolbar({ editor, onEditLink, onImageUpload, disabled = fa
       role="toolbar"
       aria-label="Formatting"
       inert={disabled}
-      className={cn("flex min-w-0 items-center gap-0.5 overflow-x-auto p-1 [scrollbar-width:none]", disabled && "opacity-50")}
+      className={cn(
+        "flex min-w-0 items-center gap-0.5 overflow-x-auto p-1 [scrollbar-width:none]",
+        disabled && "opacity-50",
+      )}
     >
-      <ToolbarButton label="Undo" shortcut={formatForDisplay("Mod+Z")} disabled={!state.canUndo} onClick={() => editor.chain().focus().undo().run()}>
+      <ToolbarButton
+        label="Undo"
+        shortcut={formatForDisplay("Mod+Z")}
+        disabled={!state.canUndo}
+        onClick={() => editor.chain().focus().undo().run()}
+      >
         <Undo2 />
       </ToolbarButton>
-      <ToolbarButton label="Redo" shortcut={formatForDisplay("Mod+Shift+Z")} disabled={!state.canRedo} onClick={() => editor.chain().focus().redo().run()}>
+      <ToolbarButton
+        label="Redo"
+        shortcut={formatForDisplay("Mod+Shift+Z")}
+        disabled={!state.canRedo}
+        onClick={() => editor.chain().focus().redo().run()}
+      >
         <Redo2 />
       </ToolbarButton>
 
@@ -137,31 +150,66 @@ export function EditorToolbar({ editor, onEditLink, onImageUpload, disabled = fa
 
       <ToolbarDivider />
 
-      <ToolbarButton label="Bold" shortcut={formatForDisplay("Mod+B")} active={state.bold} onClick={() => editor.chain().focus().toggleBold().run()}>
+      <ToolbarButton
+        label="Bold"
+        shortcut={formatForDisplay("Mod+B")}
+        active={state.bold}
+        onClick={() => editor.chain().focus().toggleBold().run()}
+      >
         <Bold />
       </ToolbarButton>
-      <ToolbarButton label="Italic" shortcut={formatForDisplay("Mod+I")} active={state.italic} onClick={() => editor.chain().focus().toggleItalic().run()}>
+      <ToolbarButton
+        label="Italic"
+        shortcut={formatForDisplay("Mod+I")}
+        active={state.italic}
+        onClick={() => editor.chain().focus().toggleItalic().run()}
+      >
         <Italic />
       </ToolbarButton>
       {/* Buttons marked xl are in the overflow menu when space is tight. */}
       <div className="hidden items-center gap-0.5 xl:flex">
-        <ToolbarButton label="Underline" shortcut={formatForDisplay("Mod+U")} active={state.underline} onClick={() => editor.chain().focus().toggleUnderline().run()}>
+        <ToolbarButton
+          label="Underline"
+          shortcut={formatForDisplay("Mod+U")}
+          active={state.underline}
+          onClick={() => editor.chain().focus().toggleUnderline().run()}
+        >
           <Underline />
         </ToolbarButton>
-        <ToolbarButton label="Strikethrough" shortcut={formatForDisplay("Mod+Shift+S")} active={state.strike} onClick={() => editor.chain().focus().toggleStrike().run()}>
+        <ToolbarButton
+          label="Strikethrough"
+          shortcut={formatForDisplay("Mod+Shift+S")}
+          active={state.strike}
+          onClick={() => editor.chain().focus().toggleStrike().run()}
+        >
           <Strikethrough />
         </ToolbarButton>
       </div>
 
       <ToolbarDivider />
 
-      <ToolbarButton label="Checklist" shortcut={formatForDisplay("Mod+Shift+9")} active={state.taskList} onClick={() => editor.chain().focus().toggleTaskList().run()}>
+      <ToolbarButton
+        label="Checklist"
+        shortcut={formatForDisplay("Mod+Shift+9")}
+        active={state.taskList}
+        onClick={() => editor.chain().focus().toggleTaskList().run()}
+      >
         <ListTodo />
       </ToolbarButton>
-      <ToolbarButton label="Bullet list" shortcut={formatForDisplay("Mod+Shift+8")} active={state.bulletList} onClick={() => editor.chain().focus().toggleBulletList().run()}>
+      <ToolbarButton
+        label="Bullet list"
+        shortcut={formatForDisplay("Mod+Shift+8")}
+        active={state.bulletList}
+        onClick={() => editor.chain().focus().toggleBulletList().run()}
+      >
         <List />
       </ToolbarButton>
-      <ToolbarButton label="Numbered list" shortcut={formatForDisplay("Mod+Shift+7")} active={state.orderedList} onClick={() => editor.chain().focus().toggleOrderedList().run()}>
+      <ToolbarButton
+        label="Numbered list"
+        shortcut={formatForDisplay("Mod+Shift+7")}
+        active={state.orderedList}
+        onClick={() => editor.chain().focus().toggleOrderedList().run()}
+      >
         <ListOrdered />
       </ToolbarButton>
 
@@ -212,7 +260,11 @@ export function EditorToolbar({ editor, onEditLink, onImageUpload, disabled = fa
               <Strikethrough />
               Strikethrough
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => { linkChosen.current = true; }}>
+            <DropdownMenuItem
+              onClick={() => {
+                linkChosen.current = true;
+              }}
+            >
               <Link />
               Link
             </DropdownMenuItem>

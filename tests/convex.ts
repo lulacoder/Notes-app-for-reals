@@ -16,17 +16,35 @@ export function setup() {
 
 export async function account(t: ReturnType<typeof setup>, role: "admin" | "user", banned = false) {
   const now = Date.now();
-  const user = authUserSchema.parse(await t.mutation(components.betterAuth.adapter.create, {
-    input: { model: "user", data: {
-      name: role, email: `${crypto.randomUUID()}@example.com`, emailVerified: true,
-      role, banned, createdAt: now, updatedAt: now,
-    } },
-  }));
-  const session = z.object({ _id: z.string() }).parse(await t.mutation(components.betterAuth.adapter.create, {
-    input: { model: "session", data: {
-      userId: user._id, token: crypto.randomUUID(), expiresAt: now + 3600000,
-      createdAt: now, updatedAt: now,
-    } },
-  }));
+  const user = authUserSchema.parse(
+    await t.mutation(components.betterAuth.adapter.create, {
+      input: {
+        model: "user",
+        data: {
+          name: role,
+          email: `${crypto.randomUUID()}@example.com`,
+          emailVerified: true,
+          role,
+          banned,
+          createdAt: now,
+          updatedAt: now,
+        },
+      },
+    }),
+  );
+  const session = z.object({ _id: z.string() }).parse(
+    await t.mutation(components.betterAuth.adapter.create, {
+      input: {
+        model: "session",
+        data: {
+          userId: user._id,
+          token: crypto.randomUUID(),
+          expiresAt: now + 3600000,
+          createdAt: now,
+          updatedAt: now,
+        },
+      },
+    }),
+  );
   return { user, client: t.withIdentity({ subject: user._id, sessionId: session._id }) };
 }

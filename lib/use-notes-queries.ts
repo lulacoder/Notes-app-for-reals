@@ -14,5 +14,5 @@ export function useNoteSummaries(preloadedNotes: PreloadedNotes) {
 
 export function useTrashCount(preloadedTrashCount: PreloadedTrashCount) {
   const trash = usePreloadedAuthQuery(preloadedTrashCount);
-  return typeof trash === "number" ? trash : trash?.length ?? 0;
+  return typeof trash === "number" ? trash : (trash?.length ?? 0);
 }

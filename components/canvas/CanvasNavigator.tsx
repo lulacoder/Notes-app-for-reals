@@ -27,7 +27,10 @@ export function CanvasNavigator({ engine, dark }: { engine: CanvasEngine; dark: 
         <button
           type="button"
           onClick={engine.fitContent}
-          className={cn(SURFACE, "absolute bottom-20 left-1/2 z-10 -translate-x-1/2 rounded-full px-4 py-2 text-sm font-medium transition-colors hover:bg-accent animate-in fade-in duration-200 motion-reduce:animate-none")}
+          className={cn(
+            SURFACE,
+            "absolute bottom-20 left-1/2 z-10 -translate-x-1/2 rounded-full px-4 py-2 text-sm font-medium transition-colors hover:bg-accent animate-in fade-in duration-200 motion-reduce:animate-none",
+          )}
         >
           Back to your work
         </button>
@@ -35,19 +38,46 @@ export function CanvasNavigator({ engine, dark }: { engine: CanvasEngine; dark: 
       <div className="absolute bottom-20 right-3 z-10 hidden flex-col items-end gap-2 @md:flex @4xl:bottom-4">
         {mapOpen && !empty && <Minimap engine={engine} dark={dark} />}
         <div role="toolbar" aria-label="Canvas view" className={cn(SURFACE, "flex items-center rounded-xl p-1")}>
-          <ToolButton label="Zoom out" shortcut="canvas.zoom.out" className="hidden size-8 rounded-lg @4xl:grid" onClick={() => engine.zoomBy(0.8)}>
+          <ToolButton
+            label="Zoom out"
+            shortcut="canvas.zoom.out"
+            className="hidden size-8 rounded-lg @4xl:grid"
+            onClick={() => engine.zoomBy(0.8)}
+          >
             <Minus size={15} />
           </ToolButton>
-          <ToolButton label="Zoom to 100%" shortcut="canvas.zoom.reset" className="h-8 w-12 rounded-lg text-xs font-medium tabular-nums" onClick={() => engine.zoomTo(1)}>
+          <ToolButton
+            label="Zoom to 100%"
+            shortcut="canvas.zoom.reset"
+            className="h-8 w-12 rounded-lg text-xs font-medium tabular-nums"
+            onClick={() => engine.zoomTo(1)}
+          >
             {zoom}%
           </ToolButton>
-          <ToolButton label="Zoom in" shortcut="canvas.zoom.in" className="hidden size-8 rounded-lg @4xl:grid" onClick={() => engine.zoomBy(1.25)}>
+          <ToolButton
+            label="Zoom in"
+            shortcut="canvas.zoom.in"
+            className="hidden size-8 rounded-lg @4xl:grid"
+            onClick={() => engine.zoomBy(1.25)}
+          >
             <Plus size={15} />
           </ToolButton>
-          <ToolButton label="Fit all content to screen" shortcut="canvas.zoom.fitAll" tip="none" className="size-8 rounded-lg" onClick={engine.fitContent}>
+          <ToolButton
+            label="Fit all content to screen"
+            shortcut="canvas.zoom.fitAll"
+            tip="none"
+            className="size-8 rounded-lg"
+            onClick={engine.fitContent}
+          >
             <Maximize size={15} />
           </ToolButton>
-          <ToolButton label="Map" tip="none" aria-pressed={mapOpen} className={cn("hidden size-8 rounded-lg @4xl:grid", mapOpen && "bg-accent")} onClick={() => setMapOpen(!mapOpen)}>
+          <ToolButton
+            label="Map"
+            tip="none"
+            aria-pressed={mapOpen}
+            className={cn("hidden size-8 rounded-lg @4xl:grid", mapOpen && "bg-accent")}
+            onClick={() => setMapOpen(!mapOpen)}
+          >
             <MapIcon size={15} />
           </ToolButton>
         </div>
@@ -85,11 +115,15 @@ function Minimap({ engine, dark }: { engine: CanvasEngine; dark: boolean }) {
         if (shape.type === "connector" || shape.type === "unknown") continue;
         const b = shapeBounds(shape);
         layer.fillStyle =
-          shape.type === "sticky" ? stickyColor(shape.colorIndex).bg
-          : shape.type === "mindmapNode" && shape.isRoot ? canvasTheme(false).accent
-          : shape.type === "noteEmbed" || shape.type === "mindmapNode" ? canvasTheme(dark).border
-          : inkColor(shape.stroke, dark);
-        layer.globalAlpha = shape.type === "sticky" || shape.type === "noteEmbed" || shape.type === "mindmapNode" ? 1 : 0.28;
+          shape.type === "sticky"
+            ? stickyColor(shape.colorIndex).bg
+            : shape.type === "mindmapNode" && shape.isRoot
+              ? canvasTheme(false).accent
+              : shape.type === "noteEmbed" || shape.type === "mindmapNode"
+                ? canvasTheme(dark).border
+                : inkColor(shape.stroke, dark);
+        layer.globalAlpha =
+          shape.type === "sticky" || shape.type === "noteEmbed" || shape.type === "mindmapNode" ? 1 : 0.28;
         layer.fillRect(b.x * zoom + x, b.y * zoom + y, Math.max(1, b.width * zoom), Math.max(1, b.height * zoom));
       }
     }
@@ -116,7 +150,13 @@ function Minimap({ engine, dark }: { engine: CanvasEngine; dark: boolean }) {
       ctx.fillStyle = canvasTheme(dark).accentSoft;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.roundRect(left, top, Math.max(4, Math.min(WIDTH - 1, end.x) - left), Math.max(4, Math.min(HEIGHT - 1, end.y) - top), 3);
+      ctx.roundRect(
+        left,
+        top,
+        Math.max(4, Math.min(WIDTH - 1, end.x) - left),
+        Math.max(4, Math.min(HEIGHT - 1, end.y) - top),
+        3,
+      );
       ctx.fill();
       ctx.stroke();
     }

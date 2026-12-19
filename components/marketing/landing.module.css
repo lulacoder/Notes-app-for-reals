@@ -148,12 +148,7 @@ main > .container,
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: radial-gradient(
-    ellipse at center,
-    var(--cream) 15%,
-    #fffcf3aa 42%,
-    transparent 70%
-  );
+  background: radial-gradient(ellipse at center, var(--cream) 15%, #fffcf3aa 42%, transparent 70%);
 }
 .collage h1 {
   width: fit-content;
@@ -280,11 +275,7 @@ main > .container,
   font-size: min(2.4vw, 35px);
 }
 .photo::before {
-  background: repeating-linear-gradient(
-    90deg,
-    #c3b999b0 0 1px,
-    #ded2a8cc 1px 4px
-  );
+  background: repeating-linear-gradient(90deg, #c3b999b0 0 1px, #ded2a8cc 1px 4px);
   rotate: -18deg;
   left: 12%;
   width: 60%;
@@ -620,17 +611,7 @@ main > .container,
   box-shadow: 1px 1px var(--ink);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .landing
-    :is(
-      .start,
-      .cta,
-      .cta svg,
-      .start svg,
-      .projects h3,
-      .faq summary,
-      .faq svg,
-      kbd
-    ),
+  .landing :is(.start, .cta, .cta svg, .start svg, .projects h3, .faq summary, .faq svg, kbd),
   .landing nav a::after,
   .signIn::after {
     transition:

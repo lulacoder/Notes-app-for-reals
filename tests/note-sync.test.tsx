@@ -46,7 +46,13 @@ async function openEditors(withVersion = false) {
   const note = await owner.query(api.notes.getNote, { id });
   if (!note) throw new Error("Missing test note");
   const tags = await owner.query(api.tags.listTags, {});
-  const versionId = withVersion ? await owner.mutation(api.versions.createVersion, { noteId: id, title: "Earlier title", content: "<p>Earlier version</p>" }) : null;
+  const versionId = withVersion
+    ? await owner.mutation(api.versions.createVersion, {
+        noteId: id,
+        title: "Earlier title",
+        content: "<p>Earlier version</p>",
+      })
+    : null;
   const versions = await owner.query(api.versions.listVersions, { noteId: id });
   const noteKey = JSON.stringify(["notes:getNote", { id }]);
   const stores = [0, 1].map(() => ({
@@ -54,7 +60,9 @@ async function openEditors(withVersion = false) {
       [noteKey, note],
       [JSON.stringify(["tags:listTags", {}]), tags],
       [JSON.stringify(["versions:listVersions", { noteId: id }]), versions],
-      ...(versionId ? [[JSON.stringify(["versions:getVersion", { id: versionId }]), versions[0]] as [string, unknown]] : []),
+      ...(versionId
+        ? [[JSON.stringify(["versions:getVersion", { id: versionId }]), versions[0]] as [string, unknown]]
+        : []),
     ]),
     listeners: new Map<string, Set<() => void>>(),
   }));
@@ -88,7 +96,9 @@ async function openEditors(withVersion = false) {
           const callbacks = store.listeners.get(key) ?? new Set();
           callbacks.add(notify);
           store.listeners.set(key, callbacks);
-          return () => { callbacks.delete(notify); };
+          return () => {
+            callbacks.delete(notify);
+          };
         },
         localQueryResult: () => store.reads.get(key),
         localQueryLogs: () => undefined,
@@ -117,31 +127,48 @@ async function openEditors(withVersion = false) {
     return client;
   });
   const router: AppRouterInstance = {
-    back() {}, forward() {}, refresh() {}, push() {}, replace() {}, prefetch() {}, bfcacheId: "note-sync",
+    back() {},
+    forward() {},
+    refresh() {},
+    push() {},
+    replace() {},
+    prefetch() {},
+    bfcacheId: "note-sync",
   };
 
   // jsdom has no layout; supply the geometry used by the rich text editor.
   const createRange = document.createRange.bind(document);
-  vi.spyOn(document, "createRange").mockImplementation(() => Object.assign(createRange(), {
-    getClientRects: () => [new DOMRect()],
-    getBoundingClientRect: () => new DOMRect(),
-  }));
-  vi.stubGlobal("ResizeObserver", class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  });
+  vi.spyOn(document, "createRange").mockImplementation(() =>
+    Object.assign(createRange(), {
+      getClientRects: () => [new DOMRect()],
+      getBoundingClientRect: () => new DOMRect(),
+    }),
+  );
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   const containers = clients.map(() => document.body.appendChild(document.createElement("div")));
   const roots = containers.map((container) => createRoot(container));
   const left = new Set<number>();
   await act(async () => {
-    roots.forEach((root, index) => root.render(
-      <AppRouterContext.Provider value={router}>
-        <ConvexProviderWithAuth client={clients[index]} useAuth={useTestAuth}>
-          <ToastProvider><KeyboardShortcutsProvider platform="mac"><NoteEditor noteId={id} initialNote={note} /></KeyboardShortcutsProvider></ToastProvider>
-        </ConvexProviderWithAuth>
-      </AppRouterContext.Provider>,
-    ));
+    roots.forEach((root, index) =>
+      root.render(
+        <AppRouterContext.Provider value={router}>
+          <ConvexProviderWithAuth client={clients[index]} useAuth={useTestAuth}>
+            <ToastProvider>
+              <KeyboardShortcutsProvider platform="mac">
+                <NoteEditor noteId={id} initialNote={note} />
+              </KeyboardShortcutsProvider>
+            </ToastProvider>
+          </ConvexProviderWithAuth>
+        </AppRouterContext.Provider>,
+      ),
+    );
   });
   const editors = containers.map((container) => {
     const element = container.querySelector<HTMLElement & { editor?: Editor }>(".tiptap");
@@ -156,7 +183,9 @@ async function openEditors(withVersion = false) {
     readDrafts: () => listDrafts(note.userId),
     readNote: () => owner.query(api.notes.getNote, { id }),
     readVersions: () => owner.query(api.versions.listVersions, { noteId: id }),
-    changeBeforeRestore(content: string) { editBeforeRestore = content; },
+    changeBeforeRestore(content: string) {
+      editBeforeRestore = content;
+    },
     async restoreEarlierVersion(index: number) {
       await act(async () => {
         await import("@/components/VersionHistory");
@@ -174,16 +203,24 @@ async function openEditors(withVersion = false) {
     },
     holdNextSave(index: number) {
       let release = () => {};
-      heldResponses.set(index, new Promise<void>((resolve) => { release = resolve; }));
+      heldResponses.set(
+        index,
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+      );
       releases.push(release);
       return release;
     },
     async edit(index: number, content: string) {
-      await act(async () => { editors[index].commands.setContent(content); });
+      await act(async () => {
+        editors[index].commands.setContent(content);
+      });
     },
     async choose(index: number, label: string) {
-      const button = [...containers[index].querySelectorAll("button")]
-        .find((item) => item.textContent?.trim() === label);
+      const button = [...containers[index].querySelectorAll("button")].find(
+        (item) => item.textContent?.trim() === label,
+      );
       if (!button) throw new Error(`Missing button: ${label}`);
       await act(async () => button.click());
     },
@@ -193,7 +230,11 @@ async function openEditors(withVersion = false) {
     },
     async close() {
       releases.forEach((release) => release());
-      await act(async () => roots.forEach((root, index) => { if (!left.has(index)) root.unmount(); }));
+      await act(async () =>
+        roots.forEach((root, index) => {
+          if (!left.has(index)) root.unmount();
+        }),
+      );
       containers.forEach((container) => container.remove());
       await Promise.all(clients.map((client) => client.close()));
       vi.restoreAllMocks();
@@ -202,35 +243,44 @@ async function openEditors(withVersion = false) {
   };
 }
 
-it.each([0, 1])("client %i accepts a remote revert to the pre-save content after its save completes", async (source) => {
-  const session = await openEditors();
-  try {
-    const release = session.holdNextSave(source);
-    await session.edit(source, "<p>First edit</p>");
-    await settleAutosave();
-    expect((await session.readNote())?.content).toBe("<p>First edit</p>");
-    expect(session.editors[1 - source].getHTML()).toBe("<p>First edit</p>");
+it.each([0, 1])(
+  "client %i accepts a remote revert to the pre-save content after its save completes",
+  async (source) => {
+    const session = await openEditors();
+    try {
+      const release = session.holdNextSave(source);
+      await session.edit(source, "<p>First edit</p>");
+      await settleAutosave();
+      expect((await session.readNote())?.content).toBe("<p>First edit</p>");
+      expect(session.editors[1 - source].getHTML()).toBe("<p>First edit</p>");
 
-    // The other client reverts before the source has observed its own committed save.
-    await session.edit(1 - source, ORIGINAL_CONTENT);
-    await settleAutosave();
-    expect((await session.readNote())?.content).toBe(ORIGINAL_CONTENT);
-    expect(session.editors[source].getHTML()).toBe("<p>First edit</p>");
+      // The other client reverts before the source has observed its own committed save.
+      await session.edit(1 - source, ORIGINAL_CONTENT);
+      await settleAutosave();
+      expect((await session.readNote())?.content).toBe(ORIGINAL_CONTENT);
+      expect(session.editors[source].getHTML()).toBe("<p>First edit</p>");
 
-    await act(async () => release());
-    await waitForEditor(() => expect(session.editors.map((editor) => editor.getHTML())).toEqual([ORIGINAL_CONTENT, ORIGINAL_CONTENT]));
-    await settleAutosave();
-    expect(session.containers[source].querySelector('[role="status"]')?.textContent).toBe("Synced");
-    expect(session.containers[source].textContent).not.toContain("Choose which version to keep");
-  } finally {
-    await session.close();
-  }
-});
+      await act(async () => release());
+      await waitForEditor(() =>
+        expect(session.editors.map((editor) => editor.getHTML())).toEqual([ORIGINAL_CONTENT, ORIGINAL_CONTENT]),
+      );
+      await settleAutosave();
+      expect(session.containers[source].querySelector('[role="status"]')?.textContent).toBe("Synced");
+      expect(session.containers[source].textContent).not.toContain("Choose which version to keep");
+    } finally {
+      await session.close();
+    }
+  },
+);
 
 it("syncs alternating edits in both directions", async () => {
   const session = await openEditors();
   try {
-    for (const [index, content] of [[0, "<p>From A</p>"], [1, "<p>From B</p>"], [0, "<p>From A again</p>"]] as const) {
+    for (const [index, content] of [
+      [0, "<p>From A</p>"],
+      [1, "<p>From B</p>"],
+      [0, "<p>From A again</p>"],
+    ] as const) {
       await session.edit(index, content);
       await settleAutosave();
       expect((await session.readNote())?.content).toBe(content);
@@ -249,9 +299,13 @@ it("preserves typing made while a save is in flight", async () => {
     await session.edit(0, "<p>Submitted edit</p>");
     await settleAutosave();
     await session.edit(0, "<p>Still typing</p>");
-    await vi.waitFor(async () => expect(await session.readDrafts()).toContainEqual(expect.objectContaining({
-      text: { title: "Title", content: "<p>Still typing</p>" },
-    })));
+    await vi.waitFor(async () =>
+      expect(await session.readDrafts()).toContainEqual(
+        expect.objectContaining({
+          text: { title: "Title", content: "<p>Still typing</p>" },
+        }),
+      ),
+    );
     await act(async () => release());
     expect(session.editors[0].getHTML()).toBe("<p>Still typing</p>");
     await settleAutosave();
@@ -320,7 +374,10 @@ it("restores after an in-flight save and snapshots the unsaved draft without a l
     expect(session.editors[0].getHTML()).toBe("<p>Earlier version</p>");
     await settleAutosave();
     expect((await session.readNote())?.content).toBe("<p>Earlier version</p>");
-    expect(session.editors.map((editor) => editor.getHTML())).toEqual(["<p>Earlier version</p>", "<p>Earlier version</p>"]);
+    expect(session.editors.map((editor) => editor.getHTML())).toEqual([
+      "<p>Earlier version</p>",
+      "<p>Earlier version</p>",
+    ]);
   } finally {
     await session.close();
   }

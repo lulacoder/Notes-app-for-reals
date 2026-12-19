@@ -79,8 +79,17 @@ type Gesture =
   | { kind: "pinch"; distance: number; center: Point; view: Viewport }
   | { kind: "marquee"; start: Point; keep: readonly string[] }
   | {
-      kind: "move"; start: Point; origin: Point; base: Shape[]; ids: ReadonlySet<string>; bounds: Bounds;
-      targets: Bounds[]; moved: boolean; clicked: string; copy: boolean; toggled: boolean;
+      kind: "move";
+      start: Point;
+      origin: Point;
+      base: Shape[];
+      ids: ReadonlySet<string>;
+      bounds: Bounds;
+      targets: Bounds[];
+      moved: boolean;
+      clicked: string;
+      copy: boolean;
+      toggled: boolean;
     }
   | { kind: "resize"; handle: Handle; start: Point; base: Shape[]; ids: ReadonlySet<string>; from: Bounds }
   | { kind: "endpoint"; id: string; end: 0 | 1; base: Shape[] }
@@ -105,16 +114,35 @@ interface Attachment {
 }
 
 const CURSORS: Record<Handle, string> = {
-  nw: "nwse-resize", se: "nwse-resize", ne: "nesw-resize", sw: "nesw-resize",
-  n: "ns-resize", s: "ns-resize", e: "ew-resize", w: "ew-resize",
+  nw: "nwse-resize",
+  se: "nwse-resize",
+  ne: "nesw-resize",
+  sw: "nesw-resize",
+  n: "ns-resize",
+  s: "ns-resize",
+  e: "ew-resize",
+  w: "ew-resize",
 };
 
 export type NudgeDirection = "left" | "right" | "up" | "down";
 
 // What a keyboard shortcut asks the canvas to do.
 export type CanvasCommand =
-  | "cancel" | "delete" | "edit" | "addConnected" | "undo" | "redo" | "selectAll" | "duplicate"
-  | "zoomIn" | "zoomOut" | "zoomReset" | "fitAll" | "fitSelection" | "bringToFront" | "sendToBack"
+  | "cancel"
+  | "delete"
+  | "edit"
+  | "addConnected"
+  | "undo"
+  | "redo"
+  | "selectAll"
+  | "duplicate"
+  | "zoomIn"
+  | "zoomOut"
+  | "zoomReset"
+  | "fitAll"
+  | "fitSelection"
+  | "bringToFront"
+  | "sendToBack"
   | { tool: Tool }
   | { nudge: NudgeDirection; far?: boolean };
 
@@ -258,8 +286,10 @@ export class CanvasEngine {
     if (!from || !to) return shapeBounds(shape);
     const { start, end } = connectorCurve(shapeBounds(from), shapeBounds(to));
     return {
-      x: Math.min(start.x, end.x), y: Math.min(start.y, end.y),
-      width: Math.abs(end.x - start.x), height: Math.abs(end.y - start.y),
+      x: Math.min(start.x, end.x),
+      y: Math.min(start.y, end.y),
+      width: Math.abs(end.x - start.x),
+      height: Math.abs(end.y - start.y),
     };
   }
 
@@ -368,7 +398,9 @@ export class CanvasEngine {
 
   selectAll() {
     this.settle();
-    this.select(this.shapes.filter((shape) => shape.type !== "connector" && shape.type !== "unknown").map((shape) => shape.id));
+    this.select(
+      this.shapes.filter((shape) => shape.type !== "connector" && shape.type !== "unknown").map((shape) => shape.id),
+    );
   }
 
   deleteSelection() {
@@ -431,10 +463,7 @@ export class CanvasEngine {
   }
 
   private dropPoint(): Point {
-    return toWorld(
-      this.pointerInside ? this.pointer : { x: this.size.width / 2, y: this.size.height / 2 },
-      this.view,
-    );
+    return toWorld(this.pointerInside ? this.pointer : { x: this.size.width / 2, y: this.size.height / 2 }, this.view);
   }
 
   reorderSelection(to: "front" | "back") {
@@ -472,14 +501,27 @@ export class CanvasEngine {
     let x = point.x - 140;
     let y = point.y - 95;
     // Sending several notes at once fans them out.
-    while (this.shapes.some((shape) => shape.type === "noteEmbed" && Math.abs(shape.x - x) < 8 && Math.abs(shape.y - y) < 8)) {
+    while (
+      this.shapes.some((shape) => shape.type === "noteEmbed" && Math.abs(shape.x - x) < 8 && Math.abs(shape.y - y) < 8)
+    ) {
       x += 28;
       y += 28;
     }
-    this.insert([{
-      id: generateId(), type: "noteEmbed", x, y, width: 280, height: 190, stroke: "#d5dde2", strokeWidth: 1,
-      noteId: note.id, noteTitle: note.title, notePreview: note.preview.slice(0, 300),
-    }]);
+    this.insert([
+      {
+        id: generateId(),
+        type: "noteEmbed",
+        x,
+        y,
+        width: 280,
+        height: 190,
+        stroke: "#d5dde2",
+        strokeWidth: 1,
+        noteId: note.id,
+        noteTitle: note.title,
+        notePreview: note.preview.slice(0, 300),
+      },
+    ]);
     this.setTool("select");
   }
 
@@ -508,8 +550,16 @@ export class CanvasEngine {
 
   private createSticky(at: Point, text: string): Shape {
     return {
-      id: generateId(), type: "sticky", x: at.x - 105, y: at.y - 95, width: 210, height: 190,
-      stroke: INK, strokeWidth: 1, text, colorIndex: this.style.sticky,
+      id: generateId(),
+      type: "sticky",
+      x: at.x - 105,
+      y: at.y - 95,
+      width: 210,
+      height: 190,
+      stroke: INK,
+      strokeWidth: 1,
+      text,
+      colorIndex: this.style.sticky,
     };
   }
 
@@ -519,12 +569,22 @@ export class CanvasEngine {
     const point = at ?? toWorld({ x: this.size.width / 2, y: this.size.height / 2 }, this.view);
     const common = { id: generateId(), stroke: INK, strokeWidth: 1 };
     const shape: Shape =
-      tool === "sticky" ? this.createSticky(point, "")
-      : tool === "mindmap" ? {
-          ...common, type: "mindmapNode", x: point.x - 95, y: point.y - 32, width: 190, height: 64,
-          text: "", parentId: null, isRoot: true, collapsed: false,
-        }
-      : { ...common, type: "text", stroke: this.style.stroke, x: point.x, y: point.y + 8, text: "", fontSize: 24 };
+      tool === "sticky"
+        ? this.createSticky(point, "")
+        : tool === "mindmap"
+          ? {
+              ...common,
+              type: "mindmapNode",
+              x: point.x - 95,
+              y: point.y - 32,
+              width: 190,
+              height: 64,
+              text: "",
+              parentId: null,
+              isRoot: true,
+              collapsed: false,
+            }
+          : { ...common, type: "text", stroke: this.style.stroke, x: point.x, y: point.y + 8, text: "", fontSize: 24 };
     this.tool = "select";
     this.updateCursor();
     this.beginEditing(shape, true, [shape]);
@@ -579,8 +639,7 @@ export class CanvasEngine {
     if (!editing) return;
     this.editing = null;
     const shape = this.index.get(editing.id);
-    if (shape?.type === "text" && !shape.text.trim())
-      this.shapes = deleteShapes(this.shapes, new Set([editing.id]));
+    if (shape?.type === "text" && !shape.text.trim()) this.shapes = deleteShapes(this.shapes, new Set([editing.id]));
     if (sameShapes(this.shapes, editing.base)) this.shapes = editing.base;
     else {
       this.remember(editing.base);
@@ -601,7 +660,18 @@ export class CanvasEngine {
     const common = { id: generateId(), stroke: from.stroke, strokeWidth: from.strokeWidth };
     let shape: Shape;
     if (from.type === "mindmapNode")
-      shape = { ...common, type: "mindmapNode", x: 0, y: 0, width: 180, height: 64, text: "", parentId: from.id, isRoot: false, collapsed: false };
+      shape = {
+        ...common,
+        type: "mindmapNode",
+        x: 0,
+        y: 0,
+        width: 180,
+        height: 64,
+        text: "",
+        parentId: from.id,
+        isRoot: false,
+        collapsed: false,
+      };
     else if (from.type === "rectangle" || from.type === "circle") shape = { ...from, id: common.id, text: undefined };
     else if (from.type === "sticky") shape = { ...from, id: common.id, text: "" };
     else shape = this.createSticky({ x: 0, y: 0 }, "");
@@ -613,12 +683,23 @@ export class CanvasEngine {
       middle = along;
       // Step sideways past anything already there: 1, -1, 2, -2...
       for (let i = 1; i < 24; i++) {
-        const spot = { x: middle.x - own.width / 2, y: middle.y - own.height / 2, width: own.width, height: own.height };
-        if (!this.shapes.some((other) => other.type !== "connector" && other.type !== "unknown" && intersects(shapeBounds(other), spot))) break;
+        const spot = {
+          x: middle.x - own.width / 2,
+          y: middle.y - own.height / 2,
+          width: own.width,
+          height: own.height,
+        };
+        if (
+          !this.shapes.some(
+            (other) => other.type !== "connector" && other.type !== "unknown" && intersects(shapeBounds(other), spot),
+          )
+        )
+          break;
         const step = Math.ceil(i / 2) * (i % 2 ? 1 : -1);
-        middle = side === "e" || side === "w"
-          ? { x: along.x, y: along.y + step * (own.height + 24) }
-          : { x: along.x + step * (own.width + 24), y: along.y };
+        middle =
+          side === "e" || side === "w"
+            ? { x: along.x, y: along.y + step * (own.height + 24) }
+            : { x: along.x + step * (own.width + 24), y: along.y };
       }
     }
     shape = translateShape(shape, middle.x - own.x - own.width / 2, middle.y - own.y - own.height / 2);
@@ -629,8 +710,16 @@ export class CanvasEngine {
   private createConnector(from: Shape, to: Shape): Shape {
     const mindmap = from.type === "mindmapNode" && to.type === "mindmapNode";
     return {
-      id: generateId(), type: "connector", x: 0, y: 0, stroke: mindmap ? "#e85b7b" : "#8a93a0",
-      strokeWidth: 2, fromId: from.id, toId: to.id, points: [], ...(mindmap ? {} : { arrow: true }),
+      id: generateId(),
+      type: "connector",
+      x: 0,
+      y: 0,
+      stroke: mindmap ? "#e85b7b" : "#8a93a0",
+      strokeWidth: 2,
+      fromId: from.id,
+      toId: to.id,
+      points: [],
+      ...(mindmap ? {} : { arrow: true }),
     };
   }
 
@@ -836,8 +925,15 @@ export class CanvasEngine {
     if (this.sceneDirty && this.sceneContext) {
       fitCanvas(this.attached.scene, width, height, dpr);
       renderScene(this.sceneContext, this.display, {
-        width, height, dpr, view: this.view, dark: this.dark, byId: this.index, notes: this.notes,
-        editing: this.editing?.id, faded: this.gesture?.kind === "erase" ? this.gesture.ids : undefined,
+        width,
+        height,
+        dpr,
+        view: this.view,
+        dark: this.dark,
+        byId: this.index,
+        notes: this.notes,
+        editing: this.editing?.id,
+        faded: this.gesture?.kind === "erase" ? this.gesture.ids : undefined,
       });
     }
     if (this.overlayDirty && this.overlayContext) {
@@ -846,12 +942,20 @@ export class CanvasEngine {
       const selected = this.selectedShapes();
       const ghost = this.gesture?.kind === "move" && this.gesture.moved;
       renderOverlay(this.overlayContext, {
-        width, height, dpr, view: this.view, dark: this.dark, byId: this.index,
+        width,
+        height,
+        dpr,
+        view: this.view,
+        dark: this.dark,
+        byId: this.index,
         selected: ghost ? [] : selected,
         frame: ghost || this.gesture?.kind === "marquee" ? null : this.handleFrame(),
         endpoints: this.lineEndpoints(),
         connect: this.gesture ? null : this.connectFrame(),
-        hover: this.hover && !this.gesture && !this.selection.includes(this.hover) ? (this.index.get(this.hover) ?? null) : null,
+        hover:
+          this.hover && !this.gesture && !this.selection.includes(this.hover)
+            ? (this.index.get(this.hover) ?? null)
+            : null,
         target: this.target,
         marquee: this.marquee,
         guides: this.guides,
@@ -866,7 +970,10 @@ export class CanvasEngine {
 
   private connectionPreview(from: Shape) {
     const point = toWorld(this.pointer, this.view);
-    return connectorCurve(shapeBounds(from), this.target ? shapeBounds(this.target) : { ...point, width: 0, height: 0 });
+    return connectorCurve(
+      shapeBounds(from),
+      this.target ? shapeBounds(this.target) : { ...point, width: 0, height: 0 },
+    );
   }
 
   // Advance camera movement. Returns whether more frames are needed.
@@ -909,7 +1016,9 @@ export class CanvasEngine {
     if (!gesture) return false;
     const drags =
       ((gesture.kind === "move" || gesture.kind === "connect") && gesture.moved) ||
-      gesture.kind === "marquee" || gesture.kind === "resize" || gesture.kind === "endpoint" ||
+      gesture.kind === "marquee" ||
+      gesture.kind === "resize" ||
+      gesture.kind === "endpoint" ||
       (gesture.kind === "draw" && this.draft !== null && this.draft.type !== "freehand");
     if (!drags) return false;
     const push = (at: number, size: number) =>
@@ -936,7 +1045,10 @@ export class CanvasEngine {
     const shape = this.index.get(this.selection[0]);
     if (shape?.type !== "line" || shape.points.length < 4) return null;
     const p = shape.points;
-    return [{ x: p[0], y: p[1] }, { x: p[p.length - 2], y: p[p.length - 1] }];
+    return [
+      { x: p[0], y: p[1] },
+      { x: p[p.length - 2], y: p[p.length - 1] },
+    ];
   }
 
   private connectFrame(): Bounds | null {
@@ -955,7 +1067,8 @@ export class CanvasEngine {
     const reach = touch ? 16 : 8;
     const right = b.x + b.width;
     const bottom = b.y + b.height;
-    if (point.x < b.x - reach || point.x > right + reach || point.y < b.y - reach || point.y > bottom + reach) return null;
+    if (point.x < b.x - reach || point.x > right + reach || point.y < b.y - reach || point.y > bottom + reach)
+      return null;
     const corner = Math.min(reach + 2, Math.max(6, Math.min(b.width, b.height) / 3));
     const west = Math.abs(point.x - b.x) <= corner;
     const east = Math.abs(point.x - right) <= corner;
@@ -1057,7 +1170,12 @@ export class CanvasEngine {
   }
 
   private beginGesture(event: PointerEvent, point: Point, world: Point, touch: boolean): Gesture | null {
-    const pan = (): Gesture => ({ kind: "pan", start: point, view: this.view, samples: [{ at: event.timeStamp, point }] });
+    const pan = (): Gesture => ({
+      kind: "pan",
+      start: point,
+      view: this.view,
+      samples: [{ at: event.timeStamp, point }],
+    });
     if (this.tool === "pan" || this.panHeld || event.button === 1) return pan();
     switch (this.tool) {
       case "select":
@@ -1112,14 +1230,30 @@ export class CanvasEngine {
       if (targets.length === 200) break;
     }
     return {
-      kind: "move", start: world, origin: point, base: this.shapes, ids, targets, moved: false, clicked: hit.id,
+      kind: "move",
+      start: world,
+      origin: point,
+      base: this.shapes,
+      ids,
+      targets,
+      moved: false,
+      clicked: hit.id,
       bounds: unionBounds(moving.map(shapeBounds)) ?? { ...world, width: 0, height: 0 },
-      copy: event.altKey, toggled,
+      copy: event.altKey,
+      toggled,
     };
   }
 
   private createDraft(points: number[]): Shape {
-    return { id: generateId(), type: "freehand", x: 0, y: 0, points, stroke: this.style.stroke, strokeWidth: this.style.strokeWidth };
+    return {
+      id: generateId(),
+      type: "freehand",
+      x: 0,
+      y: 0,
+      points,
+      stroke: this.style.stroke,
+      strokeWidth: this.style.strokeWidth,
+    };
   }
 
   private pointerMove = (event: PointerEvent) => {
@@ -1142,7 +1276,8 @@ export class CanvasEngine {
       for (const item of events.length ? events : [event]) {
         const world = this.worldAt(item);
         const n = points.length;
-        if (Math.hypot(world.x - points[n - 2], world.y - points[n - 1]) * this.view.zoom >= 0.75) points.push(world.x, world.y);
+        if (Math.hypot(world.x - points[n - 2], world.y - points[n - 1]) * this.view.zoom >= 0.75)
+          points.push(world.x, world.y);
       }
       this.draft = { ...this.draft, points };
       this.overlayDirty = true;
@@ -1192,22 +1327,30 @@ export class CanvasEngine {
         const keepAspect = pointer.shift || chosen.some((shape) => shape.type === "text");
         const roomy = chosen.length === 1 && isBox(chosen[0]) && chosen[0].type !== "rectangle";
         const to = resizeBounds(gesture.from, gesture.handle, world.x - gesture.start.x, world.y - gesture.start.y, {
-          keepAspect, min: roomy ? 48 : 8,
+          keepAspect,
+          min: roomy ? 48 : 8,
         });
-        this.show(gesture.base.map((shape) => (gesture.ids.has(shape.id) ? scaleShape(shape, gesture.from, to) : shape)));
+        this.show(
+          gesture.base.map((shape) => (gesture.ids.has(shape.id) ? scaleShape(shape, gesture.from, to) : shape)),
+        );
         break;
       }
       case "endpoint":
-        this.show(gesture.base.map((shape) => {
-          if (shape.id !== gesture.id || shape.type !== "line") return shape;
-          const n = shape.points.length;
-          const fixed = gesture.end === 0 ? { x: shape.points[n - 2], y: shape.points[n - 1] } : { x: shape.points[0], y: shape.points[1] };
-          const at = pointer.shift ? straighten(fixed, world) : world;
-          const points = [...shape.points];
-          points[gesture.end === 0 ? 0 : n - 2] = at.x;
-          points[gesture.end === 0 ? 1 : n - 1] = at.y;
-          return { ...shape, points };
-        }));
+        this.show(
+          gesture.base.map((shape) => {
+            if (shape.id !== gesture.id || shape.type !== "line") return shape;
+            const n = shape.points.length;
+            const fixed =
+              gesture.end === 0
+                ? { x: shape.points[n - 2], y: shape.points[n - 1] }
+                : { x: shape.points[0], y: shape.points[1] };
+            const at = pointer.shift ? straighten(fixed, world) : world;
+            const points = [...shape.points];
+            points[gesture.end === 0 ? 0 : n - 2] = at.x;
+            points[gesture.end === 0 ? 1 : n - 1] = at.y;
+            return { ...shape, points };
+          }),
+        );
         break;
       case "draw":
         this.updateDraw(gesture, world);
@@ -1268,7 +1411,11 @@ export class CanvasEngine {
     if (this.tool === "line" || this.tool === "arrow") {
       const end = this.pointer.shift ? straighten(start, world) : world;
       this.draft = {
-        ...common, type: "line", x: 0, y: 0, points: [start.x, start.y, end.x, end.y],
+        ...common,
+        type: "line",
+        x: 0,
+        y: 0,
+        points: [start.x, start.y, end.x, end.y],
         ...(this.tool === "arrow" ? { arrow: true } : {}),
       };
       return;
@@ -1281,9 +1428,18 @@ export class CanvasEngine {
       dy = Math.sign(dy || 1) * size;
     }
     const b = rectangle(start, { x: start.x + dx, y: start.y + dy });
-    this.draft = this.tool === "circle"
-      ? { ...common, type: "circle", x: b.x + b.width / 2, y: b.y + b.height / 2, radius: b.width / 2, ...(b.width === b.height ? {} : { radiusY: b.height / 2 }), fill }
-      : { ...common, type: "rectangle", ...b, fill };
+    this.draft =
+      this.tool === "circle"
+        ? {
+            ...common,
+            type: "circle",
+            x: b.x + b.width / 2,
+            y: b.y + b.height / 2,
+            radius: b.width / 2,
+            ...(b.width === b.height ? {} : { radiusY: b.height / 2 }),
+            fill,
+          }
+        : { ...common, type: "rectangle", ...b, fill };
   }
 
   private eraseAlong(gesture: Extract<Gesture, { kind: "erase" }>, world: Point) {
@@ -1291,7 +1447,10 @@ export class CanvasEngine {
     const remaining = this.shapes.filter((shape) => !gesture.ids.has(shape.id));
     for (let i = 1; i <= steps; i++) {
       const t = i / steps;
-      const point = { x: gesture.last.x + (world.x - gesture.last.x) * t, y: gesture.last.y + (world.y - gesture.last.y) * t };
+      const point = {
+        x: gesture.last.x + (world.x - gesture.last.x) * t,
+        y: gesture.last.y + (world.y - gesture.last.y) * t,
+      };
       const hit = hitTest(remaining, point, this.view.zoom, this.index);
       if (!hit) continue;
       gesture.ids.add(hit.id);
@@ -1326,7 +1485,8 @@ export class CanvasEngine {
     switch (gesture.kind) {
       case "pan":
         this.release(gesture, event.timeStamp);
-        if (event.pointerType === "touch" && distance(gesture.start, point) < DRAG_THRESHOLD) this.tap(event, point, world, null);
+        if (event.pointerType === "touch" && distance(gesture.start, point) < DRAG_THRESHOLD)
+          this.tap(event, point, world, null);
         break;
       case "marquee":
         if (distance(toScreen(gesture.start, this.view), point) < DRAG_THRESHOLD) this.tap(event, point, world, null);
@@ -1374,9 +1534,10 @@ export class CanvasEngine {
 
   private finishDraw(gesture: Extract<Gesture, { kind: "draw" }>, draft: Shape | null) {
     if (draft?.type === "freehand") {
-      const points = draft.points.length < 4
-        ? [...draft.points, draft.points[0] + 0.1, draft.points[1]]
-        : simplifyPoints(draft.points, 0.35 / this.view.zoom);
+      const points =
+        draft.points.length < 4
+          ? [...draft.points, draft.points[0] + 0.1, draft.points[1]]
+          : simplifyPoints(draft.points, 0.35 / this.view.zoom);
       this.commit([...this.shapes, { ...draft, points: roundPoints(points) }]);
       return;
     }
@@ -1385,9 +1546,10 @@ export class CanvasEngine {
       // A click without a drag adds one at a comfortable size.
       const { stroke, strokeWidth, filled } = this.style;
       const common = { id: generateId(), stroke, strokeWidth, fill: filled ? tint(stroke) : "transparent" };
-      shape = this.tool === "circle"
-        ? { ...common, type: "circle", ...gesture.start, radius: 70 }
-        : { ...common, type: "rectangle", x: gesture.start.x - 90, y: gesture.start.y - 60, width: 180, height: 120 };
+      shape =
+        this.tool === "circle"
+          ? { ...common, type: "circle", ...gesture.start, radius: 70 }
+          : { ...common, type: "rectangle", x: gesture.start.x - 90, y: gesture.start.y - 60, width: 180, height: 120 };
     }
     if (!shape) return;
     this.selection = [shape.id];
@@ -1409,8 +1571,14 @@ export class CanvasEngine {
       return this.addConnected(from, gesture.side, world);
     }
     const arrow: Shape = {
-      id: generateId(), type: "line", x: 0, y: 0, points: [gesture.start.x, gesture.start.y, world.x, world.y],
-      stroke: this.style.stroke, strokeWidth: this.style.strokeWidth, arrow: true,
+      id: generateId(),
+      type: "line",
+      x: 0,
+      y: 0,
+      points: [gesture.start.x, gesture.start.y, world.x, world.y],
+      stroke: this.style.stroke,
+      strokeWidth: this.style.strokeWidth,
+      arrow: true,
     };
     this.selection = [arrow.id];
     this.commit([...this.shapes, arrow]);
@@ -1456,7 +1624,8 @@ export class CanvasEngine {
     const { gesture, draft, display } = this;
     if (!gesture) return;
     this.cancelGesture();
-    if (gesture.kind === "resize" || gesture.kind === "endpoint" || (gesture.kind === "move" && gesture.moved)) this.commit(display);
+    if (gesture.kind === "resize" || gesture.kind === "endpoint" || (gesture.kind === "move" && gesture.moved))
+      this.commit(display);
     else if (gesture.kind === "draw" && draft?.type === "freehand") this.finishDraw(gesture, draft);
   }
 
@@ -1474,7 +1643,8 @@ export class CanvasEngine {
     let hover: string | null = null;
     if (this.tool === "select" && !this.editing && !this.panHeld) {
       const overControl =
-        this.connectSideAt(this.pointer, false) !== null || this.endpointAt(this.pointer, false) !== null ||
+        this.connectSideAt(this.pointer, false) !== null ||
+        this.endpointAt(this.pointer, false) !== null ||
         this.handleAt(this.pointer, false) !== null;
       if (!overControl)
         hover = hitTest(this.display, toWorld(this.pointer, this.view), this.view.zoom, this.index)?.id ?? null;
@@ -1551,7 +1721,8 @@ export class CanvasEngine {
     if (event.type === "gesturestart") {
       this.stopMotion();
       this.pinchBase = { zoom: this.view.zoom };
-    } else if (this.pinchBase) this.setView(zoomAt(this.view, this.locate({ clientX, clientY }), this.pinchBase.zoom * scale));
+    } else if (this.pinchBase)
+      this.setView(zoomAt(this.view, this.locate({ clientX, clientY }), this.pinchBase.zoom * scale));
   };
 
   // --- Keyboard ------------------------------------------------------------
@@ -1612,17 +1783,39 @@ export class CanvasEngine {
         this.addConnected(shape, "e");
         return true;
       }
-      case "undo": this.undo(); return true;
-      case "redo": this.redo(); return true;
-      case "selectAll": this.selectAll(); return true;
-      case "duplicate": this.duplicateSelection(); return true;
-      case "zoomIn": this.zoomBy(1.25); return true;
-      case "zoomOut": this.zoomBy(0.8); return true;
-      case "zoomReset": this.zoomTo(1); return true;
-      case "fitAll": this.fitContent(); return true;
-      case "fitSelection": this.fitSelection(); return true;
-      case "bringToFront": this.reorderSelection("front"); return true;
-      case "sendToBack": this.reorderSelection("back"); return true;
+      case "undo":
+        this.undo();
+        return true;
+      case "redo":
+        this.redo();
+        return true;
+      case "selectAll":
+        this.selectAll();
+        return true;
+      case "duplicate":
+        this.duplicateSelection();
+        return true;
+      case "zoomIn":
+        this.zoomBy(1.25);
+        return true;
+      case "zoomOut":
+        this.zoomBy(0.8);
+        return true;
+      case "zoomReset":
+        this.zoomTo(1);
+        return true;
+      case "fitAll":
+        this.fitContent();
+        return true;
+      case "fitSelection":
+        this.fitSelection();
+        return true;
+      case "bringToFront":
+        this.reorderSelection("front");
+        return true;
+      case "sendToBack":
+        this.reorderSelection("back");
+        return true;
     }
   }
 
@@ -1641,7 +1834,9 @@ export class CanvasEngine {
     const ids = new Set(this.selection);
     this.commit(
       this.shapes.map((shape) =>
-        ids.has(shape.id) && shape.type !== "connector" && shape.type !== "unknown" ? translateShape(shape, x * step, y * step) : shape,
+        ids.has(shape.id) && shape.type !== "connector" && shape.type !== "unknown"
+          ? translateShape(shape, x * step, y * step)
+          : shape,
       ),
       `nudge:${this.selection.join()}`,
     );
@@ -1649,7 +1844,10 @@ export class CanvasEngine {
 }
 
 function sameShapes(a: Shape[], b: Shape[]): boolean {
-  return a === b || (a.length === b.length && a.every((shape, i) => shape === b[i] || JSON.stringify(shape) === JSON.stringify(b[i])));
+  return (
+    a === b ||
+    (a.length === b.length && a.every((shape, i) => shape === b[i] || JSON.stringify(shape) === JSON.stringify(b[i])))
+  );
 }
 
 function withText(shape: Shape, text: string): Shape {

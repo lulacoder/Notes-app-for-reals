@@ -37,12 +37,14 @@ export function SelectionMenu({ editor, onEditLink, onCreateTask }: SelectionMen
       options={{ placement: "top", offset: 8 }}
       shouldShow={({ editor, element, view, state }) => {
         const { selection, doc } = state;
-        return selection instanceof TextSelection
-          && !selection.empty
+        return (
+          selection instanceof TextSelection &&
+          !selection.empty &&
           // Code can't be formatted, so without tasks there is nothing to show.
-          && (!!onCreateTask || !editor.isActive("codeBlock"))
-          && (view.hasFocus() || element.contains(document.activeElement))
-          && !!doc.textBetween(selection.from, selection.to, " ").trim();
+          (!!onCreateTask || !editor.isActive("codeBlock")) &&
+          (view.hasFocus() || element.contains(document.activeElement)) &&
+          !!doc.textBetween(selection.from, selection.to, " ").trim()
+        );
       }}
     >
       <div className="flex items-center gap-0.5 rounded-lg border bg-popover p-1 shadow-lg">
@@ -51,16 +53,35 @@ export function SelectionMenu({ editor, onEditLink, onCreateTask }: SelectionMen
             <ToolbarButton label="Bold" active={state.bold} onClick={() => editor.chain().focus().toggleBold().run()}>
               <Bold />
             </ToolbarButton>
-            <ToolbarButton label="Italic" active={state.italic} onClick={() => editor.chain().focus().toggleItalic().run()}>
+            <ToolbarButton
+              label="Italic"
+              active={state.italic}
+              onClick={() => editor.chain().focus().toggleItalic().run()}
+            >
               <Italic />
             </ToolbarButton>
-            <ToolbarButton label="Underline" active={state.underline} onClick={() => editor.chain().focus().toggleUnderline().run()} className="max-sm:hidden">
+            <ToolbarButton
+              label="Underline"
+              active={state.underline}
+              onClick={() => editor.chain().focus().toggleUnderline().run()}
+              className="max-sm:hidden"
+            >
               <Underline />
             </ToolbarButton>
-            <ToolbarButton label="Strikethrough" active={state.strike} onClick={() => editor.chain().focus().toggleStrike().run()} className="max-sm:hidden">
+            <ToolbarButton
+              label="Strikethrough"
+              active={state.strike}
+              onClick={() => editor.chain().focus().toggleStrike().run()}
+              className="max-sm:hidden"
+            >
               <Strikethrough />
             </ToolbarButton>
-            <ToolbarButton label="Inline code" active={state.code} onClick={() => editor.chain().focus().toggleCode().run()} className="max-sm:hidden">
+            <ToolbarButton
+              label="Inline code"
+              active={state.code}
+              onClick={() => editor.chain().focus().toggleCode().run()}
+              className="max-sm:hidden"
+            >
               <Code />
             </ToolbarButton>
             <ToolbarButton label="Link" active={state.link} onClick={onEditLink}>

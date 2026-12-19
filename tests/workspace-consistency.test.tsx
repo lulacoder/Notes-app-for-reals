@@ -17,8 +17,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("convex/react", () => ({
-  useMutation: (reference: Parameters<typeof getFunctionName>[0]) =>
-    (args: unknown) => mocks.mutate(getFunctionName(reference), args),
+  useMutation: (reference: Parameters<typeof getFunctionName>[0]) => (args: unknown) =>
+    mocks.mutate(getFunctionName(reference), args),
   useQuery: (reference: Parameters<typeof getFunctionName>[0]) => mocks.queryResults[getFunctionName(reference)] ?? [],
   useConvexAuth: () => ({ isAuthenticated: true }),
 }));
@@ -38,7 +38,13 @@ vi.mock("@/components/ui/dropdown-menu", () => ({
   DropdownMenuContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   DropdownMenuRadioGroup: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   DropdownMenuRadioItem: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  DropdownMenuItem: ({ children, onClick }: { children: React.ReactNode; onClick: React.MouseEventHandler<HTMLButtonElement> }) => <button onClick={onClick}>{children}</button>,
+  DropdownMenuItem: ({
+    children,
+    onClick,
+  }: {
+    children: React.ReactNode;
+    onClick: React.MouseEventHandler<HTMLButtonElement>;
+  }) => <button onClick={onClick}>{children}</button>,
 }));
 vi.mock("@/components/ui/popover", () => ({
   Popover: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -96,7 +102,9 @@ describe("workspace consistency", () => {
     await act(async () => cancel.click());
     expect(mocks.mutate).not.toHaveBeenCalled();
     await act(async () => restore.click());
-    const confirmRestore = [...document.body.querySelectorAll("button")].find((item) => item.textContent === "Restore note");
+    const confirmRestore = [...document.body.querySelectorAll("button")].find(
+      (item) => item.textContent === "Restore note",
+    );
     if (!confirmRestore) throw new Error("Restore confirmation is missing");
     await act(async () => confirmRestore.click());
     expect(mocks.mutate).toHaveBeenCalledWith("notes:restoreNote", { id });
@@ -151,7 +159,16 @@ describe("workspace consistency", () => {
   it("distinguishes a created tag from a failed assignment", async () => {
     mocks.mutate.mockResolvedValueOnce("tag-1");
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-    await act(async () => root.render(<TagAssigner selectedTagIds={[]} onUpdateTags={async () => { throw new Error("offline"); }} />));
+    await act(async () =>
+      root.render(
+        <TagAssigner
+          selectedTagIds={[]}
+          onUpdateTags={async () => {
+            throw new Error("offline");
+          }}
+        />,
+      ),
+    );
     const input = container.querySelector('input[placeholder="New tag"]');
     if (!(input instanceof HTMLInputElement)) throw new Error("Tag input is missing");
     await act(async () => {

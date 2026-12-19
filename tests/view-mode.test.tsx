@@ -22,7 +22,9 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  await act(async () => { root?.unmount(); });
+  await act(async () => {
+    root?.unmount();
+  });
   root = undefined;
   document.body.innerHTML = "";
   localStorage.clear();
@@ -42,7 +44,9 @@ describe("saved view mode", () => {
     });
     expect(container.textContent).toBe("grid");
     expect(errors).toEqual([]);
-    await act(async () => { container.querySelector("button")?.click(); });
+    await act(async () => {
+      container.querySelector("button")?.click();
+    });
     expect(container.textContent).toBe("list");
     expect(localStorage.getItem("notes-view-mode")).toBe("list");
   });

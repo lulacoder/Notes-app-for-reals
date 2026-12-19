@@ -27,7 +27,14 @@ interface CanvasHotkeysProps {
  * The canvas editor's keyboard shortcuts. Render it inside the editor's `canvas` scope, whose
  * provider skips text fields (so the canvas's own text editor and the title keep every key).
  */
-export function CanvasHotkeys({ engine, root, onFind, onShortcuts, onToggleFullWindow, onLeaveFullWindow }: CanvasHotkeysProps) {
+export function CanvasHotkeys({
+  engine,
+  root,
+  onFind,
+  onShortcuts,
+  onToggleFullWindow,
+  onLeaveFullWindow,
+}: CanvasHotkeysProps) {
   const focus = useCanvasFocus(root);
   const here = focus !== "away";
   const canAddConnected = useCanvas(engine, () => engine.canAddConnected());
@@ -41,9 +48,13 @@ export function CanvasHotkeys({ engine, root, onFind, onShortcuts, onToggleFullW
   useHotkey(appHotkeys["canvas.find"], onFind, { enabled: here });
   useHotkey(appHotkeys["help.shortcuts"], onShortcuts, { enabled: here });
   useHotkey(appHotkeys["canvas.fullWindow"], onToggleFullWindow, { enabled: here });
-  useHotkey(appHotkeys["canvas.cancel"], () => {
-    if (!engine.runCommand("cancel")) onLeaveFullWindow();
-  }, { enabled: here });
+  useHotkey(
+    appHotkeys["canvas.cancel"],
+    () => {
+      if (!engine.runCommand("cancel")) onLeaveFullWindow();
+    },
+    { enabled: here },
+  );
   // A hold, not a press: the engine pans until this same physical key comes back up.
   useHotkey(appHotkeys["canvas.panHold"], (event) => engine.holdToPan(event.code), {
     enabled: focus === "canvas",
@@ -108,7 +119,11 @@ export function CanvasHotkeys({ engine, root, onFind, onShortcuts, onToggleFullW
 // nothing is focused: on arrival, and after its menus close without handing focus back.
 // The library has no target for "this element or nowhere", so focus is followed here.
 function useCanvasFocus(root: RefObject<HTMLElement | null>): CanvasFocus {
-  return useSyncExternalStore(subscribeToFocus, () => focusOf(root.current), () => "away");
+  return useSyncExternalStore(
+    subscribeToFocus,
+    () => focusOf(root.current),
+    () => "away",
+  );
 }
 
 function subscribeToFocus(onChange: () => void) {

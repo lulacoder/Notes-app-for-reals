@@ -79,9 +79,7 @@ it("keeps conflicting writing until resolved and preserves drafts for deleted no
   const deletedDraft = await edit(other);
   await client.mutation(api.notes.softDeleteNote, { id });
   expect(await syncDraft(client, deletedDraft)).toEqual({ draft: deletedDraft, remote: null });
-  await expect(
-    client.mutation(api.notes.updateNote, { id, ...other, activeOnly: true }),
-  ).rejects.toThrow();
+  await expect(client.mutation(api.notes.updateNote, { id, ...other, activeOnly: true })).rejects.toThrow();
   expect(await listDrafts(owner)).toHaveLength(1);
 });
 

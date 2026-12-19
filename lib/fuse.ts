@@ -21,10 +21,7 @@ export function createNotesSearchIndex(notes: NoteSearchItem[]) {
   });
 }
 
-export function searchNotes(
-  fuse: Fuse<NoteSearchItem>,
-  query: string
-): NoteSearchItem[] {
+export function searchNotes(fuse: Fuse<NoteSearchItem>, query: string): NoteSearchItem[] {
   if (!query.trim()) {
     return [];
   }

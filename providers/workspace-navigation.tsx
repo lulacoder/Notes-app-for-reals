@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 
 type SearchHandler = (() => void) | null;
 const NavigationContext = createContext<{
@@ -14,22 +8,13 @@ const NavigationContext = createContext<{
   registerSearch: (handler: () => void) => () => void;
 }>({ openSearch: null, registerSearch: () => () => {} });
 
-export function WorkspaceNavigationProvider({
-  children,
-}: {
-  children: ReactNode;
-}) {
+export function WorkspaceNavigationProvider({ children }: { children: ReactNode }) {
   const [openSearch, setOpenSearch] = useState<SearchHandler>(null);
   const registerSearch = useCallback((handler: () => void) => {
     setOpenSearch(() => handler);
-    return () =>
-      setOpenSearch((current) => (current === handler ? null : current));
+    return () => setOpenSearch((current) => (current === handler ? null : current));
   }, []);
-  return (
-    <NavigationContext value={{ openSearch, registerSearch }}>
-      {children}
-    </NavigationContext>
-  );
+  return <NavigationContext value={{ openSearch, registerSearch }}>{children}</NavigationContext>;
 }
 
 export function useWorkspaceNavigation() {

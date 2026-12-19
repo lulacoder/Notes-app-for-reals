@@ -24,13 +24,16 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
       enabled: true,
       requireEmailVerification: false,
     },
-    socialProviders: GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET ? {
-      google: {
-        clientId: GOOGLE_CLIENT_ID,
-        clientSecret: GOOGLE_CLIENT_SECRET,
-        prompt: "select_account",
-      },
-    } : {},
+    socialProviders:
+      GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET
+        ? {
+            google: {
+              clientId: GOOGLE_CLIENT_ID,
+              clientSecret: GOOGLE_CLIENT_SECRET,
+              prompt: "select_account",
+            },
+          }
+        : {},
     account: {
       accountLinking: {
         enabled: true,
@@ -62,14 +65,11 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
 // deployment is configured. The runtime component reference is a path proxy.
 const betterAuthComponent = components.betterAuth as unknown as Parameters<typeof createClient>[0];
 
-export const authComponent = createClient<DataModel, typeof authSchema>(
-  betterAuthComponent,
-  {
-    local: {
-      schema: authSchema,
-    },
-  }
-);
+export const authComponent = createClient<DataModel, typeof authSchema>(betterAuthComponent, {
+  local: {
+    schema: authSchema,
+  },
+});
 
 export const createAuth = (ctx: GenericCtx<DataModel>) => {
   return betterAuth(createAuthOptions(ctx));
@@ -93,11 +93,15 @@ export const getSignInMethods = query({
 });
 
 async function getUserSignInMethods(ctx: GenericCtx<DataModel>, user: { _id: string; email: string }) {
-  const accounts = z.object({ page: z.array(z.object({ providerId: z.string(), password: z.string().nullish() })) }).parse(await ctx.runQuery(components.betterAuth.adapter.findMany, {
-    model: "account",
-    where: [{ field: "userId", value: user._id }],
-    paginationOpts: { cursor: null, numItems: 100 },
-  }));
+  const accounts = z
+    .object({ page: z.array(z.object({ providerId: z.string(), password: z.string().nullish() })) })
+    .parse(
+      await ctx.runQuery(components.betterAuth.adapter.findMany, {
+        model: "account",
+        where: [{ field: "userId", value: user._id }],
+        paginationOpts: { cursor: null, numItems: 100 },
+      }),
+    );
   return {
     email: user.email,
     hasGoogle: accounts.page.some((account) => account.providerId === "google"),
@@ -114,10 +118,12 @@ export const addPassword = mutation({
     const methods = await getUserSignInMethods(ctx, user);
     if (!methods.hasGoogle) throw new Error("Connect Google before adding a password.");
     const identity = await ctx.auth.getUserIdentity();
-    const session = z.object({ createdAt: z.number() }).parse(await ctx.runQuery(components.betterAuth.adapter.findOne, {
-      model: "session",
-      where: [{ field: "_id", value: String(identity?.sessionId) }],
-    }));
+    const session = z.object({ createdAt: z.number() }).parse(
+      await ctx.runQuery(components.betterAuth.adapter.findOne, {
+        model: "session",
+        where: [{ field: "_id", value: String(identity?.sessionId) }],
+      }),
+    );
     if (session.createdAt < Date.now() - 5 * 60 * 1000) throw new Error("Sign in again before adding a password.");
     const { auth, headers } = await authComponent.getAuth(createAuth, ctx);
     // Better Auth checks the authoritative session, password rules, and existing credentials.

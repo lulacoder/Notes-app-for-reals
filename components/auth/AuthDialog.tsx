@@ -6,12 +6,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowRight, Eye, EyeOff, Loader2, X } from "lucide-react";
 import { setOfflineOwner } from "@/lib/offline-notes";
 import { signIn, signUp } from "@/lib/auth-client";
-import {
-  getAuthHref,
-  getGoogleErrorMessage,
-  getReturnPath,
-  replaceAuthLocation,
-} from "@/lib/auth-redirects";
+import { getAuthHref, getGoogleErrorMessage, getReturnPath, replaceAuthLocation } from "@/lib/auth-redirects";
 import { NavigationLink } from "@/components/marketing/NavigationLink";
 import { AuthBrandPanel, AuthHeading } from "./AuthDialogDesign";
 import styles from "./auth-dialog.module.css";
@@ -49,9 +44,11 @@ export function AuthDialog({ mode, returnTo, notice, oauthError }: AuthDialogPro
   function showRateLimitError({ response }: { response: Response }) {
     if (response.status !== 429) return;
     const seconds = Number(response.headers.get("X-Retry-After") ?? response.headers.get("Retry-After"));
-    setError(Number.isSafeInteger(seconds) && seconds > 0
-      ? `Too many attempts. Try again in ${seconds} ${seconds === 1 ? "second" : "seconds"}.`
-      : "Too many attempts. Please wait a moment before trying again.");
+    setError(
+      Number.isSafeInteger(seconds) && seconds > 0
+        ? `Too many attempts. Try again in ${seconds} ${seconds === 1 ? "second" : "seconds"}.`
+        : "Too many attempts. Please wait a moment before trying again.",
+    );
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -74,15 +71,20 @@ export function AuthDialog({ mode, returnTo, notice, oauthError }: AuthDialogPro
         : await signIn.email({ email, password }, { onError: showRateLimitError });
       if (result.error) {
         if (result.error.status !== 429) {
-          setError(result.error.message || (isRegister
-            ? "Could not create your account. Please try again."
-            : "Could not sign in. Please try again."));
+          setError(
+            result.error.message ||
+              (isRegister
+                ? "Could not create your account. Please try again."
+                : "Could not sign in. Please try again."),
+          );
         }
       } else {
         // Start with fresh server data and remove the auth page from browser history.
-        replaceAuthLocation(oauthError === "account_not_linked"
-          ? `/account?connect=google&next=${encodeURIComponent(getReturnPath(returnTo))}`
-          : getReturnPath(returnTo));
+        replaceAuthLocation(
+          oauthError === "account_not_linked"
+            ? `/account?connect=google&next=${encodeURIComponent(getReturnPath(returnTo))}`
+            : getReturnPath(returnTo),
+        );
         return;
       }
     } catch {
@@ -98,11 +100,14 @@ export function AuthDialog({ mode, returnTo, notice, oauthError }: AuthDialogPro
     setPending("google");
     setError("");
     try {
-      const result = await signIn.social({
-        provider: "google",
-        callbackURL: getReturnPath(returnTo),
-        errorCallbackURL: getAuthHref("login", returnTo),
-      }, { onError: showRateLimitError });
+      const result = await signIn.social(
+        {
+          provider: "google",
+          callbackURL: getReturnPath(returnTo),
+          errorCallbackURL: getAuthHref("login", returnTo),
+        },
+        { onError: showRateLimitError },
+      );
       if (!result.error && result.data?.url) return;
       if (result.error?.status !== 429) {
         setError("Could not start Google sign-in. Try again or use your password.");
@@ -118,8 +123,7 @@ export function AuthDialog({ mode, returnTo, notice, oauthError }: AuthDialogPro
     <Dialog.Root
       open
       onOpenChange={(open) => {
-        if (!open && !submitting.current && !closing)
-          startTransition(() => router.replace("/"));
+        if (!open && !submitting.current && !closing) startTransition(() => router.replace("/"));
       }}
     >
       <Dialog.Overlay className={styles.authOverlay} />
@@ -133,19 +137,8 @@ export function AuthDialog({ mode, returnTo, notice, oauthError }: AuthDialogPro
       >
         <AuthBrandPanel />
         <div className={styles.formPanel}>
-          <Dialog.Close
-            className={styles.authClose}
-            disabled={busy}
-            aria-label="Close and return home"
-          >
-            {closing ? (
-              <Loader2
-                size={20}
-                className="animate-spin motion-reduce:animate-none"
-              />
-            ) : (
-              <X size={20} />
-            )}
+          <Dialog.Close className={styles.authClose} disabled={busy} aria-label="Close and return home">
+            {closing ? <Loader2 size={20} className="animate-spin motion-reduce:animate-none" /> : <X size={20} />}
           </Dialog.Close>
           <AuthHeading mode={mode} />
           {closing && (
@@ -155,8 +148,7 @@ export function AuthDialog({ mode, returnTo, notice, oauthError }: AuthDialogPro
           )}
           {notice === "banned" && (
             <p className={styles.authNotice} role="status">
-              Your account has been suspended. Contact your administrator for
-              help.
+              Your account has been suspended. Contact your administrator for help.
             </p>
           )}
           {notice === "expired" && (
@@ -175,7 +167,9 @@ export function AuthDialog({ mode, returnTo, notice, oauthError }: AuthDialogPro
                 {pending === "google" ? <Loader2 size={18} className="animate-spin" /> : <GoogleMark />}
                 {pending === "google" ? "Connecting to Google..." : "Continue with Google"}
               </button>
-              <div className={styles.authDivider}><span>or use email</span></div>
+              <div className={styles.authDivider}>
+                <span>or use email</span>
+              </div>
               {isRegister && (
                 <div className={styles.authField}>
                   <label htmlFor={`${formId}-name`}>Name</label>
@@ -212,24 +206,16 @@ export function AuthDialog({ mode, returnTo, notice, oauthError }: AuthDialogPro
                     id={`${formId}-password`}
                     name="password"
                     type={showPassword ? "text" : "password"}
-                    autoComplete={
-                      isRegister ? "new-password" : "current-password"
-                    }
-                    placeholder={
-                      isRegister ? "Create a password" : "Your password"
-                    }
+                    autoComplete={isRegister ? "new-password" : "current-password"}
+                    placeholder={isRegister ? "Create a password" : "Your password"}
                     required
                     minLength={isRegister ? 8 : undefined}
                     maxLength={128}
-                    aria-describedby={
-                      isRegister ? `${formId}-password-hint` : undefined
-                    }
+                    aria-describedby={isRegister ? `${formId}-password-hint` : undefined}
                   />
                   <button
                     type="button"
-                    aria-label={
-                      showPassword ? "Hide password" : "Show password"
-                    }
+                    aria-label={showPassword ? "Hide password" : "Show password"}
                     aria-pressed={showPassword}
                     onClick={() => setShowPassword(!showPassword)}
                   >
@@ -237,10 +223,7 @@ export function AuthDialog({ mode, returnTo, notice, oauthError }: AuthDialogPro
                   </button>
                 </div>
                 {isRegister && (
-                  <p
-                    id={`${formId}-password-hint`}
-                    className={styles.passwordHint}
-                  >
+                  <p id={`${formId}-password-hint`} className={styles.passwordHint}>
                     At least 8 characters
                   </p>
                 )}
@@ -279,5 +262,24 @@ export function AuthDialog({ mode, returnTo, notice, oauthError }: AuthDialogPro
 }
 
 export function GoogleMark() {
-  return <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.23c0-.71-.06-1.39-.18-2.05H12v3.88h5.38a4.6 4.6 0 0 1-2 3.02v2.51h3.24c1.89-1.74 2.98-4.3 2.98-7.36Z"/><path fill="#34A853" d="M12 22c2.7 0 4.96-.9 6.62-2.41l-3.24-2.51c-.9.6-2.05.96-3.38.96-2.6 0-4.8-1.76-5.59-4.13H3.07v2.59A10 10 0 0 0 12 22Z"/><path fill="#FBBC05" d="M6.41 13.91A6 6 0 0 1 6.1 12c0-.66.11-1.3.31-1.91V7.5H3.07A10 10 0 0 0 2 12c0 1.61.38 3.14 1.07 4.5l3.34-2.59Z"/><path fill="#EA4335" d="M12 5.96c1.47 0 2.79.5 3.83 1.5L18.7 4.6A9.6 9.6 0 0 0 12 2a10 10 0 0 0-8.93 5.5l3.34 2.59C7.2 7.72 9.4 5.96 12 5.96Z"/></svg>;
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M21.6 12.23c0-.71-.06-1.39-.18-2.05H12v3.88h5.38a4.6 4.6 0 0 1-2 3.02v2.51h3.24c1.89-1.74 2.98-4.3 2.98-7.36Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 22c2.7 0 4.96-.9 6.62-2.41l-3.24-2.51c-.9.6-2.05.96-3.38.96-2.6 0-4.8-1.76-5.59-4.13H3.07v2.59A10 10 0 0 0 12 22Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M6.41 13.91A6 6 0 0 1 6.1 12c0-.66.11-1.3.31-1.91V7.5H3.07A10 10 0 0 0 2 12c0 1.61.38 3.14 1.07 4.5l3.34-2.59Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 5.96c1.47 0 2.79.5 3.83 1.5L18.7 4.6A9.6 9.6 0 0 0 12 2a10 10 0 0 0-8.93 5.5l3.34 2.59C7.2 7.72 9.4 5.96 12 5.96Z"
+      />
+    </svg>
+  );
 }

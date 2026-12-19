@@ -7,14 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
 import { useConvexAuth, type Preloaded } from "convex/react";
 import { useAppHotkeys, useFormatForDisplay } from "@tanstack/react-hotkeys";
-import {
-  LogOut,
-  Keyboard,
-  Download,
-  ShieldCheck,
-  Trash2,
-  UserRound,
-} from "lucide-react";
+import { LogOut, Keyboard, Download, ShieldCheck, Trash2, UserRound } from "lucide-react";
 
 import { api } from "@/convex/_generated/api";
 import { clearOfflineAccount, listDrafts, offlineOwner, setOfflineOwner } from "@/lib/offline-notes";
@@ -55,7 +48,13 @@ interface HeaderProps {
   setSigningOut: (signingOut: boolean) => void;
 }
 
-export function Header({ onOpenSearch, onOpenShortcuts, preloadedCurrentUser, signingOut, setSigningOut }: HeaderProps) {
+export function Header({
+  onOpenSearch,
+  onOpenShortcuts,
+  preloadedCurrentUser,
+  signingOut,
+  setSigningOut,
+}: HeaderProps) {
   const formatForDisplay = useFormatForDisplay();
   const searchHotkey = useAppHotkeys()["nav.search"].hotkey;
   const currentUser = usePreloadedAuthQuery(preloadedCurrentUser);
@@ -77,15 +76,8 @@ export function Header({ onOpenSearch, onOpenShortcuts, preloadedCurrentUser, si
       navigating.current = true;
       const owner = offlineOwner();
       setOfflineOwner(null);
-      const returnTo =
-        window.location.pathname +
-        window.location.search +
-        window.location.hash;
-      const href = getAuthHref(
-        "login",
-        returnTo,
-        currentUser?.banned ? "banned" : "expired",
-      );
+      const returnTo = window.location.pathname + window.location.search + window.location.hash;
+      const href = getAuthHref("login", returnTo, currentUser?.banned ? "banned" : "expired");
       const banned = currentUser?.banned;
       // Keep unsynced drafts so they can still sync after signing back in.
       void forgetOfflineNotes(owner, true).finally(() => {
@@ -116,8 +108,7 @@ export function Header({ onOpenSearch, onOpenShortcuts, preloadedCurrentUser, si
     setSigningOut(true);
     try {
       const result = await signOut();
-      if (result.error)
-        throw new Error(result.error.message || "Please try again.");
+      if (result.error) throw new Error(result.error.message || "Please try again.");
       // Discard private route caches and keep expiry from racing manual sign-out.
       await forgetOfflineNotes(owner, false);
       setOfflineOwner(null);
@@ -126,10 +117,7 @@ export function Header({ onOpenSearch, onOpenShortcuts, preloadedCurrentUser, si
       console.error("Could not sign out", error);
       navigating.current = false;
       setSigningOut(false);
-      showError(
-        "Could not sign out",
-        error instanceof Error ? error.message : "Please try again.",
-      );
+      showError("Could not sign out", error instanceof Error ? error.message : "Please try again.");
     }
   };
 
@@ -138,8 +126,20 @@ export function Header({ onOpenSearch, onOpenShortcuts, preloadedCurrentUser, si
   const userInitial = (userName || userEmail).charAt(0).toUpperCase() || "U";
 
   return (
-    <header className={cn("sticky top-0 z-10 border-b", isAdminPage ? "border-border bg-card" : "border-border/40 bg-background touch-pan-y touch-pinch-zoom md:bg-background/80 md:backdrop-blur-md")}>
-      <div className={cn("flex items-center justify-between gap-2 px-3 sm:px-4", isAdminPage ? "h-16 sm:px-6 lg:px-8" : "h-14")}>
+    <header
+      className={cn(
+        "sticky top-0 z-10 border-b",
+        isAdminPage
+          ? "border-border bg-card"
+          : "border-border/40 bg-background touch-pan-y touch-pinch-zoom md:bg-background/80 md:backdrop-blur-md",
+      )}
+    >
+      <div
+        className={cn(
+          "flex items-center justify-between gap-2 px-3 sm:px-4",
+          isAdminPage ? "h-16 sm:px-6 lg:px-8" : "h-14",
+        )}
+      >
         <div className="flex items-center gap-5">
           <Link
             href="/notes"
@@ -152,32 +152,47 @@ export function Header({ onOpenSearch, onOpenShortcuts, preloadedCurrentUser, si
         </div>
         <nav
           aria-label={isAdminPage ? "Administration" : "Workspace"}
-          className={cn("flex items-center gap-1 text-[13px] sm:text-sm", isAdminPage ? "h-full" : "rounded-xl bg-muted/50 p-0.5 sm:rounded-lg sm:p-1")}
+          className={cn(
+            "flex items-center gap-1 text-[13px] sm:text-sm",
+            isAdminPage ? "h-full" : "rounded-xl bg-muted/50 p-0.5 sm:rounded-lg sm:p-1",
+          )}
         >
           {isAdminPage ? (
             <>
-              <a href="#admin-users" className="flex h-full items-center border-b-2 border-primary px-3 font-medium text-foreground sm:px-5">Users</a>
-              <a href="#admin-deployment" className="flex h-full items-center border-b-2 border-transparent px-3 text-muted-foreground hover:text-foreground sm:px-5">Deployment</a>
+              <a
+                href="#admin-users"
+                className="flex h-full items-center border-b-2 border-primary px-3 font-medium text-foreground sm:px-5"
+              >
+                Users
+              </a>
+              <a
+                href="#admin-deployment"
+                className="flex h-full items-center border-b-2 border-transparent px-3 text-muted-foreground hover:text-foreground sm:px-5"
+              >
+                Deployment
+              </a>
             </>
-          ) : [
-            { href: "/notes", label: "Notes" },
-            { href: "/canvas", label: "Canvas" },
-            { href: "/kanban", label: "Boards" },
-          ].map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={pathname.startsWith(item.href) ? "page" : undefined}
-              className={cn(
-                "flex h-9 items-center rounded-md px-3 transition-colors sm:h-8 sm:px-4",
-                pathname.startsWith(item.href)
-                  ? "bg-background text-primary shadow-sm font-medium"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {item.label}
-            </Link>
-          ))}
+          ) : (
+            [
+              { href: "/notes", label: "Notes" },
+              { href: "/canvas", label: "Canvas" },
+              { href: "/kanban", label: "Boards" },
+            ].map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={pathname.startsWith(item.href) ? "page" : undefined}
+                className={cn(
+                  "flex h-9 items-center rounded-md px-3 transition-colors sm:h-8 sm:px-4",
+                  pathname.startsWith(item.href)
+                    ? "bg-background text-primary shadow-sm font-medium"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {item.label}
+              </Link>
+            ))
+          )}
         </nav>
 
         {currentUser && (
@@ -214,42 +229,51 @@ export function Header({ onOpenSearch, onOpenShortcuts, preloadedCurrentUser, si
             {/* User menu */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="sm" aria-label={`Account menu for ${userName || userEmail}`} className={cn("gap-2", styles.accountTrigger)}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`Account menu for ${userName || userEmail}`}
+                  className={cn("gap-2", styles.accountTrigger)}
+                >
                   <Avatar className="h-7 w-7">
-                    <AvatarFallback className="bg-primary/10 text-primary text-xs">
-                      {userInitial}
-                    </AvatarFallback>
+                    <AvatarFallback className="bg-primary/10 text-primary text-xs">{userInitial}</AvatarFallback>
                   </Avatar>
-                  <span className={cn("hidden max-w-[150px] truncate text-sm", isAdminPage ? "lg:inline" : "sm:inline")}>
+                  <span
+                    className={cn("hidden max-w-[150px] truncate text-sm", isAdminPage ? "lg:inline" : "sm:inline")}
+                  >
                     {userName || userEmail}
                   </span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 align="end"
-                className={cn("w-56 border-border/60 shadow-sm data-[state=open]:animate-none data-[state=closed]:animate-none", styles.accountMenu)}
+                className={cn(
+                  "w-56 border-border/60 shadow-sm data-[state=open]:animate-none data-[state=closed]:animate-none",
+                  styles.accountMenu,
+                )}
               >
                 <div className="px-2 py-1.5">
                   <p className="text-sm font-medium">{userName || "User"}</p>
-                  <p className="text-xs text-muted-foreground truncate">
-                    {userEmail}
-                  </p>
+                  <p className="text-xs text-muted-foreground truncate">{userEmail}</p>
                 </div>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
-                  <Link href="/account"><UserRound className="mr-2 h-4 w-4" />Account and sign-in</Link>
+                  <Link href="/account">
+                    <UserRound className="mr-2 h-4 w-4" />
+                    Account and sign-in
+                  </Link>
                 </DropdownMenuItem>
                 {currentUser?.role === "admin" && (
-                    <DropdownMenuItem onClick={() => router.push("/admin")}>
-                      <ShieldCheck className="mr-2 h-4 w-4 text-primary" />
-                      Admin Panel
-                    </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => router.push("/admin")}>
+                    <ShieldCheck className="mr-2 h-4 w-4 text-primary" />
+                    Admin Panel
+                  </DropdownMenuItem>
                 )}
                 {isInstallable && (
-                    <DropdownMenuItem onClick={install}>
-                      <Download className="mr-2 h-4 w-4" />
-                      Install App
-                    </DropdownMenuItem>
+                  <DropdownMenuItem onClick={install}>
+                    <Download className="mr-2 h-4 w-4" />
+                    Install App
+                  </DropdownMenuItem>
                 )}
                 <DropdownMenuItem asChild>
                   <Link href="/trash">
@@ -271,19 +295,27 @@ export function Header({ onOpenSearch, onOpenShortcuts, preloadedCurrentUser, si
           </div>
         )}
       </div>
-      <AlertDialog open={unsyncedNotes > 0} onOpenChange={(open) => { if (!open) setUnsyncedNotes(0); }}>
+      <AlertDialog
+        open={unsyncedNotes > 0}
+        onOpenChange={(open) => {
+          if (!open) setUnsyncedNotes(0);
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Sign out and delete unsynced changes?</AlertDialogTitle>
             <AlertDialogDescription>
-              {unsyncedNotes === 1 ? "1 note has" : `${unsyncedNotes} notes have`} changes saved only
-              on this device. Signing out deletes them. Stay signed in and reconnect to sync them first.
+              {unsyncedNotes === 1 ? "1 note has" : `${unsyncedNotes} notes have`} changes saved only on this device.
+              Signing out deletes them. Stay signed in and reconnect to sync them first.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Stay signed in</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() => { setUnsyncedNotes(0); void handleSignOut(true); }}
+              onClick={() => {
+                setUnsyncedNotes(0);
+                void handleSignOut(true);
+              }}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               Sign out anyway

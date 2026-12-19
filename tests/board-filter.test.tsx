@@ -10,17 +10,31 @@ let container: HTMLDivElement;
 
 function FilterExample() {
   const [value, setValue] = useState("all");
-  return <KanbanDropdown label="Filter tasks by due date" value={value} onChange={setValue} options={[
-    { value: "all", label: "Any due date" },
-    { value: "today", label: "Due today" },
-  ]} />;
+  return (
+    <KanbanDropdown
+      label="Filter tasks by due date"
+      value={value}
+      onChange={setValue}
+      options={[
+        { value: "all", label: "Any due date" },
+        { value: "today", label: "Due today" },
+      ]}
+    />
+  );
 }
 
 beforeEach(() => {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
-  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
 });
 
 afterEach(async () => {
@@ -53,10 +67,19 @@ it("opens and changes the selected filter with the keyboard", async () => {
 
 it("can clear the tag filter by choosing All tags", async () => {
   const onChange = vi.fn();
-  await act(async () => root.render(<KanbanDropdown label="Filter tasks by tag" value="tag-1" onChange={onChange} options={[
-    { value: "", label: "All tags" },
-    { value: "tag-1", label: "Work" },
-  ]} />));
+  await act(async () =>
+    root.render(
+      <KanbanDropdown
+        label="Filter tasks by tag"
+        value="tag-1"
+        onChange={onChange}
+        options={[
+          { value: "", label: "All tags" },
+          { value: "tag-1", label: "Work" },
+        ]}
+      />,
+    ),
+  );
   const trigger = container.querySelector("button");
   if (!trigger) throw new Error("Filter trigger is missing");
   await act(async () => trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));

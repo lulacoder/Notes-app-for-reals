@@ -13,7 +13,9 @@ const NoteEditor = dynamic(() => import("@/components/NoteEditor").then((module)
 const NotesGrid = dynamic(() => import("@/components/NotesGrid").then((module) => module.NotesGrid));
 const EMPTY: never[] = [];
 
-interface NotesPageClientProps { initialNote: Doc<"notes"> | null; }
+interface NotesPageClientProps {
+  initialNote: Doc<"notes"> | null;
+}
 
 export function NotesPageClient({ initialNote }: NotesPageClientProps) {
   const { preloadedNotes, preloadedTags, preloadedCanvases } = useNotesData();
@@ -27,7 +29,14 @@ export function NotesPageClient({ initialNote }: NotesPageClientProps) {
   if (viewMode === "grid") {
     return (
       <div className="flex-1 min-h-0 overflow-y-auto bg-background px-4 pt-4 pb-[calc(7rem+env(safe-area-inset-bottom,0px))] md:p-6">
-        <NotesGrid notes={notes} canvases={canvases} tags={tags} selectedNoteId={selectedNoteId} onCreateNote={() => void createNote()} creating={creating} />
+        <NotesGrid
+          notes={notes}
+          canvases={canvases}
+          tags={tags}
+          selectedNoteId={selectedNoteId}
+          onCreateNote={() => void createNote()}
+          creating={creating}
+        />
       </div>
     );
   }
@@ -36,5 +45,11 @@ export function NotesPageClient({ initialNote }: NotesPageClientProps) {
     return <NotesEmptyState onCreateNote={() => void createNote()} creating={creating} />;
   }
 
-  return <NoteEditor key={selectedNoteId} noteId={selectedNoteId} initialNote={initialNote?._id === selectedNoteId ? initialNote : undefined} />;
+  return (
+    <NoteEditor
+      key={selectedNoteId}
+      noteId={selectedNoteId}
+      initialNote={initialNote?._id === selectedNoteId ? initialNote : undefined}
+    />
+  );
 }

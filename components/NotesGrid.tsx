@@ -38,18 +38,9 @@ interface NotesGridProps {
   creating: boolean;
 }
 
-export function NotesGrid({
-  notes,
-  canvases,
-  tags,
-  selectedNoteId,
-  onCreateNote,
-  creating,
-}: NotesGridProps) {
+export function NotesGrid({ notes, canvases, tags, selectedNoteId, onCreateNote, creating }: NotesGridProps) {
   if (notes.length === 0 && canvases.length === 0) {
-    return (
-      <NotesEmptyState onCreateNote={onCreateNote} creating={creating} />
-    );
+    return <NotesEmptyState onCreateNote={onCreateNote} creating={creating} />;
   }
 
   // Separate pinned and regular notes
@@ -83,18 +74,10 @@ export function NotesGrid({
               >
                 Pinned
               </motion.h3>
-              <motion.div
-                layout
-                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
-              >
+              <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                 <AnimatePresence mode="popLayout">
                   {pinnedNotes.map((note) => (
-                    <NoteCard
-                      key={note._id}
-                      note={note}
-                      tags={tags}
-                      isSelected={selectedNoteId === note._id}
-                    />
+                    <NoteCard key={note._id} note={note} tags={tags} isSelected={selectedNoteId === note._id} />
                   ))}
                 </AnimatePresence>
               </motion.div>
@@ -113,18 +96,10 @@ export function NotesGrid({
                   Notes
                 </motion.h3>
               )}
-              <motion.div
-                layout
-                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
-              >
+              <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                 <AnimatePresence mode="popLayout">
                   {regularNotes.map((note) => (
-                    <NoteCard
-                      key={note._id}
-                      note={note}
-                      tags={tags}
-                      isSelected={selectedNoteId === note._id}
-                    />
+                    <NoteCard key={note._id} note={note} tags={tags} isSelected={selectedNoteId === note._id} />
                   ))}
                 </AnimatePresence>
               </motion.div>
@@ -153,16 +128,10 @@ export function NotesGrid({
               >
                 Pinned
               </motion.h3>
-              <motion.div
-                layout
-                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
-              >
+              <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                 <AnimatePresence mode="popLayout">
                   {pinnedCanvases.map((canvas) => (
-                    <CanvasCard
-                      key={canvas._id}
-                      canvas={canvas}
-                    />
+                    <CanvasCard key={canvas._id} canvas={canvas} />
                   ))}
                 </AnimatePresence>
               </motion.div>
@@ -180,16 +149,10 @@ export function NotesGrid({
                   Canvases
                 </motion.h3>
               )}
-              <motion.div
-                layout
-                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
-              >
+              <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                 <AnimatePresence mode="popLayout">
                   {regularCanvases.map((canvas) => (
-                    <CanvasCard
-                      key={canvas._id}
-                      canvas={canvas}
-                    />
+                    <CanvasCard key={canvas._id} canvas={canvas} />
                   ))}
                 </AnimatePresence>
               </motion.div>

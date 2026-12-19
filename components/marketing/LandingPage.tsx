@@ -100,13 +100,7 @@ function Hero() {
             What if we
             <br />
             tried this?
-            <svg
-              viewBox="0 0 100 17"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.7"
-              strokeLinecap="round"
-            >
+            <svg viewBox="0 0 100 17" fill="none" stroke="currentColor" strokeWidth="2.7" strokeLinecap="round">
               <path d="M4 10Q41 2 95 6Q57 6 26 14" />
             </svg>
           </div>
@@ -130,14 +124,8 @@ function Hero() {
             strokeLinejoin="round"
             aria-hidden="true"
           >
-            <path
-              d="M18 3Q19 22 35 24Q21 26 20 49Q15 28 2 26Q15 22 18 3Z"
-              fill="#ffa9ce"
-            />
-            <path
-              d="M45 29Q47 43 57 44Q46 46 46 61Q43 47 34 46Q44 43 45 29Z"
-              fill="#ffc845"
-            />
+            <path d="M18 3Q19 22 35 24Q21 26 20 49Q15 28 2 26Q15 22 18 3Z" fill="#ffa9ce" />
+            <path d="M45 29Q47 43 57 44Q46 46 46 61Q43 47 34 46Q44 43 45 29Z" fill="#ffc845" />
           </svg>
           <svg
             className={styles.curl}
@@ -157,32 +145,15 @@ function Hero() {
               <CalendarDays /> Saturday
             </small>
           </div>
-          <svg
-            className={styles.flower}
-            viewBox="0 0 104 104"
-            aria-hidden="true"
-          >
+          <svg className={styles.flower} viewBox="0 0 104 104" aria-hidden="true">
             <g stroke="#fff" strokeWidth="6" fill="#231f1a">
               <path
                 id="bloom"
                 d="M52 17C63-9 90 6 81 29C108 27 107 61 86 62C110 85 73 101 65 83C66 109 29 104 34 81C10 100-3 64 18 59C-9 47 10 17 30 29C15 7 47-8 52 17Z"
               />
             </g>
-            <use
-              href="#bloom"
-              stroke="#211f19"
-              strokeWidth="2"
-              fill="#ff936d"
-            />
-            <ellipse
-              cx="52"
-              cy="52"
-              rx="23"
-              ry="22"
-              stroke="#221f1b"
-              strokeWidth="2.5"
-              fill="#ffdc45"
-            />
+            <use href="#bloom" stroke="#211f19" strokeWidth="2" fill="#ff936d" />
+            <ellipse cx="52" cy="52" rx="23" ry="22" stroke="#221f1b" strokeWidth="2.5" fill="#ffdc45" />
             <path
               d="M45 44V50M58 43V49M40 56Q51 74 65 55"
               stroke="#231f1b"
@@ -205,10 +176,7 @@ function Hero() {
             <MousePointer2 aria-hidden="true" />
           </span>
         </h1>
-        <p>
-          Give your notes a canvas to spread out on and a board to track what
-          happens next.
-        </p>
+        <p>Give your notes a canvas to spread out on and a board to track what happens next.</p>
         <NavigationLink href="/register" className={styles.cta}>
           Make your first note <ArrowRight />
         </NavigationLink>
@@ -244,11 +212,7 @@ export function LandingPage() {
       </header>
       <main id="main">
         <Hero />
-        <section
-          className={styles.container}
-          id="toolbox"
-          aria-labelledby="tools-title"
-        >
+        <section className={styles.container} id="toolbox" aria-labelledby="tools-title">
           <h2 id="tools-title">
             Inside the toolbox
             <svg
@@ -265,18 +229,13 @@ export function LandingPage() {
           </h2>
           <ProductPreviews />
         </section>
-        <section
-          className={styles.workflow}
-          id="workflow"
-          aria-labelledby="workflow-title"
-        >
+        <section className={styles.workflow} id="workflow" aria-labelledby="workflow-title">
           <div className={`${styles.container} ${styles.twoCol}`}>
             <div>
               <h2 id="workflow-title">Turn a line into a task.</h2>
               <p>
-                Select a sentence in a note and send it to a board. The task
-                keeps a link back to the note, so you can always find the
-                details.
+                Select a sentence in a note and send it to a board. The task keeps a link back to the note, so you can
+                always find the details.
               </p>
               <span className={styles.hint}>
                 Try it with this note <ArrowRight aria-hidden="true" />
@@ -285,11 +244,7 @@ export function LandingPage() {
             <WorkflowDemo />
           </div>
         </section>
-        <section
-          className={styles.container}
-          id="ideas"
-          aria-labelledby="ideas-title"
-        >
+        <section className={styles.container} id="ideas" aria-labelledby="ideas-title">
           <h2 id="ideas-title">What’s on your plate?</h2>
           <div className={styles.projects}>
             {projects.map(({ image, title, text, tool }) => (
@@ -318,8 +273,8 @@ export function LandingPage() {
               <Keyboard strokeWidth={1.5} size={44} aria-hidden="true" />
               <h2 id="shortcuts-title">Keep your hands on the keys.</h2>
               <p>
-                Jump between tools with a couple of keystrokes. Press one key
-                after the other, or set up your own shortcuts.
+                Jump between tools with a couple of keystrokes. Press one key after the other, or set up your own
+                shortcuts.
               </p>
             </div>
             <dl>
@@ -336,11 +291,7 @@ export function LandingPage() {
             </dl>
           </div>
         </section>
-        <section
-          className={styles.container}
-          id="offline"
-          aria-labelledby="offline-title"
-        >
+        <section className={styles.container} id="offline" aria-labelledby="offline-title">
           <h2 id="offline-title">Pick up where you left off.</h2>
           <div className={styles.essentials}>
             {essentials.map(({ Icon, title, text }) => (
@@ -352,11 +303,7 @@ export function LandingPage() {
             ))}
           </div>
         </section>
-        <section
-          className={`${styles.container} ${styles.faq}`}
-          id="faq"
-          aria-labelledby="faq-title"
-        >
+        <section className={`${styles.container} ${styles.faq}`} id="faq" aria-labelledby="faq-title">
           <h2 id="faq-title">A few questions</h2>
           <div>
             {questions.map(({ question, answer }) => (

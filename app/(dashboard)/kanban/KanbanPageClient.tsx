@@ -18,12 +18,7 @@ import { CreateWorkspaceDialog } from "@/components/CreateWorkspaceDialog";
 import { DialogHotkeysScope } from "@/components/DialogHotkeysScope";
 import { Button } from "@/components/ui/button";
 import { WorkspaceEmptyState } from "@/components/WorkspaceEmptyState";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { appHotkeys } from "@/lib/hotkeys";
 
 interface KanbanPageClientProps {
@@ -36,18 +31,13 @@ interface KanbanPageClientProps {
   } | null;
 }
 
-export function KanbanPageClient({
-  preloadedBoards,
-  preloadedTags,
-  initialBoardData,
-}: KanbanPageClientProps) {
+export function KanbanPageClient({ preloadedBoards, preloadedTags, initialBoardData }: KanbanPageClientProps) {
   const boards = usePreloadedAuthQuery(preloadedBoards) ?? [];
   const tags = usePreloadedAuthQuery(preloadedTags) ?? [];
   const params = useSearchParams();
   const boardParam = params.get("board");
   const cardParam = params.get("card");
-  const selected =
-    boards.find((board) => board._id === boardParam) ?? boards[0];
+  const selected = boards.find((board) => board._id === boardParam) ?? boards[0];
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const createBoard = useMutation(api.kanban.createBoard);
@@ -104,9 +94,7 @@ export function KanbanPageClient({
         >
           <DialogHotkeysScope name="kanban-boards-drawer">
             <DialogTitle className="sr-only">Your boards</DialogTitle>
-            <DialogDescription className="sr-only">
-              Choose or create a board.
-            </DialogDescription>
+            <DialogDescription className="sr-only">Choose or create a board.</DialogDescription>
             <BoardSidebar {...sidebarProps} />
           </DialogHotkeysScope>
         </DialogContent>
@@ -117,20 +105,16 @@ export function KanbanPageClient({
             key={selected._id}
             board={selected}
             tags={tags}
-            linkedCard={cardParam && selected._id === boardParam ? {
-              id: cardParam,
-              dismiss: () => window.history.replaceState(null, "", `/kanban?board=${selected._id}`),
-            } : undefined}
-            initialColumns={
-              initialBoardData?.boardId === selected._id
-                ? initialBoardData.columns
+            linkedCard={
+              cardParam && selected._id === boardParam
+                ? {
+                    id: cardParam,
+                    dismiss: () => window.history.replaceState(null, "", `/kanban?board=${selected._id}`),
+                  }
                 : undefined
             }
-            initialCards={
-              initialBoardData?.boardId === selected._id
-                ? initialBoardData.cards
-                : undefined
-            }
+            initialColumns={initialBoardData?.boardId === selected._id ? initialBoardData.columns : undefined}
+            initialCards={initialBoardData?.boardId === selected._id ? initialBoardData.cards : undefined}
             onToggleSidebar={toggleSidebar}
             sidebarOpen={!collapsed}
           />
@@ -143,12 +127,7 @@ export function KanbanPageClient({
                   Back to notes
                 </Link>
               </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="md:hidden"
-                onClick={() => setDrawerOpen(true)}
-              >
+              <Button variant="ghost" size="sm" className="md:hidden" onClick={() => setDrawerOpen(true)}>
                 <PanelLeftOpen size={15} />
                 Boards
               </Button>

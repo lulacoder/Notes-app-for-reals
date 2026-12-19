@@ -12,15 +12,17 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 afterEach(() => vi.unstubAllGlobals());
 
 it.each(["login", "register", "google"] as const)("shows the server's retry time for %s", async (method) => {
-  authFetch.mockImplementation(async () => Response.json(
-    { message: "Too many requests" }, { status: 429, headers: { "X-Retry-After": "7" } },
-  ));
+  authFetch.mockImplementation(async () =>
+    Response.json({ message: "Too many requests" }, { status: 429, headers: { "X-Retry-After": "7" } }),
+  );
   vi.stubGlobal("fetch", authFetch);
   const { AuthDialog } = await import("@/components/auth/AuthDialog");
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
   try {
-    await act(async () => root.render(<AuthDialog mode={method === "register" ? "register" : "login"} returnTo="/notes" />));
+    await act(async () =>
+      root.render(<AuthDialog mode={method === "register" ? "register" : "login"} returnTo="/notes" />),
+    );
     const form = container.querySelector("form")!;
     await act(async () => {
       if (method === "google") {

@@ -22,24 +22,12 @@ interface KanbanCardProps {
   onMoveCard: (id: Id<"kanbanCards">) => void;
 }
 
-export function KanbanCard({
-  card,
-  index,
-  tags,
-  columns,
-  dragDisabled,
-  onMoveCard,
-}: KanbanCardProps) {
+export function KanbanCard({ card, index, tags, columns, dragDisabled, onMoveCard }: KanbanCardProps) {
   const [open, setOpen] = useState(false);
   const cardTags = tags.filter((tag) => card.tagIds?.includes(tag._id));
   return (
     <>
-      <Draggable
-        disableInteractiveElementBlocking
-        draggableId={card._id}
-        index={index}
-        isDragDisabled={dragDisabled}
-      >
+      <Draggable disableInteractiveElementBlocking draggableId={card._id} index={index} isDragDisabled={dragDisabled}>
         {(provided, snapshot) => (
           <article
             ref={provided.innerRef}
@@ -75,9 +63,7 @@ export function KanbanCard({
                   })}
                 </span>
               )}
-              <span className="block text-sm font-medium leading-snug">
-                {card.title}
-              </span>
+              <span className="block text-sm font-medium leading-snug">{card.title}</span>
               {card.description && (
                 <span className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
                   {stripHtmlToText(card.description)}
@@ -119,14 +105,7 @@ export function KanbanCard({
         )}
       </Draggable>
       {open && (
-        <KanbanCardModal
-          key={card._id}
-          card={card}
-          columns={columns}
-          tags={tags}
-          open
-          onClose={() => setOpen(false)}
-        />
+        <KanbanCardModal key={card._id} card={card} columns={columns} tags={tags} open onClose={() => setOpen(false)} />
       )}
     </>
   );

@@ -24,9 +24,7 @@ function useTestAuth() {
 }
 
 function findButton(parent: ParentNode, label: string) {
-  const button = [...parent.querySelectorAll("button")].find(
-    (item) => item.textContent?.trim() === label,
-  );
+  const button = [...parent.querySelectorAll("button")].find((item) => item.textContent?.trim() === label);
   if (!button) throw new Error(`Missing button: ${label}`);
   return button;
 }
@@ -47,8 +45,9 @@ async function openMenu(trigger: HTMLButtonElement) {
 
 async function choose(trigger: HTMLButtonElement, label: string) {
   const menu = await openMenu(trigger);
-  const item = [...menu.querySelectorAll<HTMLElement>('[role="menuitemradio"]')]
-    .find((option) => option.textContent?.trim() === label);
+  const item = [...menu.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find(
+    (option) => option.textContent?.trim() === label,
+  );
   if (!item) throw new Error(`Missing dropdown option: ${label}`);
   await act(async () => {
     item.focus();
@@ -102,20 +101,20 @@ it("creates a linked task from selected note text and stays in the note after sa
         const callbacks = listeners.get(key) ?? new Set();
         callbacks.add(notify);
         listeners.set(key, callbacks);
-        return () => { callbacks.delete(notify); };
+        return () => {
+          callbacks.delete(notify);
+        };
       },
       localQueryResult: () => reads.get(key),
       localQueryLogs: () => undefined,
       journal: () => undefined,
     };
   });
-  const mutation = vi.spyOn(client, "mutation").mockImplementation(
-    async (reference, ...[args]) => {
-      const result = await owner.mutation(makeFunctionReference<"mutation">(getFunctionName(reference)), args ?? {});
-      if (getFunctionName(reference) === "notes:updateNote") await publishNote();
-      return result;
-    },
-  );
+  const mutation = vi.spyOn(client, "mutation").mockImplementation(async (reference, ...[args]) => {
+    const result = await owner.mutation(makeFunctionReference<"mutation">(getFunctionName(reference)), args ?? {});
+    if (getFunctionName(reference) === "notes:updateNote") await publishNote();
+    return result;
+  });
   const router: AppRouterInstance = {
     back() {},
     forward() {},
@@ -134,11 +133,14 @@ it("creates a linked task from selected note text and stays in the note after sa
       getBoundingClientRect: () => new DOMRect(),
     }),
   );
-  vi.stubGlobal("ResizeObserver", class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  });
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
@@ -148,7 +150,11 @@ it("creates a linked task from selected note text and stays in the note after sa
       root.render(
         <AppRouterContext.Provider value={router}>
           <ConvexProviderWithAuth client={client} useAuth={useTestAuth}>
-            <ToastProvider><KeyboardShortcutsProvider platform="mac"><NoteEditor noteId={noteId} initialNote={note} /></KeyboardShortcutsProvider></ToastProvider>
+            <ToastProvider>
+              <KeyboardShortcutsProvider platform="mac">
+                <NoteEditor noteId={noteId} initialNote={note} />
+              </KeyboardShortcutsProvider>
+            </ToastProvider>
           </ConvexProviderWithAuth>
         </AppRouterContext.Provider>,
       );
@@ -202,9 +208,12 @@ it("creates a linked task from selected note text and stays in the note after sa
       title.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await act(async () => {
-      await vi.waitFor(async () => {
-        expect((await owner.query(api.notes.getNote, { id: noteId }))?.title).toBe("Untitled");
-      }, { timeout: 4000 });
+      await vi.waitFor(
+        async () => {
+          expect((await owner.query(api.notes.getNote, { id: noteId }))?.title).toBe("Untitled");
+        },
+        { timeout: 4000 },
+      );
     });
     await owner.mutation(api.notes.updateNote, { id: noteId, content: "<p>Changed on another device</p>" });
     await act(async () => publishNote());

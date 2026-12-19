@@ -77,7 +77,12 @@ export function CanvasPreview({ canvasId, updatedAt, className }: CanvasPreviewP
         const ctx = target.getContext("2d");
         if (ctx)
           renderScene(ctx, shapes, {
-            width, height, dpr, dark: resolvedTheme === "dark", view: fitScene(shapes, width, height, 20), grid: shapes.length === 0,
+            width,
+            height,
+            dpr,
+            dark: resolvedTheme === "dark",
+            view: fitScene(shapes, width, height, 20),
+            grid: shapes.length === 0,
           });
       });
     }
@@ -95,7 +100,10 @@ export function CanvasPreview({ canvasId, updatedAt, className }: CanvasPreviewP
       <canvas
         ref={element}
         aria-hidden="true"
-        className={cn("size-full transition-opacity duration-300 motion-reduce:transition-none", loaded ? "opacity-100" : "opacity-0")}
+        className={cn(
+          "size-full transition-opacity duration-300 motion-reduce:transition-none",
+          loaded ? "opacity-100" : "opacity-0",
+        )}
       />
     </div>
   );

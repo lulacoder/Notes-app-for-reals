@@ -27,9 +27,7 @@ export function OfflineSync({ owner }: { owner: string }) {
     window.addEventListener("storage", checkAccount);
     if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
       const build = process.env.NEXT_PUBLIC_OFFLINE_BUILD ?? "local";
-      void navigator.serviceWorker
-        .register(`/sw.js?build=${encodeURIComponent(build)}`)
-        .catch(console.error);
+      void navigator.serviceWorker.register(`/sw.js?build=${encodeURIComponent(build)}`).catch(console.error);
     }
     return () => window.removeEventListener("storage", checkAccount);
   }, [owner]);
@@ -43,8 +41,7 @@ export function OfflineSync({ owner }: { owner: string }) {
   }, []);
 
   useEffect(() => {
-    if (!isAuthenticated || !isWebSocketConnected || !window.indexedDB || offlineOwner() !== owner)
-      return;
+    if (!isAuthenticated || !isWebSocketConnected || !window.indexedDB || offlineOwner() !== owner) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout>;
     void syncOfflineNotes(client, owner)
@@ -172,7 +169,11 @@ function subscribeToNetwork(onChange: () => void) {
 
 // Re-renders as soon as the browser goes offline or comes back.
 function useBrowserOnline() {
-  return useSyncExternalStore(subscribeToNetwork, () => navigator.onLine, () => true);
+  return useSyncExternalStore(
+    subscribeToNetwork,
+    () => navigator.onLine,
+    () => true,
+  );
 }
 
 // True once the sync connection has stayed down for STALLED_CONNECTION_DELAY.

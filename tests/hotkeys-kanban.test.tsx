@@ -25,7 +25,12 @@ vi.mock("next/navigation", () => ({
 }));
 // A plain link that honours onNavigate, so tests can see where it would go.
 vi.mock("next/link", () => ({
-  default: function Link({ href, onNavigate, children, ...props }: {
+  default: function Link({
+    href,
+    onNavigate,
+    children,
+    ...props
+  }: {
     href: string;
     onNavigate?: (event: { preventDefault: () => void }) => void;
     children: ReactNode;
@@ -37,7 +42,11 @@ vi.mock("next/link", () => ({
         onClick={(event) => {
           event.preventDefault();
           let prevented = false;
-          onNavigate?.({ preventDefault: () => { prevented = true; } });
+          onNavigate?.({
+            preventDefault: () => {
+              prevented = true;
+            },
+          });
           if (!prevented) mocks.navigate(href);
         }}
       >
@@ -64,13 +73,30 @@ vi.mock("@/components/ui/toast-notification", () => ({
 }));
 
 function board(id: string, title: string) {
-  return { _id: id, _creationTime: 0, title, userId: "user-1", createdAt: 0, updatedAt: 0, isDeleted: false, isPinned: false } as unknown as Doc<"kanbanBoards">;
+  return {
+    _id: id,
+    _creationTime: 0,
+    title,
+    userId: "user-1",
+    createdAt: 0,
+    updatedAt: 0,
+    isDeleted: false,
+    isPinned: false,
+  } as unknown as Doc<"kanbanBoards">;
 }
 function column(id: string, title: string, order: number) {
   return { _id: id, _creationTime: 0, boardId: "board-1", title, order } as unknown as Doc<"kanbanColumns">;
 }
 function card(id: string, columnId: string, title: string, order: number, fields: object = {}) {
-  return { _id: id, _creationTime: 0, boardId: "board-1", columnId, title, order, ...fields } as unknown as Doc<"kanbanCards">;
+  return {
+    _id: id,
+    _creationTime: 0,
+    boardId: "board-1",
+    columnId,
+    title,
+    order,
+    ...fields,
+  } as unknown as Doc<"kanbanCards">;
 }
 
 const BOARDS = [board("board-1", "Launch"), board("board-2", "Hiring"), board("board-3", "Garden")];
@@ -92,7 +118,14 @@ beforeEach(() => {
   // Node's global localStorage can shadow jsdom's browser storage.
   const { jsdom } = globalThis as typeof globalThis & { jsdom: { window: { localStorage: Storage } } };
   vi.stubGlobal("localStorage", jsdom.window.localStorage);
-  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
   window.history.replaceState(null, "", "/kanban?board=board-1");
   container = document.body.appendChild(document.createElement("div"));
@@ -120,7 +153,14 @@ async function render(children: ReactNode) {
 
 async function renderBoard(cards = CARDS) {
   await render(
-    <KanbanBoard board={BOARDS[0]} tags={[]} initialColumns={COLUMNS} initialCards={cards} onToggleSidebar={() => {}} sidebarOpen />,
+    <KanbanBoard
+      board={BOARDS[0]}
+      tags={[]}
+      initialColumns={COLUMNS}
+      initialCards={cards}
+      onToggleSidebar={() => {}}
+      sidebarOpen
+    />,
   );
 }
 
@@ -134,7 +174,11 @@ async function renderPage() {
   );
 }
 
-async function press(key: string, init: KeyboardEventInit = {}, target: Element = document.activeElement ?? document.body) {
+async function press(
+  key: string,
+  init: KeyboardEventInit = {},
+  target: Element = document.activeElement ?? document.body,
+) {
   await act(async () => {
     target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init }));
     target.dispatchEvent(new KeyboardEvent("keyup", { key, bubbles: true, cancelable: true, ...init }));
@@ -204,7 +248,12 @@ describe("board shortcuts", () => {
     const title = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Board title"]')!;
     expect(document.activeElement).toBe(title);
 
-    for (const [key, code] of [["n", "KeyN"], ["c", "KeyC"], ["/", "Slash"], ["ArrowDown", "ArrowDown"]]) {
+    for (const [key, code] of [
+      ["n", "KeyN"],
+      ["c", "KeyC"],
+      ["/", "Slash"],
+      ["ArrowDown", "ArrowDown"],
+    ]) {
       await press(key, { code }, title);
     }
     expect(dialogs()).toHaveLength(0);
@@ -242,10 +291,18 @@ describe("board shortcuts", () => {
     await renderBoard();
     await focus(taskButton("Write brief"));
     await press("ArrowRight", { code: "ArrowRight", shiftKey: true });
-    expect(mocks.mutate).toHaveBeenCalledExactlyOnceWith("kanban:moveCard", { id: "card-a", columnId: "doing", order: 2000 });
+    expect(mocks.mutate).toHaveBeenCalledExactlyOnceWith("kanban:moveCard", {
+      id: "card-a",
+      columnId: "doing",
+      order: 2000,
+    });
 
     // The board re-renders with the task in its new column.
-    await renderBoard(CARDS.map((item) => (item._id === "card-a" ? { ...item, columnId: "doing", order: 2000 } as typeof item : item)));
+    await renderBoard(
+      CARDS.map((item) =>
+        item._id === "card-a" ? ({ ...item, columnId: "doing", order: 2000 } as typeof item) : item,
+      ),
+    );
     expect(document.activeElement).toBe(taskButton("Write brief"));
     expect(document.activeElement?.closest("[data-kanban-column]")?.getAttribute("data-kanban-column")).toBe("doing");
 

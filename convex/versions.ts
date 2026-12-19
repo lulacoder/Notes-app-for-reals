@@ -68,7 +68,11 @@ export const createVersion = mutation({
       createdAt: Date.now(),
     });
 
-    await syncFileReferences(ctx, { documentId: versionId, noteId: args.noteId, userId: identity.subject }, args.content);
+    await syncFileReferences(
+      ctx,
+      { documentId: versionId, noteId: args.noteId, userId: identity.subject },
+      args.content,
+    );
     await trimNoteVersions(ctx, args.noteId);
 
     return versionId;
@@ -113,7 +117,11 @@ export const restoreVersion = mutation({
       userId: identity.subject,
       createdAt: Date.now(),
     });
-    await syncFileReferences(ctx, { documentId: snapshotId, noteId: version.noteId, userId: identity.subject }, note.content);
+    await syncFileReferences(
+      ctx,
+      { documentId: snapshotId, noteId: version.noteId, userId: identity.subject },
+      note.content,
+    );
 
     // Restore the version
     await ctx.db.patch("notes", version.noteId, {
@@ -121,7 +129,11 @@ export const restoreVersion = mutation({
       content: version.content,
       updatedAt: Date.now(),
     });
-    await syncFileReferences(ctx, { documentId: version.noteId, noteId: version.noteId, userId: identity.subject }, `${version.content}\n${note.thumbnail ?? ""}`);
+    await syncFileReferences(
+      ctx,
+      { documentId: version.noteId, noteId: version.noteId, userId: identity.subject },
+      `${version.content}\n${note.thumbnail ?? ""}`,
+    );
 
     await trimNoteVersions(ctx, version.noteId);
     return { title: version.title, content: version.content };

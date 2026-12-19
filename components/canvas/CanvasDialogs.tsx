@@ -32,7 +32,8 @@ import {
 } from "@/components/ui/alert-dialog";
 
 const MAX_RESULTS = 60;
-const LARGE_CLOSE = "[&>[data-slot=dialog-close]]:right-2.5 [&>[data-slot=dialog-close]]:top-2.5 [&>[data-slot=dialog-close]]:grid [&>[data-slot=dialog-close]]:size-10 [&>[data-slot=dialog-close]]:place-items-center";
+const LARGE_CLOSE =
+  "[&>[data-slot=dialog-close]]:right-2.5 [&>[data-slot=dialog-close]]:top-2.5 [&>[data-slot=dialog-close]]:grid [&>[data-slot=dialog-close]]:size-10 [&>[data-slot=dialog-close]]:place-items-center";
 
 export type CanvasDialog = "notes" | "find" | "shortcuts" | "clear";
 
@@ -144,7 +145,13 @@ function PaletteSearch({ label, children }: { label: string; children: PalettePr
   const [query, setQuery] = useState("");
   return (
     <Command shouldFilter={false} className="bg-transparent">
-      <CommandInput aria-label={label} placeholder="Search" value={query} onValueChange={setQuery} className="focus-visible:ring-0!" />
+      <CommandInput
+        aria-label={label}
+        placeholder="Search"
+        value={query}
+        onValueChange={setQuery}
+        className="focus-visible:ring-0!"
+      />
       <CommandList className="max-h-[min(50dvh,380px)] p-1">
         <CommandEmpty>Nothing matches.</CommandEmpty>
         <CommandGroup>{children(query.trim().toLowerCase())}</CommandGroup>
@@ -153,12 +160,25 @@ function PaletteSearch({ label, children }: { label: string; children: PalettePr
   );
 }
 
-function NoteResults({ notes, query, onSelect }: { notes: CanvasNote[]; query: string; onSelect: (note: CanvasNote) => void }) {
+function NoteResults({
+  notes,
+  query,
+  onSelect,
+}: {
+  notes: CanvasNote[];
+  query: string;
+  onSelect: (note: CanvasNote) => void;
+}) {
   return notes
     .filter((note) => !query || `${note.title} ${note.searchText}`.toLowerCase().includes(query))
     .slice(0, MAX_RESULTS)
     .map((note) => (
-      <CommandItem key={note._id} value={note._id} onSelect={() => onSelect(note)} className="gap-3 rounded-lg px-3 py-2.5">
+      <CommandItem
+        key={note._id}
+        value={note._id}
+        onSelect={() => onSelect(note)}
+        className="gap-3 rounded-lg px-3 py-2.5"
+      >
         <FileText className="size-4 text-primary" />
         <span className="min-w-0">
           <span className="line-clamp-2 font-medium wrap-anywhere">{note.title || "Untitled"}</span>
@@ -169,10 +189,22 @@ function NoteResults({ notes, query, onSelect }: { notes: CanvasNote[]; query: s
 }
 
 const ICONS: Partial<Record<Shape["type"], typeof Square>> = {
-  sticky: StickyNote, text: Type, noteEmbed: FileText, mindmapNode: GitBranch, freehand: Pencil,
+  sticky: StickyNote,
+  text: Type,
+  noteEmbed: FileText,
+  mindmapNode: GitBranch,
+  freehand: Pencil,
 };
 
-function ShapeResults({ engine, query, onSelect }: { engine: CanvasEngine; query: string; onSelect: (id: string) => void }) {
+function ShapeResults({
+  engine,
+  query,
+  onSelect,
+}: {
+  engine: CanvasEngine;
+  query: string;
+  onSelect: (id: string) => void;
+}) {
   const shapes = useCanvas(engine, (snapshot) => snapshot.shapes);
   const notes = engine.getNotes();
   const entries = shapes
@@ -189,7 +221,12 @@ function ShapeResults({ engine, query, onSelect }: { engine: CanvasEngine; query
   return entries.map(({ shape, kind, label }) => {
     const Icon = ICONS[shape.type] ?? Square;
     return (
-      <CommandItem key={shape.id} value={shape.id} onSelect={() => onSelect(shape.id)} className="gap-3 rounded-lg px-3 py-2.5">
+      <CommandItem
+        key={shape.id}
+        value={shape.id}
+        onSelect={() => onSelect(shape.id)}
+        className="gap-3 rounded-lg px-3 py-2.5"
+      >
         <Icon className="size-4 text-primary" />
         <span className="line-clamp-2 min-w-0 wrap-anywhere">{label || kind}</span>
         {label && <span className="ml-auto shrink-0 text-xs text-muted-foreground">{kind}</span>}
@@ -251,19 +288,24 @@ function ShortcutsList({ onClose }: { onClose: () => void }) {
           <section key={section}>
             <h3 className="mb-2 text-sm font-semibold">{section}</h3>
             <dl className="space-y-2 text-sm">
-              {shortcutRows(items.filter((item) => sectionOf(item.appHotkey.id) === section), platform).map((row) => (
+              {shortcutRows(
+                items.filter((item) => sectionOf(item.appHotkey.id) === section),
+                platform,
+              ).map((row) => (
                 <div key={row.name}>
                   <dt className="text-muted-foreground">{row.name}</dt>
                   <dd className="font-medium">
                     {row.hotkeys.length === 0
                       ? "Not set"
                       : row.hotkeys.map((hotkey, index) => (
-                        <Fragment key={index}>
-                          {index > 0 && <span className="text-muted-foreground">, </span>}
-                          <kbd className="font-sans">{formatForDisplay(hotkey, { sequenceSeparator: " then " })}</kbd>
-                        </Fragment>
-                      ))}
-                    {row.description && <span className="block text-xs font-normal text-muted-foreground">{row.description}</span>}
+                          <Fragment key={index}>
+                            {index > 0 && <span className="text-muted-foreground">, </span>}
+                            <kbd className="font-sans">{formatForDisplay(hotkey, { sequenceSeparator: " then " })}</kbd>
+                          </Fragment>
+                        ))}
+                    {row.description && (
+                      <span className="block text-xs font-normal text-muted-foreground">{row.description}</span>
+                    )}
                   </dd>
                 </div>
               ))}
