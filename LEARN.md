@@ -106,7 +106,8 @@ SITE_URL=http://localhost:3000
 | `tsconfig.json` | TypeScript config | Path aliases (`@/`), compiler options |
 | `next.config.ts` | Next.js configuration | Build settings, redirects |
 | `components.json` | shadcn/ui config | Component styling defaults |
-| `eslint.config.mjs` | Linting rules | Code quality standards |
+| `oxlint.config.mts` | Linting rules (oxlint) | Code quality standards |
+| `.oxfmtrc.json` | Formatting rules (oxfmt) | Consistent code style |
 | `postcss.config.mjs` | PostCSS config | TailwindCSS processing |
 
 ### Key Dependencies to Understand

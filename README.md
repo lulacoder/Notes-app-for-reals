@@ -62,6 +62,7 @@ A beautiful, modern note-taking app built with Next.js and Convex. Capture your 
 
 ```bash
 npm run lint -- --max-warnings=0
+npm run format:check
 npm run typecheck
 npm test
 npm audit --omit=dev

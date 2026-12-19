@@ -165,6 +165,8 @@ export function KanbanBoard({
   );
   for (const card of cards ?? []) grouped.get(card.columnId)?.push(card);
   for (const group of grouped.values()) group.sort((a, b) => a.order - b.order);
+  // Oxlint's purity rule also flags `new Date()`, which ESLint's did not; left as it was.
+  // eslint-disable-next-line react/purity
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const tomorrow = today.getTime() + 86400000;

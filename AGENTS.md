@@ -16,11 +16,13 @@ Noteworthy is a full-stack note-taking application built with:
 npm run dev          # Start Next.js dev server (localhost:3000)
 npx convex dev       # Start Convex dev server (separate terminal)
 npm run build        # Build for production
-npm run lint         # Run ESLint
+npm run lint         # Run oxlint (config: oxlint.config.mts)
+npm run format       # Format with oxfmt (config: .oxfmtrc.json)
+npm run format:check # Check formatting without writing
 npx convex deploy    # Deploy Convex to production
 ```
 
-Tests use Vitest, an in-memory Convex backend, and jsdom for UI behavior. Run `npm test` and `npm run typecheck` before opening a PR.
+Tests use Vitest, an in-memory Convex backend, and jsdom for UI behavior. Run `npm test`, `npm run typecheck`, and `npm run format:check` before opening a PR.
 
 ### Convex AI guidance maintenance
 

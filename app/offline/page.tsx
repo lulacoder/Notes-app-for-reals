@@ -157,6 +157,8 @@ export default function OfflinePage() {
       <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border/40">
         <div className="flex min-w-0 items-center gap-3">
           {open && (
+            // A document navigation lets the service worker serve the offline shell.
+            // eslint-disable-next-line @next/next/no-html-link-for-pages
             <a
               href="/offline"
               aria-label="All offline notes"

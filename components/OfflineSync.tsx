@@ -144,6 +144,8 @@ export function OfflineSync({ owner }: { owner: string }) {
   // (the browser can claim to be online on Wi-Fi with no internet).
   if (!browserOnline || (!isWebSocketConnected && stalled))
     return (
+      // A document navigation lets the service worker serve the offline shell.
+      // eslint-disable-next-line @next/next/no-html-link-for-pages
       <a className="block bg-muted p-2 text-center text-sm underline" href="/offline">
         Open offline notes
       </a>
