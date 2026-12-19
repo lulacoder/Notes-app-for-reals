@@ -6,14 +6,7 @@ import { RichTextEditor, type RichTextEditorRef } from "@/components/editor/Rich
 import { TitleTextarea } from "@/components/editor/TitleTextarea";
 import { Brand } from "@/components/marketing/Brand";
 import type { Id } from "@/convex/_generated/dataModel";
-import {
-  noteText,
-  offlineLibrary,
-  offlineOwner,
-  readCachedNote,
-  writeDraft,
-  type NoteText,
-} from "@/lib/offline-notes";
+import { noteText, offlineLibrary, offlineOwner, readCachedNote, writeDraft, type NoteText } from "@/lib/offline-notes";
 import { getRelativeTime } from "@/lib/relative-time";
 import { cn } from "@/lib/utils";
 
@@ -53,9 +46,7 @@ export default function OfflinePage() {
         return;
       }
       const cached = await readCachedNote(account, id);
-      const drafts = items.drafts
-        .filter((d) => d.id === id)
-        .sort((a, b) => b.updated - a.updated);
+      const drafts = items.drafts.filter((d) => d.id === id).sort((a, b) => b.updated - a.updated);
       const draft = drafts[0];
       if (!alive) return;
       if (!cached && !draft) {
@@ -75,8 +66,7 @@ export default function OfflinePage() {
         setMessage(draft ? "Saved on this device" : "Available offline");
         await untilClosed;
       }
-      if (navigator.locks)
-        await navigator.locks.request(note.key, { ifAvailable: true }, (lock) => edit(!!lock));
+      if (navigator.locks) await navigator.locks.request(note.key, { ifAvailable: true }, (lock) => edit(!!lock));
       else await edit(true);
     }
     let release: (() => void) | undefined;
@@ -157,6 +147,8 @@ export default function OfflinePage() {
       <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border/40">
         <div className="flex min-w-0 items-center gap-3">
           {open && (
+            // A document navigation lets the service worker serve the offline shell.
+            // eslint-disable-next-line @next/next/no-html-link-for-pages
             <a
               href="/offline"
               aria-label="All offline notes"
@@ -188,7 +180,10 @@ export default function OfflinePage() {
                   onValueChange={(title) => change({ title })}
                   onEnter={() => editor.current?.focus()}
                 />
-                <p role="status" className={cn("mt-3 text-sm", storageFailed ? "text-destructive" : "text-muted-foreground")}>
+                <p
+                  role="status"
+                  className={cn("mt-3 text-sm", storageFailed ? "text-destructive" : "text-muted-foreground")}
+                >
                   {message}
                 </p>
               </div>

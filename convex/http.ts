@@ -26,7 +26,9 @@ authComponent.registerRoutes(http, (ctx) => {
         ...options,
         advanced: { ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] } },
       });
-      return limitedAuth.handler(new Request(request.url, { method: "POST", headers, body: await request.arrayBuffer() }));
+      return limitedAuth.handler(
+        new Request(request.url, { method: "POST", headers, body: await request.arrayBuffer() }),
+      );
     },
   };
 });

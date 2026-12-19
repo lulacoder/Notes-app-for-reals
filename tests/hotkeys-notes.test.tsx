@@ -23,7 +23,14 @@ const mocks = vi.hoisted(() => ({
   mutate: vi.fn(),
   pathname: "/notes",
   queries: {} as Record<string, unknown>,
-  notes: [] as Array<{ _id: string; title: string; searchText: string; updatedAt: number; isPinned?: boolean; tagIds?: string[] }>,
+  notes: [] as Array<{
+    _id: string;
+    title: string;
+    searchText: string;
+    updatedAt: number;
+    isPinned?: boolean;
+    tagIds?: string[];
+  }>,
 }));
 
 vi.mock("next/navigation", () => ({
@@ -39,15 +46,19 @@ vi.mock("next/dynamic", () => ({
   default: (load: () => Promise<ComponentType<Record<string, unknown>>>) => {
     const Component = lazy(async () => ({ default: await load() }));
     return function Dynamic(props: Record<string, unknown>) {
-      return <Suspense fallback={null}><Component {...props} /></Suspense>;
+      return (
+        <Suspense fallback={null}>
+          <Component {...props} />
+        </Suspense>
+      );
     };
   },
 }));
 vi.mock("convex/react", () => ({
   useQuery: (reference: FunctionReference<"query">, args: unknown) =>
     args === "skip" ? undefined : mocks.queries[getFunctionName(reference)],
-  useMutation: (reference: FunctionReference<"mutation">) =>
-    (args: unknown) => mocks.mutate(getFunctionName(reference), args),
+  useMutation: (reference: FunctionReference<"mutation">) => (args: unknown) =>
+    mocks.mutate(getFunctionName(reference), args),
   useConvex: () => ({ prewarmQuery: vi.fn() }),
   useConvexAuth: () => ({ isAuthenticated: true, isLoading: false }),
   useConvexConnectionState: () => ({ isWebSocketConnected: true }),
@@ -64,7 +75,9 @@ vi.mock("@/components/ui/toast-notification", () => ({
 // Stands in for the task dialog, which has its own tests.
 vi.mock("@/components/kanban/KanbanCardModal", () => ({
   KanbanCardModal: ({ sourceNote }: { sourceNote: { selection: string } }) => (
-    <div role="dialog" data-testid="task-dialog">{sourceNote.selection}</div>
+    <div role="dialog" data-testid="task-dialog">
+      {sourceNote.selection}
+    </div>
   ),
 }));
 
@@ -97,7 +110,8 @@ beforeEach(() => {
   vi.stubGlobal("localStorage", jsdom.window.localStorage);
   // TipTap measures text, which jsdom doesn't lay out.
   document.elementFromPoint ??= () => null;
-  Range.prototype.getClientRects ??= () => ({ length: 0, item: () => null, [Symbol.iterator]: [][Symbol.iterator] }) as unknown as DOMRectList;
+  Range.prototype.getClientRects ??= () =>
+    ({ length: 0, item: () => null, [Symbol.iterator]: [][Symbol.iterator] }) as unknown as DOMRectList;
   Range.prototype.getBoundingClientRect ??= () => new DOMRect();
   container = document.body.appendChild(document.createElement("div"));
   root = createRoot(container);
@@ -123,7 +137,11 @@ async function render(children: ReactNode) {
   );
 }
 
-async function press(key: string, init: KeyboardEventInit = {}, target: Element = document.activeElement ?? document.body) {
+async function press(
+  key: string,
+  init: KeyboardEventInit = {},
+  target: Element = document.activeElement ?? document.body,
+) {
   let event!: KeyboardEvent;
   await act(async () => {
     event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init });
@@ -141,11 +159,13 @@ async function nextFrame() {
 // macOS reports the character Option+Shift types, so these pass the physical key too.
 const altShift = (code: string) => ({ code, altKey: true, shiftKey: true });
 
-function renderSidebar(props: {
-  onViewModeChange?: (mode: "list" | "grid") => void;
-  onSelectNote?: (id: Id<"notes">) => void;
-  selectedNoteId?: Id<"notes"> | null;
-} = {}) {
+function renderSidebar(
+  props: {
+    onViewModeChange?: (mode: "list" | "grid") => void;
+    onSelectNote?: (id: Id<"notes">) => void;
+    selectedNoteId?: Id<"notes"> | null;
+  } = {},
+) {
   const preloaded = {} as never;
   return render(
     <>
@@ -191,7 +211,13 @@ describe("workspace search", () => {
   beforeEach(() => {
     mocks.queries["tags:listTags"] = [{ _id: "tag-1", name: "Travel", color: "bg-blue-500" }];
     mocks.notes = [
-      { _id: NOTE_ID, title: "Plans", searchText: "Intro ".repeat(40) + "Bring a C++ book", updatedAt: 0, tagIds: ["tag-1"] },
+      {
+        _id: NOTE_ID,
+        title: "Plans",
+        searchText: "Intro ".repeat(40) + "Bring a C++ book",
+        updatedAt: 0,
+        tagIds: ["tag-1"],
+      },
       { _id: "note-2", title: "Groceries", searchText: "Eggs", updatedAt: 0 },
     ];
   });
@@ -279,7 +305,14 @@ describe("workspace search", () => {
   });
 
   it("finds tagged notes and canvases and opens a body match with Enter", async () => {
-    vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
     Element.prototype.scrollIntoView ??= () => {};
     mocks.queries["canvases"] = [{ _id: "canvas-1", title: "Sketch", updatedAt: 0, tagIds: ["tag-1"] }];
     const selectNote = vi.fn();
@@ -446,7 +479,9 @@ describe("note editor shortcuts", () => {
   it("creates a task from the selected text, or from the caret's line", async () => {
     const { element, editor } = await renderEditor();
     await act(async () => element.focus());
-    await act(async () => { editor.commands.setTextSelection({ from: 10, to: 17 }); });
+    await act(async () => {
+      editor.commands.setTextSelection({ from: 10, to: 17 });
+    });
     await press("\uF8FF", altShift("KeyK"), element);
     expect(document.querySelector('[data-testid="task-dialog"]')?.textContent).toBe("plumber");
   });
@@ -454,7 +489,9 @@ describe("note editor shortcuts", () => {
   it("creates a task from the caret's line when nothing is selected", async () => {
     const { element, editor } = await renderEditor();
     await act(async () => element.focus());
-    await act(async () => { editor.commands.setTextSelection(22); });
+    await act(async () => {
+      editor.commands.setTextSelection(22);
+    });
     await press("\uF8FF", altShift("KeyK"), element);
     expect(document.querySelector('[data-testid="task-dialog"]')?.textContent).toBe("Buy paint");
   });
@@ -472,7 +509,9 @@ describe("slash command menu", () => {
     const element = container.querySelector<HTMLElement & { editor?: Editor }>(".tiptap")!;
     const editor = element.editor!;
     await act(async () => element.focus());
-    await act(async () => { editor.commands.insertContent("/"); });
+    await act(async () => {
+      editor.commands.insertContent("/");
+    });
     // Records key presses that reach the editor itself.
     const reachedEditor = vi.fn();
     element.addEventListener("keydown", (event) => reachedEditor(event.key));
@@ -514,7 +553,9 @@ describe("slash command menu", () => {
 
   it("lets Enter through when no command matches", async () => {
     const { element, editor, reachedEditor } = await openMenu();
-    await act(async () => { editor.commands.insertContent("zzz"); });
+    await act(async () => {
+      editor.commands.insertContent("zzz");
+    });
     expect(highlighted()).toBeUndefined();
     await press("Enter", { code: "Enter" }, element);
     expect(reachedEditor).toHaveBeenCalledWith("Enter");
@@ -526,7 +567,9 @@ describe("dialogs own the keyboard", () => {
     await render(
       <>
         <GlobalHotkeys isAdmin={false} onOpenShortcuts={vi.fn()} />
-        <CreateWorkspaceDialog kind="canvas" onCreate={vi.fn()}><Button>New canvas</Button></CreateWorkspaceDialog>
+        <CreateWorkspaceDialog kind="canvas" onCreate={vi.fn()}>
+          <Button>New canvas</Button>
+        </CreateWorkspaceDialog>
       </>,
     );
     await act(async () => container.querySelector("button")!.click());
@@ -548,7 +591,11 @@ describe("recently deleted shortcuts", () => {
   it("focuses the search with /", async () => {
     mocks.queries["notes:listTrash"] = [{ _id: "note-9", title: "Old", deletedAt: Date.now() }];
     await act(async () =>
-      root.render(<KeyboardShortcutsProvider platform="mac"><WorkspaceTrash /></KeyboardShortcutsProvider>),
+      root.render(
+        <KeyboardShortcutsProvider platform="mac">
+          <WorkspaceTrash />
+        </KeyboardShortcutsProvider>,
+      ),
     );
     await press("/", { code: "Slash" });
     expect(document.activeElement).toBe(container.querySelector('input[aria-label="Search deleted notes"]'));

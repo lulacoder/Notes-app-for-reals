@@ -21,7 +21,12 @@ import type { Tool } from "@/lib/canvas/model";
 import type { CanvasEngine } from "@/lib/canvas/engine";
 import { useCanvas } from "@/lib/canvas/use-canvas";
 import { cn } from "@/lib/utils";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Divider, StyleControls, SURFACE, ToolButton } from "./CanvasControls";
 
 interface ToolItem {
@@ -90,12 +95,19 @@ export function CanvasDock({ engine, onEmbed }: { engine: CanvasEngine; onEmbed:
           key={tool}
           role="group"
           aria-label="Tool style"
-          className={cn(SURFACE, "pointer-events-auto flex max-w-full flex-wrap items-center justify-center p-1 animate-in fade-in slide-in-from-bottom-1 duration-150 motion-reduce:animate-none")}
+          className={cn(
+            SURFACE,
+            "pointer-events-auto flex max-w-full flex-wrap items-center justify-center p-1 animate-in fade-in slide-in-from-bottom-1 duration-150 motion-reduce:animate-none",
+          )}
         >
           <StyleControls style={style} show={styled} onChange={(patch) => engine.setStyle(patch)} />
         </div>
       )}
-      <div role="toolbar" aria-label="Canvas tools" className={cn(SURFACE, "pointer-events-auto flex items-center gap-0.5 p-1.5")}>
+      <div
+        role="toolbar"
+        aria-label="Canvas tools"
+        className={cn(SURFACE, "pointer-events-auto flex items-center gap-0.5 p-1.5")}
+      >
         {TOOLS[0].map(toolButton)}
         <Divider className="hidden @sm:block" />
         {TOOLS[1].map(toolButton)}
@@ -107,7 +119,13 @@ export function CanvasDock({ engine, onEmbed }: { engine: CanvasEngine; onEmbed:
               <ShapeIcon size={18} strokeWidth={1.9} />
             </ToolButton>
           </DropdownMenuTrigger>
-          <DropdownMenuContent side="top" align="end" sideOffset={12} className="max-md:*:min-h-10" onCloseAutoFocus={(event) => event.preventDefault()}>
+          <DropdownMenuContent
+            side="top"
+            align="end"
+            sideOffset={12}
+            className="max-md:*:min-h-10"
+            onCloseAutoFocus={(event) => event.preventDefault()}
+          >
             {SHAPES.map(({ id, label, Icon }) => (
               <DropdownMenuItem key={id} onSelect={() => engine.setTool(id)}>
                 <Icon size={16} />

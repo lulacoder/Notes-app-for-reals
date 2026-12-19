@@ -31,9 +31,7 @@ export const createTag = mutation({
     // Check if tag with same name exists
     const existing = await ctx.db
       .query("tags")
-      .withIndex("by_user_name", (q) =>
-        q.eq("userId", identity.subject).eq("name", args.name)
-      )
+      .withIndex("by_user_name", (q) => q.eq("userId", identity.subject).eq("name", args.name))
       .first();
 
     if (existing) {
@@ -70,7 +68,8 @@ export const updateTag = mutation({
     if (args.name !== undefined) {
       const name = args.name.trim();
       if (!name) throw new Error("Tag name cannot be empty");
-      const existing = await ctx.db.query("tags")
+      const existing = await ctx.db
+        .query("tags")
         .withIndex("by_user_name", (q) => q.eq("userId", identity.subject).eq("name", name))
         .first();
       if (existing && existing._id !== args.id) throw new Error("Tag with this name already exists");
@@ -97,9 +96,18 @@ export const deleteTag = mutation({
     }
 
     const [notes, canvases, cards] = await Promise.all([
-      ctx.db.query("notes").withIndex("by_user", (q) => q.eq("userId", identity.subject)).collect(),
-      ctx.db.query("canvases").withIndex("by_user", (q) => q.eq("userId", identity.subject)).collect(),
-      ctx.db.query("kanbanCards").withIndex("by_user_deleted", (q) => q.eq("userId", identity.subject)).collect(),
+      ctx.db
+        .query("notes")
+        .withIndex("by_user", (q) => q.eq("userId", identity.subject))
+        .collect(),
+      ctx.db
+        .query("canvases")
+        .withIndex("by_user", (q) => q.eq("userId", identity.subject))
+        .collect(),
+      ctx.db
+        .query("kanbanCards")
+        .withIndex("by_user_deleted", (q) => q.eq("userId", identity.subject))
+        .collect(),
     ]);
 
     for (const note of notes) {

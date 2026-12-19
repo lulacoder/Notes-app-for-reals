@@ -59,12 +59,7 @@
   border-block: 1px solid #25221e20;
   border-bottom: 2px solid var(--ink);
   background:
-    radial-gradient(
-      ellipse at center,
-      var(--cream) 15%,
-      #fffcf3c9 40%,
-      transparent 72%
-    ),
+    radial-gradient(ellipse at center, var(--cream) 15%, #fffcf3c9 40%, transparent 72%),
     radial-gradient(#9d8c6040 1px, transparent 1.3px) center/20px 20px;
 }
 .intro {
@@ -135,11 +130,7 @@
   inset: -12% 20% auto;
   height: 26%;
   rotate: 5deg;
-  background: repeating-linear-gradient(
-    -45deg,
-    #fae080d9 0 6px,
-    #ffed9bd9 6px 12px
-  );
+  background: repeating-linear-gradient(-45deg, #fae080d9 0 6px, #ffed9bd9 6px 12px);
 }
 .lock {
   width: 16%;
@@ -174,11 +165,7 @@
   width: 42%;
   height: 30px;
   rotate: -4deg;
-  background: repeating-linear-gradient(
-    45deg,
-    #a6c2ffd4 0 6px,
-    #c4d4ffd9 6px 12px
-  );
+  background: repeating-linear-gradient(45deg, #a6c2ffd4 0 6px, #c4d4ffd9 6px 12px);
 }
 .desktop p,
 .mobile summary {

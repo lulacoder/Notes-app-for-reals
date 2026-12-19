@@ -83,10 +83,26 @@ export const CANVAS_HOTKEYS = {
   "canvas.redo.alt": { hotkey: "Mod+Y", scope: "canvas", meta: { name: "Redo", group: "Canvas" } },
   "canvas.arrange.front": { hotkey: "]", scope: "canvas", meta: { name: "Bring to front", group: "Canvas" } },
   "canvas.arrange.back": { hotkey: "[", scope: "canvas", meta: { name: "Send to back", group: "Canvas" } },
-  "canvas.nudge.left": { hotkey: "ArrowLeft", scope: "canvas", meta: { name: "Nudge", description: NUDGE, group: "Canvas" } },
-  "canvas.nudge.right": { hotkey: "ArrowRight", scope: "canvas", meta: { name: "Nudge", description: NUDGE, group: "Canvas" } },
-  "canvas.nudge.up": { hotkey: "ArrowUp", scope: "canvas", meta: { name: "Nudge", description: NUDGE, group: "Canvas" } },
-  "canvas.nudge.down": { hotkey: "ArrowDown", scope: "canvas", meta: { name: "Nudge", description: NUDGE, group: "Canvas" } },
+  "canvas.nudge.left": {
+    hotkey: "ArrowLeft",
+    scope: "canvas",
+    meta: { name: "Nudge", description: NUDGE, group: "Canvas" },
+  },
+  "canvas.nudge.right": {
+    hotkey: "ArrowRight",
+    scope: "canvas",
+    meta: { name: "Nudge", description: NUDGE, group: "Canvas" },
+  },
+  "canvas.nudge.up": {
+    hotkey: "ArrowUp",
+    scope: "canvas",
+    meta: { name: "Nudge", description: NUDGE, group: "Canvas" },
+  },
+  "canvas.nudge.down": {
+    hotkey: "ArrowDown",
+    scope: "canvas",
+    meta: { name: "Nudge", description: NUDGE, group: "Canvas" },
+  },
   "canvas.nudge.left.far": {
     hotkey: "Shift+ArrowLeft",
     scope: "canvas",

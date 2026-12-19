@@ -79,7 +79,10 @@ function TextField({ id, engine, dark, onDone }: CanvasTextEditorProps & { id: s
           left: layout.x,
           top: layout.y,
           width: shape.type === "text" ? Math.max(layout.width + layout.fontSize, layout.fontSize * 8) : layout.width,
-          height: shape.type === "sticky" ? Math.max(layout.lineHeight, bounds.height - 32) : Math.max(1, layout.lines.length) * layout.lineHeight,
+          height:
+            shape.type === "sticky"
+              ? Math.max(layout.lineHeight, bounds.height - 32)
+              : Math.max(1, layout.lines.length) * layout.lineHeight,
           fontFamily: fontFamily(),
           fontSize: layout.fontSize,
           fontWeight: layout.weight,

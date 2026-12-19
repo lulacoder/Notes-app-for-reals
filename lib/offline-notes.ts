@@ -117,13 +117,7 @@ export async function readCachedNote(owner: string, id: Id<"notes">) {
 }
 
 // Each editing session owns a draft so two tabs can recover independently.
-export async function writeDraft(
-  key: string,
-  owner: string,
-  id: Id<"notes">,
-  base: NoteText,
-  text: NoteText,
-) {
+export async function writeDraft(key: string, owner: string, id: Id<"notes">, base: NoteText, text: NoteText) {
   const db = await database();
   const tx = db.transaction("drafts", "readwrite");
   const previous = await tx.store.get(key);
@@ -170,8 +164,7 @@ export async function recordSubmittedIfCurrent(snapshot: LocalDraft, remote: Not
   const db = await database();
   const tx = db.transaction("drafts", "readwrite");
   const current = await tx.store.get(snapshot.key);
-  const matches =
-    !!current && sameText(snapshot.text, current.text) && sameText(snapshot.base, current.base);
+  const matches = !!current && sameText(snapshot.text, current.text) && sameText(snapshot.base, current.base);
   if (matches) await tx.store.put({ ...current, base: noteText(remote), submitted: snapshot.text });
   await tx.done;
   return matches;

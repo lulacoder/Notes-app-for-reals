@@ -2,18 +2,9 @@
 
 import { useRef, useState } from "react";
 
-import {
-  Droppable,
-  type DraggableProvidedDragHandleProps,
-} from "@hello-pangea/dnd";
+import { Droppable, type DraggableProvidedDragHandleProps } from "@hello-pangea/dnd";
 import { useMutation } from "convex/react";
-import {
-  GripVertical,
-  MoreHorizontal,
-  Pencil,
-  Plus,
-  Trash2,
-} from "lucide-react";
+import { GripVertical, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { api } from "@/convex/_generated/api";
@@ -69,9 +60,7 @@ export function KanbanColumn({
   const [pending, setPending] = useState(false);
   const running = useRef(false);
   const [deleting, setDeleting] = useState(false);
-  const [destination, setDestination] = useState(
-    allColumns.find((item) => item._id !== column._id)?._id ?? "",
-  );
+  const [destination, setDestination] = useState(allColumns.find((item) => item._id !== column._id)?._id ?? "");
   const update = useMutation(api.kanban.updateColumn);
   const remove = useMutation(api.kanban.deleteColumn);
   const { error } = useToast();
@@ -84,10 +73,7 @@ export function KanbanColumn({
       done();
     } catch (cause) {
       console.error("Failed KanbanColumn action:", cause);
-      error(
-        "Could not update column",
-        cause instanceof Error ? cause.message : "Try again.",
-      );
+      error("Could not update column", cause instanceof Error ? cause.message : "Try again.");
     } finally {
       running.current = false;
       setPending(false);
@@ -104,9 +90,7 @@ export function KanbanColumn({
       () => setEditing(false),
     );
   }
-  const target = allColumns.find(
-    (item) => item._id === destination && item._id !== column._id,
-  );
+  const target = allColumns.find((item) => item._id === destination && item._id !== column._id);
   return (
     <section
       className="flex h-full max-h-full w-[min(85vw,340px)] sm:w-[300px] flex-col rounded-xl border bg-muted/35"
@@ -174,10 +158,7 @@ export function KanbanColumn({
               <Pencil size={14} />
               Rename column
             </DropdownMenuItem>
-            <DropdownMenuItem
-              className="text-destructive"
-              onClick={() => setDeleting(true)}
-            >
+            <DropdownMenuItem className="text-destructive" onClick={() => setDeleting(true)}>
               <Trash2 size={14} />
               Delete column
             </DropdownMenuItem>
@@ -208,9 +189,7 @@ export function KanbanColumn({
             {provided.placeholder}
             {cards.length === 0 && (
               <p className="rounded-lg border border-dashed px-3 py-5 text-center text-xs text-muted-foreground">
-                {filtering
-                  ? "No matching tasks"
-                  : "Drop a task here or add your next step."}
+                {filtering ? "No matching tasks" : "Drop a task here or add your next step."}
               </p>
             )}
           </div>
@@ -258,8 +237,7 @@ export function KanbanColumn({
             )}
             {totalCards > 0 && !target && (
               <p role="status" className="text-sm text-destructive">
-                Create another column to keep these tasks before deleting this
-                one.
+                Create another column to keep these tasks before deleting this one.
               </p>
             )}
             <AlertDialogFooter>

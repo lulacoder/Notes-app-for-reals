@@ -21,24 +21,16 @@ afterEach(async () => {
 });
 
 function activePanel() {
-  return container.querySelector<HTMLElement>(
-    '[role="tabpanel"]:not([hidden])',
-  )!;
+  return container.querySelector<HTMLElement>('[role="tabpanel"]:not([hidden])')!;
 }
 
 it("opens bookmarked tools and keeps sample checklist changes across tabs", async () => {
   window.history.replaceState(null, "", "#notes");
   await act(async () => root.render(<ProductPreviews />));
-  const checkbox = activePanel().querySelector<HTMLInputElement>(
-    "input:not(:checked)",
-  )!;
+  const checkbox = activePanel().querySelector<HTMLInputElement>("input:not(:checked)")!;
   await act(async () => checkbox.click());
-  const tabs = Array.from(
-    container.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
-  );
-  await act(async () =>
-    tabs.find((tab) => tab.textContent === "Task boards")!.focus(),
-  );
+  const tabs = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+  await act(async () => tabs.find((tab) => tab.textContent === "Task boards")!.focus());
   expect(activePanel().textContent).toContain("Pick a paint color");
   expect(window.location.hash).toBe("#boards");
 
@@ -54,10 +46,7 @@ it("searches sample note text as well as titles and handles no matches", async (
   window.history.replaceState(null, "", "#search");
   await act(async () => root.render(<ProductPreviews />));
   const input = activePanel().querySelector("input")!;
-  const setValue = Object.getOwnPropertyDescriptor(
-    HTMLInputElement.prototype,
-    "value",
-  )!.set!;
+  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
   async function search(query: string) {
     await act(async () => {
       setValue.call(input, query);

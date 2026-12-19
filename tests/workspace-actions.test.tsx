@@ -7,13 +7,15 @@ import { TagAssigner } from "@/components/TagManager";
 import { WorkspaceTrash } from "@/components/WorkspaceTrash";
 
 const mocks = vi.hoisted(() => ({
-  mutate: vi.fn(), error: vi.fn(), success: vi.fn(),
+  mutate: vi.fn(),
+  error: vi.fn(),
+  success: vi.fn(),
   queries: {} as Record<string, unknown[]>,
 }));
 
 vi.mock("convex/react", () => ({
-  useMutation: (reference: Parameters<typeof getFunctionName>[0]) =>
-    (args: unknown) => mocks.mutate(getFunctionName(reference), args),
+  useMutation: (reference: Parameters<typeof getFunctionName>[0]) => (args: unknown) =>
+    mocks.mutate(getFunctionName(reference), args),
   useQuery: (reference: Parameters<typeof getFunctionName>[0]) => mocks.queries[getFunctionName(reference)] ?? [],
   useConvexAuth: () => ({ isAuthenticated: true }),
 }));
@@ -46,8 +48,8 @@ afterEach(async () => {
 
 function button(label: string) {
   const scope = document.querySelector('[role="alertdialog"]') ?? document.body;
-  const result = [...scope.querySelectorAll("button")].find((item) =>
-    item.getAttribute("aria-label") === label || item.textContent?.trim() === label,
+  const result = [...scope.querySelectorAll("button")].find(
+    (item) => item.getAttribute("aria-label") === label || item.textContent?.trim() === label,
   );
   if (!result) throw new Error(`Missing button: ${label}`);
   return result;
@@ -66,24 +68,31 @@ async function setName(value: string) {
 it.each([
   ["Canvases", "canvases:listTrash", "canvases:deleteCanvas", { content: "" }],
   ["Boards", "kanban:listBoardTrash", "kanban:permanentDeleteBoard", {}],
-])("confirms permanent deletion of %s and disables actions while it runs", async (category, query, mutation, fields) => {
-  mocks.queries[query] = [{ _id: "item-1", title: "Ideas", deletedAt: Date.now(), ...fields }];
-  await act(async () => root.render(<WorkspaceTrash />));
-  await act(async () => button(category).click());
-  await act(async () => button("Delete Ideas permanently").click());
-  expect(mocks.mutate).not.toHaveBeenCalled();
-  await act(async () => button("Cancel").click());
-  expect(mocks.mutate).not.toHaveBeenCalled();
+])(
+  "confirms permanent deletion of %s and disables actions while it runs",
+  async (category, query, mutation, fields) => {
+    mocks.queries[query] = [{ _id: "item-1", title: "Ideas", deletedAt: Date.now(), ...fields }];
+    await act(async () => root.render(<WorkspaceTrash />));
+    await act(async () => button(category).click());
+    await act(async () => button("Delete Ideas permanently").click());
+    expect(mocks.mutate).not.toHaveBeenCalled();
+    await act(async () => button("Cancel").click());
+    expect(mocks.mutate).not.toHaveBeenCalled();
 
-  let finish = () => {};
-  mocks.mutate.mockReturnValueOnce(new Promise<void>((resolve) => { finish = resolve; }));
-  await act(async () => button("Delete Ideas permanently").click());
-  await act(async () => button("Delete permanently").click());
-  expect(mocks.mutate).toHaveBeenCalledExactlyOnceWith(mutation, { id: "item-1" });
-  expect(button("Restore Ideas").disabled).toBe(true);
-  await act(async () => finish());
-  expect(mocks.success).toHaveBeenCalledWith("Permanently deleted");
-});
+    let finish = () => {};
+    mocks.mutate.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    await act(async () => button("Delete Ideas permanently").click());
+    await act(async () => button("Delete permanently").click());
+    expect(mocks.mutate).toHaveBeenCalledExactlyOnceWith(mutation, { id: "item-1" });
+    expect(button("Restore Ideas").disabled).toBe(true);
+    await act(async () => finish());
+    expect(mocks.success).toHaveBeenCalledWith("Permanently deleted");
+  },
+);
 
 it("reports a failed permanent deletion and lets the user retry", async () => {
   mocks.queries["canvases:listTrash"] = [{ _id: "item-1", title: "Ideas", content: "" }];
@@ -103,8 +112,14 @@ it("edits a tag name and color from the shared note/canvas tag picker", async ()
   await act(async () => button("Edit Ideas").click());
   await setName(" Projects ");
   await act(async () => button("Green").click());
-  await act(async () => document.querySelector("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
-  expect(mocks.mutate).toHaveBeenCalledExactlyOnceWith("tags:updateTag", { id: "tag-1", name: "Projects", color: "bg-green-500" });
+  await act(async () =>
+    document.querySelector("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })),
+  );
+  expect(mocks.mutate).toHaveBeenCalledExactlyOnceWith("tags:updateTag", {
+    id: "tag-1",
+    name: "Projects",
+    color: "bg-green-500",
+  });
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
 
@@ -115,7 +130,9 @@ it("keeps the tag form open and preserves input when saving fails", async () => 
   await act(async () => root.render(<TagAssigner selectedTagIds={[]} onUpdateTags={async () => {}} />));
   await act(async () => button("Edit Ideas").click());
   const input = await setName("Work");
-  await act(async () => document.querySelector("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  await act(async () =>
+    document.querySelector("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })),
+  );
   expect(mocks.error).toHaveBeenCalledWith("Could not update tag", "Tag with this name already exists");
   expect(input.value).toBe("Work");
   expect(button("Save changes").disabled).toBe(false);

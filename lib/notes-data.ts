@@ -15,9 +15,13 @@ export function getNoteSummaries(notes: FunctionReturnType<NotesQuery>) {
     if (!("content" in note)) return note;
     const searchText = stripHtmlToText(note.content);
     return {
-      _id: note._id, title: note.title, updatedAt: note.updatedAt,
-      isPinned: note.isPinned, tagIds: note.tagIds,
-      preview: searchText.substring(0, 150), searchText,
+      _id: note._id,
+      title: note.title,
+      updatedAt: note.updatedAt,
+      isPinned: note.isPinned,
+      tagIds: note.tagIds,
+      preview: searchText.substring(0, 150),
+      searchText,
       thumbnail: note.thumbnail ?? extractFirstImageSrc(note.content),
     };
   });

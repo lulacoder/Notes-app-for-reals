@@ -78,7 +78,10 @@ export function CanvasEditorPageClient({ canvasId, preloadedCanvas }: CanvasEdit
       <div className="flex-1 flex flex-col items-center justify-center gap-4">
         <h2 className="text-xl font-medium">Canvas not found</h2>
         <Button variant="outline" asChild>
-          <Link href="/canvas"><ArrowLeft className="h-4 w-4" />Back to canvases</Link>
+          <Link href="/canvas">
+            <ArrowLeft className="h-4 w-4" />
+            Back to canvases
+          </Link>
         </Button>
       </div>
     );
@@ -104,7 +107,9 @@ export function CanvasEditorPageClient({ canvasId, preloadedCanvas }: CanvasEdit
               pending={pending}
               onSave={(title, done) => void saveMetadata(() => updateCanvas({ id: canvasId, title }), done)}
             />
-            {canvas.isPinned && <Pin aria-label="Pinned" className="mx-2 size-3.5 shrink-0 fill-primary text-primary" />}
+            {canvas.isPinned && (
+              <Pin aria-label="Pinned" className="mx-2 size-3.5 shrink-0 fill-primary text-primary" />
+            )}
           </>
         }
         actions={
@@ -120,7 +125,11 @@ export function CanvasEditorPageClient({ canvasId, preloadedCanvas }: CanvasEdit
               <Pin size={15} />
               {canvas.isPinned ? "Unpin canvas" : "Pin canvas"}
             </DropdownMenuItem>
-            <DropdownMenuItem disabled={pending} className="text-destructive focus:text-destructive" onSelect={() => void handleDelete()}>
+            <DropdownMenuItem
+              disabled={pending}
+              className="text-destructive focus:text-destructive"
+              onSelect={() => void handleDelete()}
+            >
               <Trash2 size={15} />
               Delete canvas
             </DropdownMenuItem>

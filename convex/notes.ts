@@ -12,15 +12,23 @@ export const listNoteSummaries = query({
   handler: async (ctx) => {
     const identity = await getActiveIdentity(ctx);
     if (!identity) return [];
-    const notes = await ctx.db.query("notes").withIndex("by_user", (q) => q.eq("userId", identity.subject)).collect();
-    return notes.filter((note) => !note.isDeleted)
+    const notes = await ctx.db
+      .query("notes")
+      .withIndex("by_user", (q) => q.eq("userId", identity.subject))
+      .collect();
+    return notes
+      .filter((note) => !note.isDeleted)
       .sort((a, b) => Number(!!b.isPinned) - Number(!!a.isPinned) || b.updatedAt - a.updatedAt)
       .map((note) => {
         const searchText = stripHtmlToText(note.content);
         return {
-          _id: note._id, title: note.title, updatedAt: note.updatedAt,
-          isPinned: note.isPinned, tagIds: note.tagIds,
-          preview: searchText.substring(0, 150), searchText,
+          _id: note._id,
+          title: note.title,
+          updatedAt: note.updatedAt,
+          isPinned: note.isPinned,
+          tagIds: note.tagIds,
+          preview: searchText.substring(0, 150),
+          searchText,
           thumbnail: note.thumbnail ?? extractFirstImageSrc(note.content),
         };
       });
@@ -32,7 +40,10 @@ export const countTrash = query({
   handler: async (ctx) => {
     const identity = await getActiveIdentity(ctx);
     if (!identity) return 0;
-    const trash = await ctx.db.query("notes").withIndex("by_user_deleted", (q) => q.eq("userId", identity.subject).eq("isDeleted", true)).collect();
+    const trash = await ctx.db
+      .query("notes")
+      .withIndex("by_user_deleted", (q) => q.eq("userId", identity.subject).eq("isDeleted", true))
+      .collect();
     return trash.length;
   },
 });
@@ -78,9 +89,7 @@ export const listTrash = query({
       .withIndex("by_user", (q) => q.eq("userId", identity.subject))
       .collect();
 
-    return notes
-      .filter((note) => note.isDeleted)
-      .sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0));
+    return notes.filter((note) => note.isDeleted).sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0));
   },
 });
 
@@ -187,7 +196,12 @@ export const updateNote = mutation({
     }
 
     await ctx.db.patch("notes", args.id, updates);
-    if (contentChanged) await syncFileReferences(ctx, { documentId: args.id, noteId: args.id, userId: identity.subject }, `${updates.content}\n${note.thumbnail ?? ""}`);
+    if (contentChanged)
+      await syncFileReferences(
+        ctx,
+        { documentId: args.id, noteId: args.id, userId: identity.subject },
+        `${updates.content}\n${note.thumbnail ?? ""}`,
+      );
     return args.id;
   },
 });
@@ -287,9 +301,7 @@ export const emptyTrash = mutation({
 
     const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
     const toDelete = notes.filter(
-      (note) =>
-        note.isDeleted &&
-        (args.all || (note.deletedAt && note.deletedAt < thirtyDaysAgo))
+      (note) => note.isDeleted && (args.all || (note.deletedAt && note.deletedAt < thirtyDaysAgo)),
     );
 
     for (const note of toDelete) {

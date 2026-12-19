@@ -151,29 +151,54 @@ function computeLayout(shape: Shape): TextLayout | null {
       // Saved text is anchored at the baseline of its first line, 1.4em apart.
       const lineHeight = shape.fontSize * 1.4;
       return {
-        fontSize: shape.fontSize, lineHeight, weight: 400, align: "left", lines: shape.text.split("\n"),
-        x: shape.x, y: shape.y - baselineOffset(shape.fontSize, lineHeight), width: textShapeWidth(shape),
+        fontSize: shape.fontSize,
+        lineHeight,
+        weight: 400,
+        align: "left",
+        lines: shape.text.split("\n"),
+        x: shape.x,
+        y: shape.y - baselineOffset(shape.fontSize, lineHeight),
+        width: textShapeWidth(shape),
       };
     }
     case "sticky": {
       const box = positive(shape.x, shape.y, shape.width, shape.height);
       const width = Math.max(20, box.width - 32);
       const { size, lines } = fitLines(shape.text, width, Math.max(16, box.height - 32), STICKY_SIZES, 500);
-      return { fontSize: size, lineHeight: size * TEXT_LINE_HEIGHT, weight: 500, align: "left", lines, x: box.x + 16, y: box.y + 16, width };
+      return {
+        fontSize: size,
+        lineHeight: size * TEXT_LINE_HEIGHT,
+        weight: 500,
+        align: "left",
+        lines,
+        x: box.x + 16,
+        y: box.y + 16,
+        width,
+      };
     }
     case "mindmapNode":
     case "rectangle":
     case "circle": {
       const text = shape.text ?? "";
-      const box = shape.type === "circle"
-        ? ellipseTextBox(shape.x, shape.y, Math.abs(shape.radius), Math.abs(shape.radiusY ?? shape.radius))
-        : positive(shape.x, shape.y, shape.width, shape.height);
+      const box =
+        shape.type === "circle"
+          ? ellipseTextBox(shape.x, shape.y, Math.abs(shape.radius), Math.abs(shape.radiusY ?? shape.radius))
+          : positive(shape.x, shape.y, shape.width, shape.height);
       const weight = shape.type === "mindmapNode" && shape.isRoot ? 600 : 500;
       const pad = shape.type === "circle" ? 2 : 14;
       const width = Math.max(20, box.width - pad * 2);
       const { size, lines } = fitLines(text, width, Math.max(14, box.height - 12), LABEL_SIZES, weight);
       const lineHeight = size * TEXT_LINE_HEIGHT;
-      return { fontSize: size, lineHeight, weight, align: "center", lines, x: box.x + (box.width - width) / 2, y: box.y + (box.height - lines.length * lineHeight) / 2, width };
+      return {
+        fontSize: size,
+        lineHeight,
+        weight,
+        align: "center",
+        lines,
+        x: box.x + (box.width - width) / 2,
+        y: box.y + (box.height - lines.length * lineHeight) / 2,
+        width,
+      };
     }
     default:
       return null;

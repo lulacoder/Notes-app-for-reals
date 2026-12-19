@@ -146,12 +146,17 @@ function createDrawer(drawer: HTMLElement, backdrop: HTMLElement, onOpenChange: 
     if (reducedMotion.matches) return;
     const width = drawer.offsetWidth;
     const closedX = -width - SHADOW_WIDTH;
-    const path = springPath(from, open ? 0 : closedX, velocity)
-      .map((x) => Math.max(closedX, x));
+    const path = springPath(from, open ? 0 : closedX, velocity).map((x) => Math.max(closedX, x));
     const timing = { duration: (path.length - 1) * FRAME, easing: "linear" };
     animations = [
-      drawer.animate(path.map((x) => ({ transform: `translate3d(${x}px, 0, 0)` })), timing),
-      backdrop.animate(path.map((x) => ({ opacity: opacityAt(x, width) })), timing),
+      drawer.animate(
+        path.map((x) => ({ transform: `translate3d(${x}px, 0, 0)` })),
+        timing,
+      ),
+      backdrop.animate(
+        path.map((x) => ({ opacity: opacityAt(x, width) })),
+        timing,
+      ),
     ];
   }
 
@@ -175,7 +180,12 @@ function createDrawer(drawer: HTMLElement, backdrop: HTMLElement, onOpenChange: 
     settle(nextOpen, x, velocity);
     // Let the spring reach the compositor before React renders the new state.
     const started = animations[0]?.ready ?? Promise.resolve();
-    void started.then(() => { if (open === nextOpen) onOpenChange(nextOpen); }, () => {});
+    void started.then(
+      () => {
+        if (open === nextOpen) onOpenChange(nextOpen);
+      },
+      () => {},
+    );
   }
 
   function canStart(target: Element) {

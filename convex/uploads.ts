@@ -63,10 +63,14 @@ export const getUrl = query({
   handler: async (ctx, args) => {
     const identity = await getActiveIdentity(ctx);
     if (!identity) return null;
-    const upload = await ctx.db.query("uploads")
-      .withIndex("by_user_storage", (q) => q.eq("userId", identity.subject).eq("storageId", args.storageId)).first();
-    const asset = await ctx.db.query("canvasAssets")
-      .withIndex("by_user_storage", (q) => q.eq("userId", identity.subject).eq("storageId", args.storageId)).first();
+    const upload = await ctx.db
+      .query("uploads")
+      .withIndex("by_user_storage", (q) => q.eq("userId", identity.subject).eq("storageId", args.storageId))
+      .first();
+    const asset = await ctx.db
+      .query("canvasAssets")
+      .withIndex("by_user_storage", (q) => q.eq("userId", identity.subject).eq("storageId", args.storageId))
+      .first();
     if (!upload && !asset) return null;
     return await ctx.storage.getUrl(args.storageId);
   },
@@ -91,7 +95,7 @@ export const listNoteUploads = query({
       uploads.map(async (upload) => ({
         ...upload,
         url: await ctx.storage.getUrl(upload.storageId),
-      }))
+      })),
     );
 
     return uploadsWithUrls.filter((upload) => upload.userId === identity.subject);

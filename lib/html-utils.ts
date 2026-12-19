@@ -8,11 +8,7 @@ function normalizeWhitespace(text: string): string {
 }
 
 export function stripHtmlToText(html: string): string {
-  return normalizeWhitespace(
-    html
-      .replace(/&nbsp;/g, " ")
-      .replace(TAG_REGEX, " ")
-  );
+  return normalizeWhitespace(html.replace(/&nbsp;/g, " ").replace(TAG_REGEX, " "));
 }
 
 /** The first line with text in it, cut to the length of a title. */

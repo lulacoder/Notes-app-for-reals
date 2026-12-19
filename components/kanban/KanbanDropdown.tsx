@@ -56,7 +56,12 @@ export function KanbanDropdown({
             styles.filterTrigger,
           )}
         >
-          <span className={cn(isField ? "line-clamp-3 min-w-0 [overflow-wrap:anywhere]" : "truncate", isField && !selected && "text-muted-foreground")}>
+          <span
+            className={cn(
+              isField ? "line-clamp-3 min-w-0 [overflow-wrap:anywhere]" : "truncate",
+              isField && !selected && "text-muted-foreground",
+            )}
+          >
             {selectedLabel}
           </span>
           <ChevronDown aria-hidden="true" className={cn("text-muted-foreground", isField ? "size-4" : "size-3.5")} />

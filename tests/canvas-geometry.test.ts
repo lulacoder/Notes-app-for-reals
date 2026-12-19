@@ -79,8 +79,14 @@ describe("canvas geometry", () => {
   it("flies between views and lands exactly", () => {
     const a = { x: 0, y: 0, zoom: 1 };
     const b = { x: -500, y: 200, zoom: 3 };
-    for (const [from, to] of [[a, b], [a, { ...a, x: 400 }]]) {
-      for (const [t, expected] of [[0, from], [1, to]] as const) {
+    for (const [from, to] of [
+      [a, b],
+      [a, { ...a, x: 400 }],
+    ]) {
+      for (const [t, expected] of [
+        [0, from],
+        [1, to],
+      ] as const) {
         const view = mixViews(from, to, t, 1000, 600);
         expect(view.x).toBeCloseTo(expected.x);
         expect(view.y).toBeCloseTo(expected.y);
@@ -101,7 +107,15 @@ describe("canvas geometry", () => {
   });
 
   it("selects lines and connections by their path rather than their bounds", () => {
-    const line: Shape = { id: "line", type: "line", x: 0, y: 0, points: [0, 0, 200, 200], stroke: "#000", strokeWidth: 2 };
+    const line: Shape = {
+      id: "line",
+      type: "line",
+      x: 0,
+      y: 0,
+      points: [0, 0, 200, 200],
+      stroke: "#000",
+      strokeWidth: 2,
+    };
     expect(hitTest([line], { x: 100, y: 100 })?.id).toBe("line");
     expect(hitTest([line], { x: 180, y: 20 })).toBeNull();
     const scene = [first, second, connector];
@@ -127,28 +141,23 @@ describe("canvas geometry", () => {
   it.each([
     [800, 600, 48],
     [240, 140, 16],
-  ])(
-    "fits large scenes into a %ipx viewport and previews",
-    (width, height, padding) => {
-      const large: Shape = {
-        ...first,
-        x: -5000,
-        y: -2000,
-        width: 10000,
-        height: 4000,
-      };
-      const view = fitScene([large], width, height, padding);
-      const b = shapeBounds(large);
-      expect(view.zoom).toBeGreaterThan(0);
-      expect(view.zoom).toBeLessThan(0.1);
-      expect(b.x * view.zoom + view.x).toBeCloseTo(padding);
-      expect((b.x + b.width) * view.zoom + view.x).toBeCloseTo(width - padding);
-      expect(b.y * view.zoom + view.y).toBeGreaterThanOrEqual(padding);
-      expect((b.y + b.height) * view.zoom + view.y).toBeLessThanOrEqual(
-        height - padding,
-      );
-    },
-  );
+  ])("fits large scenes into a %ipx viewport and previews", (width, height, padding) => {
+    const large: Shape = {
+      ...first,
+      x: -5000,
+      y: -2000,
+      width: 10000,
+      height: 4000,
+    };
+    const view = fitScene([large], width, height, padding);
+    const b = shapeBounds(large);
+    expect(view.zoom).toBeGreaterThan(0);
+    expect(view.zoom).toBeLessThan(0.1);
+    expect(b.x * view.zoom + view.x).toBeCloseTo(padding);
+    expect((b.x + b.width) * view.zoom + view.x).toBeCloseTo(width - padding);
+    expect(b.y * view.zoom + view.y).toBeGreaterThanOrEqual(padding);
+    expect((b.y + b.height) * view.zoom + view.y).toBeLessThanOrEqual(height - padding);
+  });
 
   it("preserves saved text baseline coordinates and includes its height above the anchor", () => {
     const [label] = readShapes(
@@ -185,22 +194,19 @@ describe("canvas geometry", () => {
     }
   });
   it("keeps connectors attached when a node moves and removes attached edges with a node", () => {
-    const result = reconnect([
-      translateShape(first, 30, 40),
-      second,
-      connector,
-    ]);
+    const result = reconnect([translateShape(first, 30, 40), second, connector]);
     expect(result[2]).toMatchObject({ points: [-370, -110, 1100, 550] });
-    expect(deleteShapes(result, new Set(["first"])).map((shape) => shape.id)).toEqual([
-      "second",
-    ]);
+    expect(deleteShapes(result, new Set(["first"])).map((shape) => shape.id)).toEqual(["second"]);
     expect(first.x).toBe(-500);
     expect(reconnect(result)).toBe(result);
   });
   it("handles long freehand paths without spreading points into function arguments", () => {
     const points = Array.from({ length: 200000 }, (_, index) => index);
-    expect(
-      shapeBounds({ ...connector, type: "freehand", points }),
-    ).toMatchObject({ x: 0, y: 1, width: 199998, height: 199998 });
+    expect(shapeBounds({ ...connector, type: "freehand", points })).toMatchObject({
+      x: 0,
+      y: 1,
+      width: 199998,
+      height: 199998,
+    });
   });
 });

@@ -35,8 +35,8 @@ vi.mock("next/dynamic", () => ({
     },
 }));
 vi.mock("convex/react", () => ({
-  useMutation: (reference: Parameters<typeof getFunctionName>[0]) =>
-    (args: unknown) => mocks.mutate(getFunctionName(reference), args),
+  useMutation: (reference: Parameters<typeof getFunctionName>[0]) => (args: unknown) =>
+    mocks.mutate(getFunctionName(reference), args),
   useQuery: () => undefined,
   useConvexAuth: () => ({ isAuthenticated: true }),
 }));
@@ -82,12 +82,14 @@ afterEach(async () => {
 });
 
 async function render(children: ReactNode) {
-  await act(async () =>
-    root.render(<KeyboardShortcutsProvider platform="mac">{children}</KeyboardShortcutsProvider>),
-  );
+  await act(async () => root.render(<KeyboardShortcutsProvider platform="mac">{children}</KeyboardShortcutsProvider>));
 }
 
-async function press(key: string, init: KeyboardEventInit = {}, target: Element = document.activeElement ?? document.body) {
+async function press(
+  key: string,
+  init: KeyboardEventInit = {},
+  target: Element = document.activeElement ?? document.body,
+) {
   await act(async () => {
     target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init }));
     target.dispatchEvent(new KeyboardEvent("keyup", { key, bubbles: true, cancelable: true, ...init }));
@@ -192,7 +194,14 @@ describe("keyboard shortcuts dialog", () => {
 describe("quick switcher", () => {
   it("owns the keyboard while open, and Mod+K closes it", async () => {
     // jsdom lacks the observers the command list uses.
-    vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
     Element.prototype.scrollIntoView ??= () => {};
     const onOpenChange = vi.fn();
     await render(
@@ -222,7 +231,11 @@ describe("quick switcher", () => {
 
 describe("workspace shortcuts", () => {
   it("toggles the quick switcher with Mod+K", async () => {
-    await render(<WorkspaceShell owner="user-1"><textarea /></WorkspaceShell>);
+    await render(
+      <WorkspaceShell owner="user-1">
+        <textarea />
+      </WorkspaceShell>,
+    );
     await press("k", { code: "KeyK", metaKey: true });
     expect(document.querySelector('[data-testid="quick-switcher"]')).not.toBeNull();
     await press("k", { code: "KeyK", metaKey: true });
@@ -231,7 +244,11 @@ describe("workspace shortcuts", () => {
 
   it("creates a note with Alt+Shift+N even while typing", async () => {
     mocks.mutate.mockResolvedValueOnce("note-2");
-    await render(<WorkspaceShell owner="user-1"><textarea /></WorkspaceShell>);
+    await render(
+      <WorkspaceShell owner="user-1">
+        <textarea />
+      </WorkspaceShell>,
+    );
     const textarea = container.querySelector("textarea")!;
     textarea.focus();
     // macOS reports the character Option+Shift+N types.
@@ -242,8 +259,16 @@ describe("workspace shortcuts", () => {
 
   it("creates one note when the shortcut repeats before it opens", async () => {
     let finish!: (id: string) => void;
-    mocks.mutate.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
-    await render(<WorkspaceShell owner="user-1"><textarea /></WorkspaceShell>);
+    mocks.mutate.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    await render(
+      <WorkspaceShell owner="user-1">
+        <textarea />
+      </WorkspaceShell>,
+    );
     const newNote = () => press("˜", { code: "KeyN", altKey: true, shiftKey: true });
     await newNote();
     await newNote();
@@ -259,7 +284,11 @@ describe("workspace shortcuts", () => {
   it("reports a note that could not be created and allows another try", async () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
     mocks.mutate.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce("note-2");
-    await render(<WorkspaceShell owner="user-1"><textarea /></WorkspaceShell>);
+    await render(
+      <WorkspaceShell owner="user-1">
+        <textarea />
+      </WorkspaceShell>,
+    );
     await press("˜", { code: "KeyN", altKey: true, shiftKey: true });
     expect(mocks.error).toHaveBeenCalledExactlyOnceWith("Could not create note", "Please try again.");
     expect(mocks.push).not.toHaveBeenCalled();
@@ -269,8 +298,15 @@ describe("workspace shortcuts", () => {
   });
 
   it("pins notes outside text fields only", async () => {
-    mocks.notes = [{ _id: "note-1", title: "A" }, { _id: "note-2", title: "B" }];
-    await render(<WorkspaceShell owner="user-1"><textarea /></WorkspaceShell>);
+    mocks.notes = [
+      { _id: "note-1", title: "A" },
+      { _id: "note-2", title: "B" },
+    ];
+    await render(
+      <WorkspaceShell owner="user-1">
+        <textarea />
+      </WorkspaceShell>,
+    );
     const textarea = container.querySelector("textarea")!;
     textarea.focus();
     await press("∏", { code: "KeyP", altKey: true, shiftKey: true }, textarea);
@@ -284,7 +320,11 @@ describe("workspace shortcuts", () => {
   it("closes the mobile drawer with Escape unless a menu inside it handled the key", async () => {
     mocks.isMobile = true;
     vi.stubGlobal("matchMedia", () => ({ matches: false }));
-    await render(<WorkspaceShell owner="user-1"><textarea /></WorkspaceShell>);
+    await render(
+      <WorkspaceShell owner="user-1">
+        <textarea />
+      </WorkspaceShell>,
+    );
     const drawer = container.querySelector<HTMLElement>("[data-mobile-sidebar]")!;
     await act(async () => container.querySelector<HTMLButtonElement>('[data-testid="toggle-sidebar"]')!.click());
     expect(drawer.getAttribute("role")).toBe("dialog");

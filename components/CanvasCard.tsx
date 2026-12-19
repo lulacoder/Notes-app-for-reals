@@ -7,7 +7,12 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { CanvasPreview } from "@/components/CanvasPreview";
 import { DocumentLink } from "@/components/DocumentLink";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useToast } from "@/components/ui/toast-notification";
 import { getRelativeTime } from "@/lib/relative-time";
 import { useUndoDelete } from "@/lib/use-undo-delete";
@@ -73,16 +78,11 @@ export function CanvasCard({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="max-md:*:min-h-10">
-            <DropdownMenuItem
-              onClick={() => void handleTogglePin()}
-            >
+            <DropdownMenuItem onClick={() => void handleTogglePin()}>
               <Pin className="h-4 w-4 mr-2" />
               {canvas.isPinned ? "Unpin" : "Pin"}
             </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => void handleDelete()}
-              className="text-destructive focus:text-destructive"
-            >
+            <DropdownMenuItem onClick={() => void handleDelete()} className="text-destructive focus:text-destructive">
               <Trash2 className="h-4 w-4 mr-2" />
               Delete
             </DropdownMenuItem>

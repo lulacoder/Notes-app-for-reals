@@ -74,29 +74,41 @@ function CanvasList() {
             </div>
           )}
           <Button variant="ghost" size="icon" asChild>
-            <Link href="/trash" aria-label="Recently deleted" title="Recently deleted"><Trash2 /></Link>
+            <Link href="/trash" aria-label="Recently deleted" title="Recently deleted">
+              <Trash2 />
+            </Link>
           </Button>
           <CreateWorkspaceDialog kind="canvas" onCreate={handleCreateCanvas}>
-            <Button ref={newCanvasButton} className="rounded-xl"><Plus />New Canvas</Button>
+            <Button ref={newCanvasButton} className="rounded-xl">
+              <Plus />
+              New Canvas
+            </Button>
           </CreateWorkspaceDialog>
         </div>
 
         {matches.length > 0 ? (
           <div className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-5">
-            {matches.map((canvas) => <CanvasCard key={canvas._id} canvas={canvas} />)}
+            {matches.map((canvas) => (
+              <CanvasCard key={canvas._id} canvas={canvas} />
+            ))}
           </div>
         ) : (
           <WorkspaceEmptyState
             className="mt-10"
             icon={<Layers size={34} />}
             title={canvases.length > 0 ? "No canvases found" : "Make room for ideas."}
-            description={canvases.length > 0
-              ? "Try a different search term."
-              : "Create a canvas to draw, organize notes, and visualize ideas."}
+            description={
+              canvases.length > 0
+                ? "Try a different search term."
+                : "Create a canvas to draw, organize notes, and visualize ideas."
+            }
           >
             {canvases.length === 0 && (
               <CreateWorkspaceDialog kind="canvas" onCreate={handleCreateCanvas}>
-                <Button className="rounded-xl"><Plus />Create Canvas</Button>
+                <Button className="rounded-xl">
+                  <Plus />
+                  Create Canvas
+                </Button>
               </CreateWorkspaceDialog>
             )}
           </WorkspaceEmptyState>

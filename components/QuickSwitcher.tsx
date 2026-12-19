@@ -69,10 +69,13 @@ export function QuickSwitcher({
       onOpenChange={onOpenChange}
       title="Search workspace"
       description="Search notes and canvases, or open recently deleted items."
-      className={cn("gap-0 rounded-2xl border-border/60 shadow-xl sm:max-w-xl",
+      className={cn(
+        "gap-0 rounded-2xl border-border/60 shadow-xl sm:max-w-xl",
         // Start near the top on phones, above the keyboard.
         "max-sm:top-[max(1rem,env(safe-area-inset-top,0px))] max-sm:translate-y-0",
-        "[&_[data-slot=dialog-close]]:right-2.5 [&_[data-slot=dialog-close]]:top-2.5 [&_[data-slot=dialog-close]]:grid [&_[data-slot=dialog-close]]:size-10 [&_[data-slot=dialog-close]]:place-items-center [&_[data-slot=dialog-close]]:rounded-xl [&_[data-slot=dialog-close]]:hover:bg-accent", styles.palette)}
+        "[&_[data-slot=dialog-close]]:right-2.5 [&_[data-slot=dialog-close]]:top-2.5 [&_[data-slot=dialog-close]]:grid [&_[data-slot=dialog-close]]:size-10 [&_[data-slot=dialog-close]]:place-items-center [&_[data-slot=dialog-close]]:rounded-xl [&_[data-slot=dialog-close]]:hover:bg-accent",
+        styles.palette,
+      )}
     >
       {/* Owns the keyboard while open, so page shortcuts such as G-sequences don't fire behind it. */}
       <DialogHotkeysScope name="quick-switcher">
@@ -120,16 +123,32 @@ export function QuickSwitcher({
           ))}
         </CommandGroup>
         <CommandGroup heading="Actions">
-          <CommandItem value="open recently deleted trash" onSelect={handleOpenTrash} className="my-0.5 gap-3 rounded-xl px-3 py-2.5">
-            <span className="flex size-9 items-center justify-center rounded-lg bg-muted text-muted-foreground"><Trash2 className="size-4" /></span>
+          <CommandItem
+            value="open recently deleted trash"
+            onSelect={handleOpenTrash}
+            className="my-0.5 gap-3 rounded-xl px-3 py-2.5"
+          >
+            <span className="flex size-9 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+              <Trash2 className="size-4" />
+            </span>
             <span className="font-medium">Open recently deleted</span>
           </CommandItem>
         </CommandGroup>
       </CommandList>
-      <div className="hidden items-center gap-3 border-t border-border/70 px-5 py-3 text-[11px] text-muted-foreground sm:flex" aria-hidden="true">
-        <span><kbd className="rounded border bg-muted px-1.5 py-0.5">↑</kbd> <kbd className="rounded border bg-muted px-1.5 py-0.5">↓</kbd> to navigate</span>
-        <span><kbd className="rounded border bg-muted px-1.5 py-0.5">Enter</kbd> to open</span>
-        <span className="ml-auto"><kbd className="rounded border bg-muted px-1.5 py-0.5">esc</kbd> to close</span>
+      <div
+        className="hidden items-center gap-3 border-t border-border/70 px-5 py-3 text-[11px] text-muted-foreground sm:flex"
+        aria-hidden="true"
+      >
+        <span>
+          <kbd className="rounded border bg-muted px-1.5 py-0.5">↑</kbd>{" "}
+          <kbd className="rounded border bg-muted px-1.5 py-0.5">↓</kbd> to navigate
+        </span>
+        <span>
+          <kbd className="rounded border bg-muted px-1.5 py-0.5">Enter</kbd> to open
+        </span>
+        <span className="ml-auto">
+          <kbd className="rounded border bg-muted px-1.5 py-0.5">esc</kbd> to close
+        </span>
       </div>
     </CommandDialog>
   );
@@ -175,7 +194,10 @@ function DocumentResult({ value, document: item, tags, content, onSelect }: Docu
         </span>
       </span>
       {item.isPinned && <Pin className="size-4! text-amber-500" aria-label="Pinned" />}
-      <ArrowUpRight className="hidden size-4 text-muted-foreground opacity-0 sm:block group-data-[selected=true]:opacity-100" aria-hidden="true" />
+      <ArrowUpRight
+        className="hidden size-4 text-muted-foreground opacity-0 sm:block group-data-[selected=true]:opacity-100"
+        aria-hidden="true"
+      />
     </CommandItem>
   );
 }

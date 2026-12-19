@@ -4,12 +4,13 @@ import { useState } from "react";
 
 import { Draggable } from "@hello-pangea/dnd";
 import { ArrowRightLeft, Calendar, GripVertical } from "lucide-react";
-import { format, isBefore, startOfDay } from "date-fns";
+import { format } from "date-fns";
 
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { cn } from "@/lib/utils";
 import { stripHtmlToText } from "@/lib/html-utils";
 import { tagColorProps } from "@/lib/tag-color";
+import { useStartOfToday } from "@/lib/use-start-of-today";
 
 import { KanbanCardModal } from "./KanbanCardModal";
 
@@ -22,24 +23,13 @@ interface KanbanCardProps {
   onMoveCard: (id: Id<"kanbanCards">) => void;
 }
 
-export function KanbanCard({
-  card,
-  index,
-  tags,
-  columns,
-  dragDisabled,
-  onMoveCard,
-}: KanbanCardProps) {
+export function KanbanCard({ card, index, tags, columns, dragDisabled, onMoveCard }: KanbanCardProps) {
   const [open, setOpen] = useState(false);
+  const today = useStartOfToday();
   const cardTags = tags.filter((tag) => card.tagIds?.includes(tag._id));
   return (
     <>
-      <Draggable
-        disableInteractiveElementBlocking
-        draggableId={card._id}
-        index={index}
-        isDragDisabled={dragDisabled}
-      >
+      <Draggable disableInteractiveElementBlocking draggableId={card._id} index={index} isDragDisabled={dragDisabled}>
         {(provided, snapshot) => (
           <article
             ref={provided.innerRef}
@@ -75,9 +65,7 @@ export function KanbanCard({
                   })}
                 </span>
               )}
-              <span className="block text-sm font-medium leading-snug">
-                {card.title}
-              </span>
+              <span className="block text-sm font-medium leading-snug">{card.title}</span>
               {card.description && (
                 <span className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
                   {stripHtmlToText(card.description)}
@@ -89,9 +77,7 @@ export function KanbanCard({
                 <span
                   className={cn(
                     "inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px]",
-                    isBefore(card.dueDate, startOfDay(new Date()))
-                      ? "bg-destructive/10 text-destructive"
-                      : "bg-muted text-muted-foreground",
+                    card.dueDate < today ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground",
                   )}
                 >
                   <Calendar size={11} />
@@ -119,14 +105,7 @@ export function KanbanCard({
         )}
       </Draggable>
       {open && (
-        <KanbanCardModal
-          key={card._id}
-          card={card}
-          columns={columns}
-          tags={tags}
-          open
-          onClose={() => setOpen(false)}
-        />
+        <KanbanCardModal key={card._id} card={card} columns={columns} tags={tags} open onClose={() => setOpen(false)} />
       )}
     </>
   );

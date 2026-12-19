@@ -12,7 +12,15 @@ interface TitleTextareaProps extends Omit<ComponentProps<"textarea">, "value" | 
 }
 
 // A title is one line of text. It wraps and grows so all of it can be read.
-export function TitleTextarea({ value, onValueChange, onEnter, onKeyDown, className, ref, ...props }: TitleTextareaProps) {
+export function TitleTextarea({
+  value,
+  onValueChange,
+  onEnter,
+  onKeyDown,
+  className,
+  ref,
+  ...props
+}: TitleTextareaProps) {
   const field = useRef<HTMLTextAreaElement>(null);
   useImperativeHandle<HTMLTextAreaElement | null, HTMLTextAreaElement | null>(ref, () => field.current, []);
 
@@ -53,7 +61,10 @@ export function TitleTextarea({ value, onValueChange, onEnter, onKeyDown, classN
         event.preventDefault();
         onEnter?.(event.currentTarget);
       }}
-      className={cn("block w-full resize-none overflow-hidden bg-transparent wrap-anywhere field-sizing-content", className)}
+      className={cn(
+        "block w-full resize-none overflow-hidden bg-transparent wrap-anywhere field-sizing-content",
+        className,
+      )}
     />
   );
 }

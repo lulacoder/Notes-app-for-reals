@@ -53,9 +53,8 @@ it("keeps the move dialog through optimistic reparenting, rollback, and retry", 
           reject = fail;
         }),
     )
-    .mockImplementation(
-      async (...[query, args]: Parameters<ConvexReactClient["mutation"]>) =>
-        owner.mutation(makeFunctionReference<"mutation">(getFunctionName(query)), args ?? {}),
+    .mockImplementation(async (...[query, args]: Parameters<ConvexReactClient["mutation"]>) =>
+      owner.mutation(makeFunctionReference<"mutation">(getFunctionName(query)), args ?? {}),
     );
   const container = document.createElement("div");
   document.body.append(container);
@@ -90,11 +89,8 @@ it("keeps the move dialog through optimistic reparenting, rollback, and retry", 
   }
   try {
     await act(async () => render(original));
-    const moveButton = container.querySelector(
-      'button[aria-label="Move Move me"]',
-    );
-    if (!(moveButton instanceof HTMLElement))
-      throw new Error("Move action is missing");
+    const moveButton = container.querySelector('button[aria-label="Move Move me"]');
+    if (!(moveButton instanceof HTMLElement)) throw new Error("Move action is missing");
     await act(async () => moveButton.click());
     const picker = dialog();
     await act(async () => destination().click());
@@ -102,26 +98,18 @@ it("keeps the move dialog through optimistic reparenting, rollback, and retry", 
     // Supply the same query change Convex publishes during an optimistic move.
     await act(async () => render(moved));
     expect(dialog()).toBe(picker);
-    expect(
-      container.querySelector(
-        `section[aria-label="${columns[0].title} column"] article`,
-      ),
-    ).toBeNull();
+    expect(container.querySelector(`section[aria-label="${columns[0].title} column"] article`)).toBeNull();
     await act(async () => {
       render(original);
       reject(new Error("Move rejected"));
     });
     expect(dialog()).toBe(picker);
-    expect(dialog().querySelector('[role="alert"]')?.textContent).toContain(
-      "Move rejected",
-    );
+    expect(dialog().querySelector('[role="alert"]')?.textContent).toContain("Move rejected");
     expect(destination().disabled).toBe(false);
     await act(async () => destination().click());
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(mutation).toHaveBeenCalledTimes(2);
-    expect(
-      (await owner.query(api.kanban.getCard, { id: cardId }))?.columnId,
-    ).toBe(columns[1]._id);
+    expect((await owner.query(api.kanban.getCard, { id: cardId }))?.columnId).toBe(columns[1]._id);
   } finally {
     await act(async () => root.unmount());
     container.remove();

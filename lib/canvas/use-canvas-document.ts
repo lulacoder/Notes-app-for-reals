@@ -23,9 +23,12 @@ function readDraft(key: string): Draft | null {
   try {
     const value: unknown = JSON.parse(sessionStorage.getItem(key) ?? "null");
     if (
-      value && typeof value === "object" &&
-      "content" in value && typeof value.content === "string" &&
-      "base" in value && typeof value.base === "string"
+      value &&
+      typeof value === "object" &&
+      "content" in value &&
+      typeof value.content === "string" &&
+      "base" in value &&
+      typeof value.base === "string"
     )
       return { base: value.base, content: value.content };
   } catch (cause) {
@@ -85,8 +88,7 @@ export function useCanvasDocument(engine: CanvasEngine, canvasId: Id<"canvases">
     async (value: Shape[]) => {
       const content = serializeShapes(reconnect(value));
       if (content === lastSaved.current) return;
-      if (remoteRef.current)
-        throw new Error("This canvas changed in another tab. Choose which version to keep.");
+      if (remoteRef.current) throw new Error("This canvas changed in another tab. Choose which version to keep.");
       lastSubmitted.current = content;
       await update({ id: canvasId, content });
       lastSaved.current = content;

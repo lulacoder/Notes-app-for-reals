@@ -10,11 +10,7 @@ import { DashboardSkeleton } from "@/components/DashboardSkeleton";
 import { WorkspaceNavigationProvider } from "@/providers/workspace-navigation";
 import { KeyboardShortcutsProvider } from "@/providers/hotkeys-provider";
 
-export default function DashboardLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
     <Suspense fallback={<DashboardSkeleton />}>
       <AuthenticatedDashboard>{children}</AuthenticatedDashboard>
@@ -22,11 +18,7 @@ export default function DashboardLayout({
   );
 }
 
-async function AuthenticatedDashboard({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+async function AuthenticatedDashboard({ children }: { children: React.ReactNode }) {
   const { token, user, preloadedCurrentUser } = await requireAppSession();
   // Shortcut labels render on the server, so they need the user's platform (⌘ or Ctrl).
   const platform = detectPlatform((await headers()).get("user-agent"));
@@ -36,7 +28,10 @@ async function AuthenticatedDashboard({
       <ToastProvider>
         <KeyboardShortcutsProvider platform={platform}>
           <WorkspaceNavigationProvider>
-            <DashboardShell preloadedCurrentUser={preloadedCurrentUser} syncStatus={<OfflineSync key={user._id} owner={user._id} />}>
+            <DashboardShell
+              preloadedCurrentUser={preloadedCurrentUser}
+              syncStatus={<OfflineSync key={user._id} owner={user._id} />}
+            >
               {children}
             </DashboardShell>
           </WorkspaceNavigationProvider>

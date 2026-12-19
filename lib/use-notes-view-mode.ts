@@ -31,7 +31,11 @@ function getServerSnapshot(): ViewMode {
 
 function setViewMode(mode: ViewMode) {
   fallbackMode = mode;
-  try { localStorage.setItem(STORAGE_KEY, mode); } catch { /* The preference still works when storage is blocked. */ }
+  try {
+    localStorage.setItem(STORAGE_KEY, mode);
+  } catch {
+    /* The preference still works when storage is blocked. */
+  }
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 

@@ -27,7 +27,16 @@ import { useAutosave } from "@/lib/use-autosave";
 import { getRelativeTime } from "@/lib/relative-time";
 import { appHotkeys } from "@/lib/hotkeys";
 import { cn } from "@/lib/utils";
-import { acknowledgeDraft, cacheNote, discardDraft, noteText, rebaseDraft, recordSubmission, writeDraft, type NoteText } from "@/lib/offline-notes";
+import {
+  acknowledgeDraft,
+  cacheNote,
+  discardDraft,
+  noteText,
+  rebaseDraft,
+  recordSubmission,
+  writeDraft,
+  type NoteText,
+} from "@/lib/offline-notes";
 import { holdDraft } from "@/lib/offline-sync";
 import { SaveStatus } from "@/components/SaveStatus";
 import { useToast } from "@/components/ui/toast-notification";
@@ -53,13 +62,12 @@ interface NoteEditorProps {
   initialNote?: Doc<"notes"> | null;
 }
 
-const VersionHistory = dynamic(
-  () => import("@/components/VersionHistory").then((mod) => mod.VersionHistory),
-  { ssr: false }
-);
+const VersionHistory = dynamic(() => import("@/components/VersionHistory").then((mod) => mod.VersionHistory), {
+  ssr: false,
+});
 const KanbanCardModal = dynamic(
   () => import("@/components/kanban/KanbanCardModal").then((mod) => mod.KanbanCardModal),
-  { ssr: false }
+  { ssr: false },
 );
 
 export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
@@ -114,8 +122,12 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
       const { key, owner, id, base, text } = pending;
       draftWrites.current = draftWrites.current.then(() =>
         writeDraft(key, owner, id, base, text)
-          .then(() => { if (latestEdit.current === text) setLocalSave({ id, failed: false }); })
-          .catch(() => { if (latestEdit.current === text) setLocalSave({ id, failed: true }); }),
+          .then(() => {
+            if (latestEdit.current === text) setLocalSave({ id, failed: false });
+          })
+          .catch(() => {
+            if (latestEdit.current === text) setLocalSave({ id, failed: true });
+          }),
       );
     }
     return draftWrites.current;
@@ -212,10 +224,7 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
     async (versionTitle: string, versionContent: string) => {
       if (!noteId || !isNoteReady) return;
 
-      if (
-        versionTitle === lastVersionRef.current.title &&
-        versionContent === lastVersionRef.current.content
-      ) {
+      if (versionTitle === lastVersionRef.current.title && versionContent === lastVersionRef.current.content) {
         return;
       }
 
@@ -230,7 +239,7 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
         console.error("Failed to create version:", error);
       }
     },
-    [noteId, isNoteReady, createVersion]
+    [noteId, isNoteReady, createVersion],
   );
 
   // Compare against submitted edits so reverting during a slow save is preserved.
@@ -261,15 +270,20 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
         throw error;
       }
     },
-    [noteId, updateNote, editingActiveNote, flushDraft]
+    [noteId, updateNote, editingActiveNote, flushDraft],
   );
 
   const draft = useMemo(() => ({ title: title || "Untitled", content }), [title, content]);
-  const autosave = useAutosave(draft, saveNote, isNoteReady && noteId !== null && loadedNoteId === noteId && !conflict && !restoring);
+  const autosave = useAutosave(
+    draft,
+    saveNote,
+    isNoteReady && noteId !== null && loadedNoteId === noteId && !conflict && !restoring,
+  );
   // Only mention device storage while disconnected; online saves sync within seconds.
-  const deviceSave = !isWebSocketConnected && localSave?.id === noteId && autosave.status !== "saved" && autosave.status !== "error"
-    ? localSave
-    : null;
+  const deviceSave =
+    !isWebSocketConnected && localSave?.id === noteId && autosave.status !== "saved" && autosave.status !== "error"
+      ? localSave
+      : null;
   useEffect(() => {
     autosaveSettled.current = autosave.settled;
   }, [autosave.settled]);
@@ -317,9 +331,12 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
 
     if (restoring || conflict || !noteId || !isNoteReady) return;
 
-    versionTimeoutRef.current = setTimeout(() => {
-      saveVersion(draft.title, draft.content);
-    }, 5 * 60 * 1000);
+    versionTimeoutRef.current = setTimeout(
+      () => {
+        saveVersion(draft.title, draft.content);
+      },
+      5 * 60 * 1000,
+    );
 
     return () => {
       if (versionTimeoutRef.current) {
@@ -381,7 +398,11 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
       console.error("Failed to restore version:", cause);
       if (prevNoteIdRef.current !== restoringNoteId) return;
       if (cause instanceof ConvexError && cause.data === "NOTE_EDIT_CONFLICT") setConflict(true);
-      toast({ type: "error", title: "Could not restore version", description: "Your draft has been kept. Please try again or resolve the conflicting changes." });
+      toast({
+        type: "error",
+        title: "Could not restore version",
+        description: "Your draft has been kept. Please try again or resolve the conflicting changes.",
+      });
     } finally {
       restoringRef.current = false;
       if (prevNoteIdRef.current === restoringNoteId) setRestoring(false);
@@ -445,7 +466,7 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
 
   if (!noteId) {
     return (
-      <motion.div 
+      <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         className="flex-1 flex items-center justify-center bg-background"
@@ -458,7 +479,7 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
           >
             <Sparkles className="h-16 w-16 mx-auto mb-4 text-primary/30" />
           </motion.div>
-          <motion.p 
+          <motion.p
             initial={{ y: 10, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ delay: 0.2 }}
@@ -467,7 +488,7 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
             Select a note or create a new one
           </motion.p>
           {newNoteLabel && (
-            <motion.p 
+            <motion.p
               initial={{ y: 10, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               transition={{ delay: 0.3 }}
@@ -484,7 +505,7 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
   if (!note) {
     return (
       <div className="flex-1 flex items-center justify-center bg-background">
-        <motion.div 
+        <motion.div
           animate={{ rotate: 360 }}
           transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
           className="h-6 w-6 border-2 border-primary border-t-transparent rounded-full"
@@ -511,7 +532,9 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
           <span role="status" className="whitespace-nowrap text-xs text-muted-foreground">
             {deviceSave.failed ? "Can't save offline" : "Saved offline"}
           </span>
-        ) : <SaveStatus status={autosave.status} retry={autosave.retry} savedLabel="Synced" quiet />}
+        ) : (
+          <SaveStatus status={autosave.status} retry={autosave.retry} savedLabel="Synced" quiet />
+        )}
       </div>
 
       <div className="flex max-md:[&>button]:size-10">
@@ -584,7 +607,10 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
             aria-label="Note title"
             value={title}
             disabled={restoring}
-            onValueChange={(value) => { persistEdit(value, content); setTitle(value); }}
+            onValueChange={(value) => {
+              persistEdit(value, content);
+              setTitle(value);
+            }}
             onEnter={() => editorRef.current?.focus()}
             placeholder="Untitled"
             // The caret shows focus, as it does in the text below.
@@ -634,8 +660,12 @@ export function NoteEditor({ noteId, initialNote }: NoteEditorProps) {
       {conflict && (
         <div role="alert" className="flex shrink-0 flex-wrap items-center gap-2 border-b bg-muted/50 px-4 py-2 text-sm">
           <span>This note changed on another device. Choose which version to keep.</span>
-          <Button size="sm" variant="outline" onClick={() => void resolveConflict(false)}>Use other version</Button>
-          <Button size="sm" variant="outline" onClick={() => void resolveConflict(true)}>Keep my version</Button>
+          <Button size="sm" variant="outline" onClick={() => void resolveConflict(false)}>
+            Use other version
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => void resolveConflict(true)}>
+            Keep my version
+          </Button>
         </div>
       )}
 
@@ -698,7 +728,11 @@ function NoteFacts({ content, updatedAt }: NoteFactsProps) {
   const text = stripHtmlToText(content);
   const words = text ? text.split(" ").length : 0;
   // Left out of the server's HTML, which can't know how long ago it is when the page appears.
-  const edited = useSyncExternalStore(subscribeToMinutes, () => getRelativeTime(updatedAt), () => null);
+  const edited = useSyncExternalStore(
+    subscribeToMinutes,
+    () => getRelativeTime(updatedAt),
+    () => null,
+  );
 
   return (
     <p className="tabular-nums">

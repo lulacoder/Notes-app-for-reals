@@ -44,17 +44,10 @@ export function holdDraft(key: string) {
 }
 
 // A new page may replay a mutation whose original acknowledgement was lost.
-export async function syncDraft(
-  client: NoteClient,
-  draft: LocalDraft,
-): Promise<DraftConflict | null> {
+export async function syncDraft(client: NoteClient, draft: LocalDraft): Promise<DraftConflict | null> {
   const remote = await client.query(api.notes.getNote, { id: draft.id });
   if (!remote || remote.isDeleted || remote.userId !== draft.owner) return { draft, remote: null };
-  if (
-    !sameText(remote, draft.text) &&
-    !sameText(remote, draft.base) &&
-    !sameText(draft.submitted, remote)
-  ) {
+  if (!sameText(remote, draft.text) && !sameText(remote, draft.base) && !sameText(draft.submitted, remote)) {
     await cacheNote(draft.owner, draft.id, remote);
     return { draft, remote: noteText(remote) };
   }

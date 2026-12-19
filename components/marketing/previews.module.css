@@ -244,11 +244,7 @@
   top: -6%;
   width: 36%;
   height: 13%;
-  background: repeating-linear-gradient(
-    -45deg,
-    #adbff0df 0 6px,
-    #c0d0f6e8 6px 12px
-  );
+  background: repeating-linear-gradient(-45deg, #adbff0df 0 6px, #c0d0f6e8 6px 12px);
   rotate: -6deg;
 }
 .demo > div:first-child {

@@ -7,12 +7,7 @@ import { Check, MoveRight } from "lucide-react";
 
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { DialogHotkeysScope } from "@/components/DialogHotkeysScope";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast-notification";
@@ -40,29 +35,18 @@ export function MobileColumnPicker({
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const { error } = useToast();
-  const move = useMutation(api.kanban.moveCardToColumnEnd).withOptimisticUpdate(
-    (store, args) => {
-      const query = { boardId };
-      const cards = store.getQuery(api.kanban.listCards, query);
-      if (!cards) return;
-      const order =
-        Math.max(
-          0,
-          ...cards
-            .filter((card) => card.columnId === args.columnId)
-            .map((card) => card.order),
-        ) + 1000;
-      store.setQuery(
-        api.kanban.listCards,
-        query,
-        cards.map((card) =>
-          card._id === cardId
-            ? { ...card, columnId: args.columnId, order }
-            : card,
-        ),
-      );
-    },
-  );
+  const move = useMutation(api.kanban.moveCardToColumnEnd).withOptimisticUpdate((store, args) => {
+    const query = { boardId };
+    const cards = store.getQuery(api.kanban.listCards, query);
+    if (!cards) return;
+    const order =
+      Math.max(0, ...cards.filter((card) => card.columnId === args.columnId).map((card) => card.order)) + 1000;
+    store.setQuery(
+      api.kanban.listCards,
+      query,
+      cards.map((card) => (card._id === cardId ? { ...card, columnId: args.columnId, order } : card)),
+    );
+  });
   return (
     <Dialog
       open={open}
@@ -76,9 +60,7 @@ export function MobileColumnPicker({
             <MoveRight size={18} />
             Move task
           </DialogTitle>
-          <DialogDescription>
-            Choose a column. The task will be placed at the end.
-          </DialogDescription>
+          <DialogDescription>Choose a column. The task will be placed at the end.</DialogDescription>
           {message && (
             <p role="alert" className="text-sm text-destructive">
               {message}
@@ -99,8 +81,7 @@ export function MobileColumnPicker({
                     onClose();
                   } catch (cause) {
                     console.error("Failed MobileColumnPicker action:", cause);
-                    const text =
-                      cause instanceof Error ? cause.message : "Try again.";
+                    const text = cause instanceof Error ? cause.message : "Try again.";
                     setMessage(text);
                     error("Could not move task", text);
                   } finally {

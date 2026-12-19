@@ -26,12 +26,14 @@ it("enforces independent persistent limits on each auth form and reports when a 
       body: JSON.stringify(body),
     });
     // Next.js wraps route handler requests in a Proxy, which new Request() cannot copy.
-    return POST(new Proxy(request, {
-      get(target, prop) {
-        const value = Reflect.get(target, prop, target);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    }));
+    return POST(
+      new Proxy(request, {
+        get(target, prop) {
+          const value = Reflect.get(target, prop, target);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      }),
+    );
   }
   for (const path of ["sign-in/email", "sign-up/email", "sign-in/social"]) {
     for (let i = 0; i < 3; i++) expect((await attempt(path)).status).toBe(400);
@@ -41,7 +43,8 @@ it("enforces independent persistent limits on each auth form and reports when a 
     expect((await attempt(path, "192.0.2.2")).status).toBe(400);
   }
   const stored = await t.query(components.betterAuth.adapter.findOne, {
-    model: "rateLimit", where: [{ field: "key", value: "192.0.2.1|/sign-in/email" }],
+    model: "rateLimit",
+    where: [{ field: "key", value: "192.0.2.1|/sign-in/email" }],
   });
   expect(stored).toMatchObject({ count: 3 });
 

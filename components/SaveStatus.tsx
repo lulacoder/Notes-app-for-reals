@@ -46,23 +46,13 @@ export function SaveStatus({
     );
   }
   return (
-    <span
-      role="status"
-      className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground"
-    >
+    <span role="status" className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground">
       {status === "saved" ? (
         <Check size={13} />
       ) : (
-        <Loader2
-          size={13}
-          className="animate-spin motion-reduce:animate-none"
-        />
+        <Loader2 size={13} className="animate-spin motion-reduce:animate-none" />
       )}
-      {status === "saved"
-        ? savedLabel
-        : status === "saving"
-          ? "Saving..."
-          : "Unsaved changes"}
+      {status === "saved" ? savedLabel : status === "saving" ? "Saving..." : "Unsaved changes"}
     </span>
   );
 }

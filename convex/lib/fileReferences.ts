@@ -8,9 +8,14 @@ interface ReferenceDocument {
   canvasId?: Id<"canvases">;
 }
 
-export async function removeFileReferences(ctx: MutationCtx, documentId: ReferenceDocument["documentId"]): Promise<void> {
-  const references = await ctx.db.query("fileReferences")
-    .withIndex("by_document", (q) => q.eq("documentId", documentId)).collect();
+export async function removeFileReferences(
+  ctx: MutationCtx,
+  documentId: ReferenceDocument["documentId"],
+): Promise<void> {
+  const references = await ctx.db
+    .query("fileReferences")
+    .withIndex("by_document", (q) => q.eq("documentId", documentId))
+    .collect();
   for (const reference of references) await ctx.db.delete("fileReferences", reference._id);
 }
 
@@ -25,16 +30,26 @@ export function fileReferenceKeys(content: string): Set<string> {
   ];
   for (const match of candidates) {
     let candidate = match[1];
-    try { candidate = decodeURIComponent(candidate); } catch { /* Keep malformed URLs unindexed. */ }
+    try {
+      candidate = decodeURIComponent(candidate);
+    } catch {
+      /* Keep malformed URLs unindexed. */
+    }
     keys.add(candidate);
   }
   return keys;
 }
 
-export async function syncFileReferences(ctx: MutationCtx, document: ReferenceDocument, content: string): Promise<void> {
+export async function syncFileReferences(
+  ctx: MutationCtx,
+  document: ReferenceDocument,
+  content: string,
+): Promise<void> {
   const keys = fileReferenceKeys(content);
-  const previous = await ctx.db.query("fileReferences")
-    .withIndex("by_document", (q) => q.eq("documentId", document.documentId)).collect();
+  const previous = await ctx.db
+    .query("fileReferences")
+    .withIndex("by_document", (q) => q.eq("documentId", document.documentId))
+    .collect();
   for (const reference of previous) {
     if (keys.has(reference.fileKey)) keys.delete(reference.fileKey);
     else await ctx.db.delete("fileReferences", reference._id);

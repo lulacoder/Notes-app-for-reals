@@ -37,10 +37,7 @@ export function DashboardShell({ children, preloadedCurrentUser, syncStatus }: D
       />
       {!signingOut && syncStatus}
       {!signingOut && <GlobalHotkeys isAdmin={isAdmin} onOpenShortcuts={openShortcuts} />}
-      <main
-        className="flex-1 flex min-h-0 overflow-hidden"
-        style={{ display: signingOut ? "none" : undefined }}
-      >
+      <main className="flex-1 flex min-h-0 overflow-hidden" style={{ display: signingOut ? "none" : undefined }}>
         <KeyboardShortcutsOpenerProvider open={openShortcutsFromPage}>{children}</KeyboardShortcutsOpenerProvider>
       </main>
       {signingOut && (
@@ -50,7 +47,9 @@ export function DashboardShell({ children, preloadedCurrentUser, syncStatus }: D
       )}
       <KeyboardShortcutsDialog
         open={shortcutsMode !== null}
-        onOpenChange={(open) => { if (!open) setShortcutsMode(null); }}
+        onOpenChange={(open) => {
+          if (!open) setShortcutsMode(null);
+        }}
         customize={shortcutsMode === "customize"}
         isAdmin={isAdmin}
       />

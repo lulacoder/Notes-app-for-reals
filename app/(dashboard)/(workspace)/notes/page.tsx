@@ -7,7 +7,11 @@ import { ContentSkeleton } from "@/components/DashboardSkeleton";
 import { NotesPageClient } from "./NotesPageClient";
 
 export default function NotesPage() {
-  return <Suspense fallback={<ContentSkeleton />}><NotesContent /></Suspense>;
+  return (
+    <Suspense fallback={<ContentSkeleton />}>
+      <NotesContent />
+    </Suspense>
+  );
 }
 
 async function NotesContent() {

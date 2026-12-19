@@ -43,15 +43,19 @@ export function VersionHistory(props: VersionHistoryProps) {
   );
 }
 
-function VersionHistoryDialog({ noteId, onClose, onRestore, restoring = false, restoreDisabled = false, scope }: VersionHistoryProps & { scope: string }) {
+function VersionHistoryDialog({
+  noteId,
+  onClose,
+  onRestore,
+  restoring = false,
+  restoreDisabled = false,
+  scope,
+}: VersionHistoryProps & { scope: string }) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const [previewVersionId, setPreviewVersionId] = useState<Id<"noteVersions"> | null>(null);
 
   const versions = useQuery(api.versions.listVersions, { noteId }) || [];
-  const previewVersion = useQuery(
-    api.versions.getVersion,
-    previewVersionId ? { id: previewVersionId } : "skip"
-  );
+  const previewVersion = useQuery(api.versions.getVersion, previewVersionId ? { id: previewVersionId } : "skip");
   // Note: createVersion is handled in NoteEditor
 
   // The editor's shortcut is suspended while this owns the keyboard, so the same keys close it here.
@@ -90,14 +94,26 @@ function VersionHistoryDialog({ noteId, onClose, onRestore, restoring = false, r
             <History className="h-5 w-5" />
             <h2 className="text-lg font-semibold">Version History</h2>
           </div>
-          <Button variant="ghost" size="sm" className="-mr-2 size-10 p-0" onClick={onClose} disabled={restoring} aria-label="Close version history">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-mr-2 size-10 p-0"
+            onClick={onClose}
+            disabled={restoring}
+            aria-label="Close version history"
+          >
             <X className="h-4 w-4" />
           </Button>
         </div>
 
         <div className="flex-1 flex min-h-0 overflow-hidden">
           {/* Versions list. Phones show the list, then the chosen version. */}
-          <div className={cn("w-full flex-col md:flex md:w-72 md:shrink-0 md:border-r", previewVersionId ? "hidden" : "flex")}>
+          <div
+            className={cn(
+              "w-full flex-col md:flex md:w-72 md:shrink-0 md:border-r",
+              previewVersionId ? "hidden" : "flex",
+            )}
+          >
             <ScrollArea className="min-h-0 flex-1 [&>[data-slot=scroll-area-viewport]>div]:block!">
               {versions.length === 0 ? (
                 <div className="p-4 text-center text-muted-foreground">
@@ -115,9 +131,7 @@ function VersionHistoryDialog({ noteId, onClose, onRestore, restoring = false, r
                       aria-pressed={previewVersionId === version._id}
                       disabled={restoring}
                       className={`w-full px-3 py-2.5 md:p-2 text-left rounded-lg cursor-pointer transition-colors ${
-                        previewVersionId === version._id
-                          ? "bg-primary text-primary-foreground"
-                          : "hover:bg-accent"
+                        previewVersionId === version._id ? "bg-primary text-primary-foreground" : "hover:bg-accent"
                       }`}
                       onClick={() => setPreviewVersionId(version._id)}
                     >
@@ -204,7 +218,9 @@ function VersionHistoryDialog({ noteId, onClose, onRestore, restoring = false, r
 
         {/* Footer */}
         <div className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t flex justify-end md:p-4">
-          <Button variant="outline" className="max-md:h-10" onClick={onClose} disabled={restoring}>Close</Button>
+          <Button variant="outline" className="max-md:h-10" onClick={onClose} disabled={restoring}>
+            Close
+          </Button>
         </div>
       </div>
     </div>,

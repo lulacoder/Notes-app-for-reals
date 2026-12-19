@@ -98,8 +98,10 @@ export function intersects(a: Bounds, b: Bounds): boolean {
 
 function contains(a: Bounds, point: Point, margin = 0): boolean {
   return (
-    point.x >= a.x - margin && point.x <= a.x + a.width + margin &&
-    point.y >= a.y - margin && point.y <= a.y + a.height + margin
+    point.x >= a.x - margin &&
+    point.x <= a.x + a.width + margin &&
+    point.y >= a.y - margin &&
+    point.y <= a.y + a.height + margin
   );
 }
 
@@ -190,7 +192,9 @@ export function resizeBounds(
     const scale = Math.max(
       horizontal && vertical
         ? Math.max(width / b.width, height / b.height)
-        : horizontal ? width / b.width : height / b.height,
+        : horizontal
+          ? width / b.width
+          : height / b.height,
       minWidth / b.width,
       minHeight / b.height,
     );
@@ -254,9 +258,7 @@ export function reconnect(shapes: Shape[]): Shape[] {
 
 export function deleteShapes(shapes: Shape[], ids: ReadonlySet<string>): Shape[] {
   return shapes.filter(
-    (shape) =>
-      !ids.has(shape.id) &&
-      (shape.type !== "connector" || (!ids.has(shape.fromId) && !ids.has(shape.toId))),
+    (shape) => !ids.has(shape.id) && (shape.type !== "connector" || (!ids.has(shape.fromId) && !ids.has(shape.toId))),
   );
 }
 
@@ -281,9 +283,8 @@ export function connectorCurve(a: Bounds, b: Bounds): Curve {
   const to = center(b);
   const gapX = Math.abs(to.x - from.x) - (a.width + b.width) / 2;
   const gapY = Math.abs(to.y - from.y) - (a.height + b.height) / 2;
-  const sides: [Side, Side] = gapX >= gapY
-    ? to.x >= from.x ? ["e", "w"] : ["w", "e"]
-    : to.y >= from.y ? ["s", "n"] : ["n", "s"];
+  const sides: [Side, Side] =
+    gapX >= gapY ? (to.x >= from.x ? ["e", "w"] : ["w", "e"]) : to.y >= from.y ? ["s", "n"] : ["n", "s"];
   const start = sidePoint(a, sides[0]);
   const end = sidePoint(b, sides[1]);
   const span = gapX >= gapY ? Math.abs(end.x - start.x) : Math.abs(end.y - start.y);
@@ -322,12 +323,7 @@ function segmentDistance(point: Point, x1: number, y1: number, x2: number, y2: n
 
 // The topmost object at a point. Outlines win over the empty middle of a hollow
 // shape, so objects inside an unfilled frame stay easy to pick.
-export function hitTest(
-  shapes: Shape[],
-  point: Point,
-  zoom = 1,
-  byId?: ReadonlyMap<string, Shape>,
-): Shape | null {
+export function hitTest(shapes: Shape[], point: Point, zoom = 1, byId?: ReadonlyMap<string, Shape>): Shape | null {
   const tolerance = 7 / zoom;
   let inside: Shape | null = null;
   let connector: Shape | null = null;
@@ -337,7 +333,12 @@ export function hitTest(
     if (shape.type === "connector") {
       const from = byId?.get(shape.fromId);
       const to = byId?.get(shape.toId);
-      if (!connector && from && to && curveDistance(connectorCurve(shapeBounds(from), shapeBounds(to)), point) <= tolerance)
+      if (
+        !connector &&
+        from &&
+        to &&
+        curveDistance(connectorCurve(shapeBounds(from), shapeBounds(to)), point) <= tolerance
+      )
         connector = shape;
       continue;
     }
@@ -391,7 +392,8 @@ export function shapesInside(shapes: Shape[], area: Bounds): string[] {
     const b = shapeBounds(shape);
     if (!intersects(b, area)) continue;
     // A hollow frame around the whole selection rectangle was not what the pointer swept over.
-    const surrounds = b.x < area.x && b.y < area.y && b.x + b.width > area.x + area.width && b.y + b.height > area.y + area.height;
+    const surrounds =
+      b.x < area.x && b.y < area.y && b.x + b.width > area.x + area.width && b.y + b.height > area.y + area.height;
     if (surrounds && !isBox(shape) && shape.type !== "text") continue;
     if (surrounds && shape.type === "rectangle" && (!shape.fill || shape.fill === "transparent")) continue;
     ids.push(shape.id);
@@ -415,11 +417,9 @@ export function snapBounds(moving: Bounds, targets: Bounds[], tolerance: number)
   const movingY = edges(moving.y, moving.height);
   for (const target of targets) {
     for (const at of edges(target.x, target.width))
-      for (const edge of movingX)
-        if (Math.abs(at - edge) < Math.abs(best.x)) best.x = shift.x = at - edge;
+      for (const edge of movingX) if (Math.abs(at - edge) < Math.abs(best.x)) best.x = shift.x = at - edge;
     for (const at of edges(target.y, target.height))
-      for (const edge of movingY)
-        if (Math.abs(at - edge) < Math.abs(best.y)) best.y = shift.y = at - edge;
+      for (const edge of movingY) if (Math.abs(at - edge) < Math.abs(best.y)) best.y = shift.y = at - edge;
   }
   const guides: Guide[] = [];
   const snapped = { ...moving, x: moving.x + shift.x, y: moving.y + shift.y };
@@ -429,10 +429,22 @@ export function snapBounds(moving: Bounds, targets: Bounds[], tolerance: number)
   for (const target of targets) {
     for (const at of edges(target.x, target.width))
       if (alignedX.some((edge) => Math.abs(edge - at) < 0.01))
-        extend(lines, "x", at, Math.min(target.y, snapped.y), Math.max(target.y + target.height, snapped.y + snapped.height));
+        extend(
+          lines,
+          "x",
+          at,
+          Math.min(target.y, snapped.y),
+          Math.max(target.y + target.height, snapped.y + snapped.height),
+        );
     for (const at of edges(target.y, target.height))
       if (alignedY.some((edge) => Math.abs(edge - at) < 0.01))
-        extend(lines, "y", at, Math.min(target.x, snapped.x), Math.max(target.x + target.width, snapped.x + snapped.width));
+        extend(
+          lines,
+          "y",
+          at,
+          Math.min(target.x, snapped.x),
+          Math.max(target.x + target.width, snapped.x + snapped.width),
+        );
   }
   guides.push(...lines.values());
   return { dx: shift.x, dy: shift.y, guides };
@@ -461,7 +473,10 @@ export function simplifyPoints(points: number[], tolerance: number): number[] {
     for (let i = first + 1; i < last; i++) {
       const distance = segmentDistance(
         { x: points[i * 2], y: points[i * 2 + 1] },
-        points[first * 2], points[first * 2 + 1], points[last * 2], points[last * 2 + 1],
+        points[first * 2],
+        points[first * 2 + 1],
+        points[last * 2],
+        points[last * 2 + 1],
       );
       if (distance > farthest) {
         farthest = distance;

@@ -1,14 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  ArrowLeft,
-  Check,
-  Columns3,
-  FileText,
-  Link2,
-  ListPlus,
-} from "lucide-react";
+import { ArrowLeft, Check, Columns3, FileText, Link2, ListPlus } from "lucide-react";
 import styles from "./previews.module.css";
 
 const task = "Pick a paint color";

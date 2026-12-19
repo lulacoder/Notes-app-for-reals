@@ -1,5 +1,3 @@
-
-
 import { v } from "convex/values";
 
 import { getActiveIdentity } from "./lib/activeIdentity";
@@ -39,9 +37,7 @@ export const listBoardTrash = query({
       .withIndex("by_user", (q) => q.eq("userId", identity.subject))
       .collect();
 
-    return boards
-      .filter((b) => b.isDeleted)
-      .sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0));
+    return boards.filter((b) => b.isDeleted).sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0));
   },
 });
 
@@ -96,8 +92,7 @@ export const updateBoard = mutation({
     if (!identity) throw new Error("Not authenticated");
 
     const board = await ctx.db.get("kanbanBoards", args.id);
-    if (!board || board.userId !== identity.subject)
-      throw new Error("Board not found or unauthorized");
+    if (!board || board.userId !== identity.subject) throw new Error("Board not found or unauthorized");
 
     await ctx.db.patch("kanbanBoards", args.id, { title: args.title, updatedAt: Date.now() });
     return args.id;
@@ -111,8 +106,7 @@ export const softDeleteBoard = mutation({
     if (!identity) throw new Error("Not authenticated");
 
     const board = await ctx.db.get("kanbanBoards", args.id);
-    if (!board || board.userId !== identity.subject)
-      throw new Error("Board not found or unauthorized");
+    if (!board || board.userId !== identity.subject) throw new Error("Board not found or unauthorized");
 
     const now = Date.now();
     await ctx.db.patch("kanbanBoards", args.id, {
@@ -132,8 +126,7 @@ export const restoreBoard = mutation({
     if (!identity) throw new Error("Not authenticated");
 
     const board = await ctx.db.get("kanbanBoards", args.id);
-    if (!board || board.userId !== identity.subject)
-      throw new Error("Board not found or unauthorized");
+    if (!board || board.userId !== identity.subject) throw new Error("Board not found or unauthorized");
 
     await ctx.db.patch("kanbanBoards", args.id, { isDeleted: false, deletedAt: undefined });
     return args.id;
@@ -147,8 +140,7 @@ export const permanentDeleteBoard = mutation({
     if (!identity) throw new Error("Not authenticated");
 
     const board = await ctx.db.get("kanbanBoards", args.id);
-    if (!board || board.userId !== identity.subject)
-      throw new Error("Board not found or unauthorized");
+    if (!board || board.userId !== identity.subject) throw new Error("Board not found or unauthorized");
     if (!board.isDeleted) throw new Error("Move the board to recently deleted first");
 
     // Delete all cards for this board
@@ -181,8 +173,7 @@ export const togglePinBoard = mutation({
     if (!identity) throw new Error("Not authenticated");
 
     const board = await ctx.db.get("kanbanBoards", args.id);
-    if (!board || board.userId !== identity.subject)
-      throw new Error("Board not found or unauthorized");
+    if (!board || board.userId !== identity.subject) throw new Error("Board not found or unauthorized");
 
     await ctx.db.patch("kanbanBoards", args.id, {
       isPinned: !board.isPinned,
@@ -219,18 +210,14 @@ export const createColumn = mutation({
     if (!identity) throw new Error("Not authenticated");
 
     const board = await ctx.db.get("kanbanBoards", args.boardId);
-    if (!board || board.userId !== identity.subject)
-      throw new Error("Board not found or unauthorized");
+    if (!board || board.userId !== identity.subject) throw new Error("Board not found or unauthorized");
 
     // Put new column at the end
     const existingColumns = await ctx.db
       .query("kanbanColumns")
       .withIndex("by_board", (q) => q.eq("boardId", args.boardId))
       .collect();
-    const maxOrder =
-      existingColumns.length > 0
-        ? Math.max(...existingColumns.map((c) => c.order))
-        : 0;
+    const maxOrder = existingColumns.length > 0 ? Math.max(...existingColumns.map((c) => c.order)) : 0;
 
     const now = Date.now();
     const columnId = await ctx.db.insert("kanbanColumns", {
@@ -253,8 +240,7 @@ export const updateColumn = mutation({
     if (!identity) throw new Error("Not authenticated");
 
     const col = await ctx.db.get("kanbanColumns", args.id);
-    if (!col || col.userId !== identity.subject)
-      throw new Error("Column not found or unauthorized");
+    if (!col || col.userId !== identity.subject) throw new Error("Column not found or unauthorized");
 
     await ctx.db.patch("kanbanColumns", args.id, { title: args.title });
     return args.id;
@@ -272,8 +258,7 @@ export const deleteColumn = mutation({
     if (!identity) throw new Error("Not authenticated");
 
     const col = await ctx.db.get("kanbanColumns", args.id);
-    if (!col || col.userId !== identity.subject)
-      throw new Error("Column not found or unauthorized");
+    if (!col || col.userId !== identity.subject) throw new Error("Column not found or unauthorized");
 
     const cards = await ctx.db
       .query("kanbanCards")
@@ -284,19 +269,14 @@ export const deleteColumn = mutation({
       // Verify the target column belongs to the same board (implicitly same user)
       const targetCol = await ctx.db.get("kanbanColumns", args.targetColumnId);
       if (!targetCol || targetCol.boardId !== col.boardId)
-        throw new Error(
-          "Target column not found or belongs to a different board",
-        );
+        throw new Error("Target column not found or belongs to a different board");
 
       // Move cards to target column
       const targetCards = await ctx.db
         .query("kanbanCards")
         .withIndex("by_column", (q) => q.eq("columnId", args.targetColumnId!))
         .collect();
-      const maxOrder =
-        targetCards.length > 0
-          ? Math.max(...targetCards.map((c) => c.order))
-          : 0;
+      const maxOrder = targetCards.length > 0 ? Math.max(...targetCards.map((c) => c.order)) : 0;
 
       for (let i = 0; i < cards.length; i++) {
         await ctx.db.patch("kanbanCards", cards[i]._id, {
@@ -305,10 +285,7 @@ export const deleteColumn = mutation({
         });
       }
     } else {
-      if (cards.length > 0)
-        throw new Error(
-          "Choose another column for these cards before deleting this column.",
-        );
+      if (cards.length > 0) throw new Error("Choose another column for these cards before deleting this column.");
     }
 
     await ctx.db.delete("kanbanColumns", args.id);
@@ -326,8 +303,7 @@ export const reorderColumns = mutation({
     if (!identity) throw new Error("Not authenticated");
 
     const board = await ctx.db.get("kanbanBoards", args.boardId);
-    if (!board || board.userId !== identity.subject)
-      throw new Error("Board not found or unauthorized");
+    if (!board || board.userId !== identity.subject) throw new Error("Board not found or unauthorized");
 
     const columns = await ctx.db
       .query("kanbanColumns")
@@ -344,9 +320,7 @@ export const reorderColumns = mutation({
       const col = await ctx.db.get("kanbanColumns", args.orderedIds[i]);
       // Reject any column that doesn't belong to this board
       if (!col || col.boardId !== args.boardId)
-        throw new Error(
-          `Column ${args.orderedIds[i]} does not belong to this board`,
-        );
+        throw new Error(`Column ${args.orderedIds[i]} does not belong to this board`);
       await ctx.db.patch("kanbanColumns", args.orderedIds[i], { order: (i + 1) * 1000 });
     }
 
@@ -412,15 +386,13 @@ export const createCard = mutation({
 
     // Place at the end of the column
     const column = await ctx.db.get("kanbanColumns", args.columnId);
-    if (!column || column.boardId !== args.boardId)
-      throw new Error("Column does not belong to this board");
+    if (!column || column.boardId !== args.boardId) throw new Error("Column does not belong to this board");
     const existingCards = await ctx.db
       .query("kanbanCards")
       .withIndex("by_column", (q) => q.eq("columnId", args.columnId))
       .collect();
     const activeCards = existingCards.filter((c) => !c.isDeleted);
-    const maxOrder =
-      activeCards.length > 0 ? Math.max(...activeCards.map((c) => c.order)) : 0;
+    const maxOrder = activeCards.length > 0 ? Math.max(...activeCards.map((c) => c.order)) : 0;
 
     const now = Date.now();
     const cardId = await ctx.db.insert("kanbanCards", {
@@ -456,8 +428,7 @@ export const updateCard = mutation({
     if (!identity) throw new Error("Not authenticated");
 
     const card = await ctx.db.get("kanbanCards", args.id);
-    if (!card || card.userId !== identity.subject)
-      throw new Error("Card not found or unauthorized");
+    if (!card || card.userId !== identity.subject) throw new Error("Card not found or unauthorized");
 
     const updates: {
       updatedAt: number;
@@ -489,13 +460,11 @@ export const moveCard = mutation({
     if (!identity) throw new Error("Not authenticated");
 
     const card = await ctx.db.get("kanbanCards", args.id);
-    if (!card || card.userId !== identity.subject)
-      throw new Error("Card not found or unauthorized");
+    if (!card || card.userId !== identity.subject) throw new Error("Card not found or unauthorized");
 
     const now = Date.now();
     const destination = await ctx.db.get("kanbanColumns", args.columnId);
-    if (!destination || destination.boardId !== card.boardId)
-      throw new Error("Move cards within their own board");
+    if (!destination || destination.boardId !== card.boardId) throw new Error("Move cards within their own board");
     await ctx.db.patch("kanbanCards", args.id, {
       columnId: args.columnId,
       order: args.order,
@@ -521,22 +490,17 @@ export const moveCardToColumnEnd = mutation({
     if (!identity) throw new Error("Not authenticated");
 
     const card = await ctx.db.get("kanbanCards", args.id);
-    if (!card || card.userId !== identity.subject)
-      throw new Error("Card not found or unauthorized");
+    if (!card || card.userId !== identity.subject) throw new Error("Card not found or unauthorized");
 
     // Compute end-of-column order in the destination column
     const destination = await ctx.db.get("kanbanColumns", args.columnId);
-    if (!destination || destination.boardId !== card.boardId)
-      throw new Error("Move cards within their own board");
+    if (!destination || destination.boardId !== card.boardId) throw new Error("Move cards within their own board");
     const destCards = await ctx.db
       .query("kanbanCards")
       .withIndex("by_column", (q) => q.eq("columnId", args.columnId))
       .collect();
     const activeDestCards = destCards.filter((c) => !c.isDeleted);
-    const maxOrder =
-      activeDestCards.length > 0
-        ? Math.max(...activeDestCards.map((c) => c.order))
-        : 0;
+    const maxOrder = activeDestCards.length > 0 ? Math.max(...activeDestCards.map((c) => c.order)) : 0;
 
     const now = Date.now();
     await ctx.db.patch("kanbanCards", args.id, {
@@ -556,9 +520,7 @@ export const listCardTrash = query({
     if (!identity) return [];
     return ctx.db
       .query("kanbanCards")
-      .withIndex("by_user_deleted", (q) =>
-        q.eq("userId", identity.subject).eq("isDeleted", true),
-      )
+      .withIndex("by_user_deleted", (q) => q.eq("userId", identity.subject).eq("isDeleted", true))
       .collect();
   },
 });
@@ -569,12 +531,10 @@ export const restoreCard = mutation({
     const identity = await getActiveIdentity(ctx);
     if (!identity) throw new Error("Not authenticated");
     const card = await ctx.db.get("kanbanCards", args.id);
-    if (!card || card.userId !== identity.subject)
-      throw new Error("Card not found or unauthorized");
+    if (!card || card.userId !== identity.subject) throw new Error("Card not found or unauthorized");
     const board = await ctx.db.get("kanbanBoards", card.boardId);
     const column = await ctx.db.get("kanbanColumns", card.columnId);
-    if (!board || board.isDeleted || !column)
-      throw new Error("Restore the board before restoring this card");
+    if (!board || board.isDeleted || !column) throw new Error("Restore the board before restoring this card");
     await ctx.db.patch("kanbanCards", card._id, {
       isDeleted: false,
       deletedAt: undefined,
@@ -592,8 +552,7 @@ export const softDeleteCard = mutation({
     if (!identity) throw new Error("Not authenticated");
 
     const card = await ctx.db.get("kanbanCards", args.id);
-    if (!card || card.userId !== identity.subject)
-      throw new Error("Card not found or unauthorized");
+    if (!card || card.userId !== identity.subject) throw new Error("Card not found or unauthorized");
 
     await ctx.db.patch("kanbanCards", args.id, {
       isDeleted: true,

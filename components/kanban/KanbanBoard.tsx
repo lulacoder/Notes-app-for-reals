@@ -5,22 +5,9 @@ import Link from "next/link";
 
 import { useQuery, useMutation, useConvexAuth } from "convex/react";
 import { useHotkey } from "@tanstack/react-hotkeys";
-import {
-  DragDropContext,
-  Draggable,
-  Droppable,
-  type DropResult,
-} from "@hello-pangea/dnd";
-import {
-  ArrowLeft,
-  MoreHorizontal,
-  PanelLeft,
-  Pencil,
-  Pin,
-  Plus,
-  Search,
-  Trash2,
-} from "lucide-react";
+import { DragDropContext, Draggable, Droppable, type DropResult } from "@hello-pangea/dnd";
+import { ArrowLeft, MoreHorizontal, PanelLeft, Pencil, Pin, Plus, Search, Trash2 } from "lucide-react";
+import { addDays } from "date-fns";
 
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { api } from "@/convex/_generated/api";
@@ -36,6 +23,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { appHotkeys } from "@/lib/hotkeys";
 import { stripHtmlToText } from "@/lib/html-utils";
+import { useStartOfToday } from "@/lib/use-start-of-today";
 import { cn } from "@/lib/utils";
 
 import { KanbanColumn } from "./KanbanColumn";
@@ -72,49 +60,33 @@ export function KanbanBoard({
   linkedCard,
 }: KanbanBoardProps) {
   const { isAuthenticated } = useConvexAuth();
-  const columns =
-    useQuery(
-      api.kanban.listColumns,
-      isAuthenticated ? { boardId: board._id } : "skip",
-    ) ?? initialColumns;
-  const cards =
-    useQuery(
-      api.kanban.listCards,
-      isAuthenticated ? { boardId: board._id } : "skip",
-    ) ?? initialCards;
-  const moveCard = useMutation(api.kanban.moveCard).withOptimisticUpdate(
-    (store, args) => {
-      const query = { boardId: board._id };
-      const current = store.getQuery(api.kanban.listCards, query);
-      if (current)
-        store.setQuery(
-          api.kanban.listCards,
-          query,
-          current.map((card) =>
-            card._id === args.id
-              ? { ...card, columnId: args.columnId, order: args.order }
-              : card,
-          ),
-        );
-    },
-  );
-  const reorder = useMutation(api.kanban.reorderColumns).withOptimisticUpdate(
-    (store, args) => {
-      const query = { boardId: board._id };
-      const current = store.getQuery(api.kanban.listColumns, query);
-      if (current)
-        store.setQuery(
-          api.kanban.listColumns,
-          query,
-          current
-            .map((col) => ({
-              ...col,
-              order: (args.orderedIds.indexOf(col._id) + 1) * 1000,
-            }))
-            .sort((a, b) => a.order - b.order),
-        );
-    },
-  );
+  const columns = useQuery(api.kanban.listColumns, isAuthenticated ? { boardId: board._id } : "skip") ?? initialColumns;
+  const cards = useQuery(api.kanban.listCards, isAuthenticated ? { boardId: board._id } : "skip") ?? initialCards;
+  const moveCard = useMutation(api.kanban.moveCard).withOptimisticUpdate((store, args) => {
+    const query = { boardId: board._id };
+    const current = store.getQuery(api.kanban.listCards, query);
+    if (current)
+      store.setQuery(
+        api.kanban.listCards,
+        query,
+        current.map((card) => (card._id === args.id ? { ...card, columnId: args.columnId, order: args.order } : card)),
+      );
+  });
+  const reorder = useMutation(api.kanban.reorderColumns).withOptimisticUpdate((store, args) => {
+    const query = { boardId: board._id };
+    const current = store.getQuery(api.kanban.listColumns, query);
+    if (current)
+      store.setQuery(
+        api.kanban.listColumns,
+        query,
+        current
+          .map((col) => ({
+            ...col,
+            order: (args.orderedIds.indexOf(col._id) + 1) * 1000,
+          }))
+          .sort((a, b) => a.order - b.order),
+      );
+  });
   const createColumn = useMutation(api.kanban.createColumn);
   const updateBoard = useMutation(api.kanban.updateBoard);
   const removeBoard = useMutation(api.kanban.softDeleteBoard);
@@ -131,13 +103,12 @@ export function KanbanBoard({
   const searchRef = useRef<HTMLInputElement>(null);
   // A task moved from the keyboard keeps focus once it renders in its new column.
   const refocusRef = useRef<{ cardId: string; columnId: string } | null>(null);
-  const [movingCardId, setMovingCardId] = useState<Id<"kanbanCards"> | null>(
-    null,
-  );
+  const [movingCardId, setMovingCardId] = useState<Id<"kanbanCards"> | null>(null);
   const movingCard = cards?.find((card) => card._id === movingCardId);
   const linkedTask = linkedCard && cards?.find((card) => card._id === linkedCard.id);
   const [pending, setPending] = useState(0);
   const [failed, setFailed] = useState(false);
+  const today = useStartOfToday();
   const retryRef = useRef<(() => Promise<unknown>) | null>(null);
   const { error, success } = useToast();
   async function run(action: () => Promise<unknown>) {
@@ -150,24 +121,17 @@ export function KanbanBoard({
       console.error("Failed KanbanBoard action:", cause);
       retryRef.current = action;
       setFailed(true);
-      error(
-        "Could not save board",
-        cause instanceof Error ? cause.message : "Try again.",
-      );
+      error("Could not save board", cause instanceof Error ? cause.message : "Try again.");
       return false;
     } finally {
       setPending((value) => value - 1);
     }
   }
   const filtering = !!query.trim() || !!tag || due !== "all";
-  const grouped = new Map(
-    (columns ?? []).map((col) => [col._id, Array<Doc<"kanbanCards">>()]),
-  );
+  const grouped = new Map((columns ?? []).map((col) => [col._id, Array<Doc<"kanbanCards">>()]));
   for (const card of cards ?? []) grouped.get(card.columnId)?.push(card);
   for (const group of grouped.values()) group.sort((a, b) => a.order - b.order);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const tomorrow = today.getTime() + 86400000;
+  const tomorrow = addDays(today, 1).getTime();
   function visible(card: Doc<"kanbanCards">) {
     return (
       (!query.trim() ||
@@ -178,9 +142,9 @@ export function KanbanBoard({
       (due === "all" ||
         (card.dueDate !== undefined &&
           (due === "overdue"
-            ? card.dueDate < today.getTime()
+            ? card.dueDate < today
             : due === "today"
-              ? card.dueDate >= today.getTime() && card.dueDate < tomorrow
+              ? card.dueDate >= today && card.dueDate < tomorrow
               : card.dueDate >= tomorrow)))
     );
   }
@@ -190,8 +154,7 @@ export function KanbanBoard({
       !destination ||
       !columns ||
       !cards ||
-      (destination.index === source.index &&
-        destination.droppableId === source.droppableId)
+      (destination.index === source.index && destination.droppableId === source.droppableId)
     )
       return;
     if (type === "COLUMN") {
@@ -206,9 +169,7 @@ export function KanbanBoard({
     const card = cards.find((item) => item._id === draggableId);
     const column = columns.find((item) => item._id === destination.droppableId);
     if (!card || !column) return;
-    const others = (grouped.get(column._id) ?? []).filter(
-      (item) => item._id !== card._id,
-    );
+    const others = (grouped.get(column._id) ?? []).filter((item) => item._id !== card._id);
     const before = others[destination.index - 1];
     const after = others[destination.index];
     const order =
@@ -266,9 +227,11 @@ export function KanbanBoard({
     if (!destination) return;
     const last = grouped.get(destination._id)?.at(-1);
     refocusRef.current = { cardId: card._id, columnId: destination._id };
-    void run(() => moveCard({ id: card._id, columnId: destination._id, order: (last?.order ?? 0) + 1000 })).then((saved) => {
-      if (!saved) refocusRef.current = null;
-    });
+    void run(() => moveCard({ id: card._id, columnId: destination._id, order: (last?.order ?? 0) + 1000 })).then(
+      (saved) => {
+        if (!saved) refocusRef.current = null;
+      },
+    );
   }
 
   useEffect(() => {
@@ -337,18 +300,13 @@ export function KanbanBoard({
                   if (e.key === "Enter" && !e.nativeEvent.isComposing) {
                     e.preventDefault();
                     setEditing(false);
-                    if (title.trim())
-                      void run(() =>
-                        updateBoard({ id: board._id, title: title.trim() }),
-                      );
+                    if (title.trim()) void run(() => updateBoard({ id: board._id, title: title.trim() }));
                   }
                 }}
                 onBlur={() => {
                   setEditing(false);
                   if (title.trim() && title.trim() !== board.title)
-                    void run(() =>
-                      updateBoard({ id: board._id, title: title.trim() }),
-                    );
+                    void run(() => updateBoard({ id: board._id, title: title.trim() }));
                 }}
               />
             ) : (
@@ -373,12 +331,7 @@ export function KanbanBoard({
             />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-10 @lg:size-8"
-                  aria-label="Board options"
-                >
+                <Button variant="ghost" size="icon" className="size-10 @lg:size-8" aria-label="Board options">
                   <MoreHorizontal size={16} />
                 </Button>
               </DropdownMenuTrigger>
@@ -392,9 +345,7 @@ export function KanbanBoard({
                   <Pencil size={14} />
                   Rename board
                 </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => void run(() => pin({ id: board._id }))}
-                >
+                <DropdownMenuItem onClick={() => void run(() => pin({ id: board._id }))}>
                   <Pin size={14} />
                   {board.isPinned ? "Unpin board" : "Pin board"}
                 </DropdownMenuItem>
@@ -416,10 +367,7 @@ export function KanbanBoard({
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-2 pb-1 @lg:mt-3 @lg:flex-nowrap @lg:pb-0">
           <label className="relative basis-full @lg:max-w-[300px] @lg:flex-1 @lg:basis-0">
-            <Search
-              size={14}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-            />
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <Input
               ref={searchRef}
               aria-label="Search tasks"
@@ -434,7 +382,10 @@ export function KanbanBoard({
               label="Filter tasks by tag"
               value={tag}
               onChange={setTag}
-              options={[{ value: "", label: "All tags" }, ...tags.map((item) => ({ value: item._id, label: item.name }))]}
+              options={[
+                { value: "", label: "All tags" },
+                ...tags.map((item) => ({ value: item._id, label: item.name })),
+              ]}
             />
             <KanbanDropdown
               label="Filter tasks by due date"
@@ -475,11 +426,7 @@ export function KanbanBoard({
           </div>
         ) : (
           <DragDropContext onDragEnd={drag}>
-            <Droppable
-              droppableId="board-columns"
-              direction="horizontal"
-              type="COLUMN"
-            >
+            <Droppable droppableId="board-columns" direction="horizontal" type="COLUMN">
               {(provided) => (
                 <div
                   ref={provided.innerRef}
@@ -495,17 +442,11 @@ export function KanbanBoard({
                       index={index}
                     >
                       {(dragProvided) => (
-                        <div
-                          ref={dragProvided.innerRef}
-                          {...dragProvided.draggableProps}
-                          className="h-full shrink-0"
-                        >
+                        <div ref={dragProvided.innerRef} {...dragProvided.draggableProps} className="h-full shrink-0">
                           <KanbanColumn
                             column={column}
                             allColumns={columns}
-                            cards={(grouped.get(column._id) ?? []).filter(
-                              visible,
-                            )}
+                            cards={(grouped.get(column._id) ?? []).filter(visible)}
                             totalCards={(grouped.get(column._id) ?? []).length}
                             tags={tags}
                             dragHandleProps={dragProvided.dragHandleProps}
@@ -549,12 +490,7 @@ export function KanbanBoard({
                           <Button size="sm" disabled={pending > 0}>
                             Add column
                           </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            type="button"
-                            onClick={() => setAdding(false)}
-                          >
+                          <Button variant="ghost" size="sm" type="button" onClick={() => setAdding(false)}>
                             Cancel
                           </Button>
                         </div>

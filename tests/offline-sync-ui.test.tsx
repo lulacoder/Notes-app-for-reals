@@ -49,8 +49,9 @@ async function render() {
 }
 
 function button(label: string) {
-  const found = container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
-    ?? [...container.querySelectorAll("button")].find((item) => item.textContent?.trim() === label);
+  const found =
+    container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`) ??
+    [...container.querySelectorAll("button")].find((item) => item.textContent?.trim() === label);
   if (!found) throw new Error(`Missing button: ${label}`);
   return found;
 }

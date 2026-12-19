@@ -11,7 +11,13 @@ const convex = new ConvexReactClient(process.env.NEXT_PUBLIC_CONVEX_URL!, {
   verbose: process.env.NODE_ENV !== "production",
 });
 
-export function ConvexClientProvider({ children, initialToken }: { children: ReactNode; initialToken?: string | null }) {
+export function ConvexClientProvider({
+  children,
+  initialToken,
+}: {
+  children: ReactNode;
+  initialToken?: string | null;
+}) {
   return (
     <ConvexBetterAuthProvider client={convex} authClient={providerAuthClient} initialToken={initialToken}>
       {children}

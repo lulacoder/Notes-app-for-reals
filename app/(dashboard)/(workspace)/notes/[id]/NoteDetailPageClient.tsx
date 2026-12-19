@@ -24,7 +24,8 @@ export function NoteDetailPageClient({ noteId, preloadedSelectedNote }: NoteDeta
         <FileText className="h-16 w-16 text-muted-foreground" />
         <h2 className="text-xl font-medium">Note not found</h2>
         <Button variant="outline" onClick={() => router.push("/notes")}>
-          <ArrowLeft className="h-4 w-4 mr-2" />Back to Notes
+          <ArrowLeft className="h-4 w-4 mr-2" />
+          Back to Notes
         </Button>
       </div>
     );

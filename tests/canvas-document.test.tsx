@@ -16,7 +16,20 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const DRAFT = "noteworthy:canvas-draft:canvas";
 
 // A canvas holding one box, told apart by where the box is.
-const at = (x: number) => serializeShapes([{ id: "a", type: "rectangle", x, y: 0, width: 100, height: 100, stroke: "#000000", strokeWidth: 2, fill: "#ffffff" }]);
+const at = (x: number) =>
+  serializeShapes([
+    {
+      id: "a",
+      type: "rectangle",
+      x,
+      y: 0,
+      width: 100,
+      height: 100,
+      stroke: "#000000",
+      strokeWidth: 2,
+      fill: "#ffffff",
+    },
+  ]);
 
 let host: HTMLDivElement;
 let root: Root;
@@ -26,21 +39,38 @@ let detach = () => {};
 
 function Canvas({ saved }: { saved: string }) {
   const current = useCanvasDocument(engine, "canvas" as Id<"canvases">, saved);
-  useEffect(() => { doc = current; });
+  useEffect(() => {
+    doc = current;
+  });
   return null;
 }
 
 const open = (saved: string) => act(async () => root.render(<Canvas saved={saved} />));
-const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+const wait = (ms: number) =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
 const x = () => engine.getShapes()[0].x;
-const nudge = () => act(async () => {
-  engine.select(["a"]);
-  engine.runCommand({ nudge: "right" });
-});
-const pointer = (type: string, clientX: number, clientY: number) => act(async () => {
-  host.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, buttons: 1, pointerId: 1, pointerType: "mouse", clientX, clientY }));
-  await vi.advanceTimersByTimeAsync(20);
-});
+const nudge = () =>
+  act(async () => {
+    engine.select(["a"]);
+    engine.runCommand({ nudge: "right" });
+  });
+const pointer = (type: string, clientX: number, clientY: number) =>
+  act(async () => {
+    host.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        pointerType: "mouse",
+        clientX,
+        clientY,
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(20);
+  });
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -48,11 +78,22 @@ beforeEach(() => {
   mocks.update.mockReset().mockResolvedValue(null);
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   host = document.body.appendChild(document.createElement("div"));
-  Object.defineProperties(host, { clientWidth: { value: 1000 }, clientHeight: { value: 800 }, setPointerCapture: { value: () => {} } });
+  Object.defineProperties(host, {
+    clientWidth: { value: 1000 },
+    clientHeight: { value: 800 },
+    setPointerCapture: { value: () => {} },
+  });
   root = createRoot(document.createElement("div"));
   engine = new CanvasEngine(readShapes(at(0)));
   const [scene, overlay] = [0, 1].map(() => host.appendChild(document.createElement("canvas")));
-  detach = engine.attach({ host, scene, overlay, view: { x: 0, y: 0, zoom: 1 }, onView: () => {}, onOpenNote: () => {} });
+  detach = engine.attach({
+    host,
+    scene,
+    overlay,
+    view: { x: 0, y: 0, zoom: 1 },
+    onView: () => {},
+    onOpenNote: () => {},
+  });
 });
 
 afterEach(async () => {
@@ -115,12 +156,19 @@ describe("saving a canvas", () => {
   it("loads the newest saved version, even one that arrives while loading", async () => {
     await open(at(0));
     let finish = () => {};
-    mocks.update.mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }));
+    mocks.update.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
     await nudge();
     await wait(2500);
     await open(at(200));
     let loading = Promise.resolve();
-    await act(async () => { loading = doc.loadSaved(); });
+    await act(async () => {
+      loading = doc.loadSaved();
+    });
     await open(at(300));
     await act(async () => {
       finish();
@@ -143,7 +191,14 @@ describe("saving a canvas", () => {
   });
 
   it("does not return to an old version after the page was hidden", async () => {
-    const page = (mode: "visible" | "hidden") => act(async () => root.render(<Activity mode={mode}><Canvas saved={at(0)} /></Activity>));
+    const page = (mode: "visible" | "hidden") =>
+      act(async () =>
+        root.render(
+          <Activity mode={mode}>
+            <Canvas saved={at(0)} />
+          </Activity>,
+        ),
+      );
     await page("visible");
     await nudge();
     await page("hidden");

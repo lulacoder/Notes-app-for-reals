@@ -40,9 +40,7 @@ afterEach(async () => {
 });
 
 async function render(children: ReactNode) {
-  await act(async () =>
-    root.render(<KeyboardShortcutsProvider platform="mac">{children}</KeyboardShortcutsProvider>),
-  );
+  await act(async () => root.render(<KeyboardShortcutsProvider platform="mac">{children}</KeyboardShortcutsProvider>));
 }
 
 async function press(key: string, init: KeyboardEventInit = {}) {
@@ -144,7 +142,9 @@ describe("rebinding shortcuts", () => {
     await press("?", { code: "Slash", shiftKey: true });
     await press("Enter", { code: "Enter" });
     expect(dialog()).not.toBeNull();
-    expect(notes.querySelector('[role="status"]')?.textContent).toBe("Used by Keyboard shortcuts. Try another shortcut.");
+    expect(notes.querySelector('[role="status"]')?.textContent).toBe(
+      "Used by Keyboard shortcuts. Try another shortcut.",
+    );
   });
 
   it("cancels recording with Escape without closing the dialog", async () => {
@@ -180,10 +180,7 @@ describe("rebinding shortcuts", () => {
   });
 
   it("resets one shortcut, or all of them, to the defaults", async () => {
-    localStorage.setItem(
-      CUSTOM_HOTKEYS_STORAGE_KEY,
-      JSON.stringify({ "nav.notes": ["G", "H"], "nav.canvas": null }),
-    );
+    localStorage.setItem(CUSTOM_HOTKEYS_STORAGE_KEY, JSON.stringify({ "nav.notes": ["G", "H"], "nav.canvas": null }));
     await render(<Harness />);
     expect(row("Go to notes").textContent).toContain("G then H");
 
@@ -193,7 +190,9 @@ describe("rebinding shortcuts", () => {
     expect(document.activeElement).toBe(button("Change Go to notes"));
     expect(savedBindings()).toEqual({ "nav.canvas": null });
 
-    const resetAll = [...dialog()!.querySelectorAll("button")].find((item) => item.textContent === "Reset all shortcuts")!;
+    const resetAll = [...dialog()!.querySelectorAll("button")].find(
+      (item) => item.textContent === "Reset all shortcuts",
+    )!;
     await click(resetAll);
     expect(row("Go to canvas").textContent).toContain("G then C");
     expect(savedBindings()).toEqual({});
@@ -255,7 +254,9 @@ describe("account page", () => {
           </KeyboardShortcutsOpenerProvider>
           <KeyboardShortcutsDialog
             open={mode !== null}
-            onOpenChange={(open) => { if (!open) setMode(null); }}
+            onOpenChange={(open) => {
+              if (!open) setMode(null);
+            }}
             customize={mode === "customize"}
             isAdmin={false}
           />

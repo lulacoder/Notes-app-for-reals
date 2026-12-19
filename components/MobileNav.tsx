@@ -3,20 +3,8 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import {
-  Plus,
-  FileText,
-  Trash2,
-  Search,
-  Layers,
-  LayoutDashboard,
-  MoreHorizontal,
-} from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Plus, FileText, Trash2, Search, Layers, LayoutDashboard, MoreHorizontal } from "lucide-react";
 
 interface MobileNavProps {
   onToggleSidebar: () => void;

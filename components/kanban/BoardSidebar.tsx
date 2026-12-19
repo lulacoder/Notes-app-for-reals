@@ -4,15 +4,7 @@ import { useState, type Ref } from "react";
 import Link from "next/link";
 
 import { useMutation } from "convex/react";
-import {
-  ArrowLeft,
-  LayoutDashboard,
-  MoreHorizontal,
-  Pin,
-  Plus,
-  Search,
-  Trash2,
-} from "lucide-react";
+import { ArrowLeft, LayoutDashboard, MoreHorizontal, Pin, Plus, Search, Trash2 } from "lucide-react";
 
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { api } from "@/convex/_generated/api";
@@ -55,15 +47,10 @@ export function BoardSidebar({
       if (message) success(message);
     } catch (cause) {
       console.error("Failed BoardSidebar action:", cause);
-      error(
-        "Could not update board",
-        cause instanceof Error ? cause.message : "Try again.",
-      );
+      error("Could not update board", cause instanceof Error ? cause.message : "Try again.");
     }
   }
-  const filtered = boards.filter((board) =>
-    board.title.toLowerCase().includes(query.trim().toLowerCase()),
-  );
+  const filtered = boards.filter((board) => board.title.toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <aside className={cn("flex h-full min-h-0 w-full flex-col bg-sidebar md:w-[260px]", styles.surface)}>
       <div className="space-y-2 border-b px-4 pb-4 pt-[max(0.5rem,env(safe-area-inset-top))] md:space-y-4 md:pt-4">
@@ -96,9 +83,7 @@ export function BoardSidebar({
             key={board._id}
             className={cn(
               "group flex items-center gap-1 rounded-lg pr-1",
-              selectedBoardId === board._id
-                ? "bg-primary/10 text-primary"
-                : "hover:bg-muted/60",
+              selectedBoardId === board._id ? "bg-primary/10 text-primary" : "hover:bg-muted/60",
             )}
           >
             <a
@@ -126,20 +111,13 @@ export function BoardSidebar({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent className={styles.menu}>
-                <DropdownMenuItem
-                  onClick={() => void action(() => pin({ id: board._id }))}
-                >
+                <DropdownMenuItem onClick={() => void action(() => pin({ id: board._id }))}>
                   <Pin size={14} />
                   {board.isPinned ? "Unpin" : "Pin"}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   className="text-destructive"
-                  onClick={() =>
-                    void action(
-                      () => remove({ id: board._id }),
-                      "Board moved to recently deleted",
-                    )
-                  }
+                  onClick={() => void action(() => remove({ id: board._id }), "Board moved to recently deleted")}
                 >
                   <Trash2 size={14} />
                   Delete board

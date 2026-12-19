@@ -26,7 +26,14 @@ const FILTERS: { value: AdminRoleFilter; label: string }[] = [
   { value: "banned", label: "Suspended" },
 ];
 
-export function AdminUserFilters({ search, role, sort, onSearchChange, onRoleChange, onSortChange }: AdminUserFiltersProps) {
+export function AdminUserFilters({
+  search,
+  role,
+  sort,
+  onSearchChange,
+  onRoleChange,
+  onSortChange,
+}: AdminUserFiltersProps) {
   const searchRef = useRef<HTMLInputElement>(null);
   useHotkey(appHotkeys["admin.search"], () => {
     searchRef.current?.focus();
@@ -36,7 +43,10 @@ export function AdminUserFilters({ search, role, sort, onSearchChange, onRoleCha
   return (
     <div className="flex flex-wrap items-center gap-3 border-b p-4">
       <div className="relative min-w-40 flex-1">
-        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <Search
+          className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          aria-hidden="true"
+        />
         <Input
           ref={searchRef}
           aria-label="Search users by name or email"
@@ -46,7 +56,13 @@ export function AdminUserFilters({ search, role, sort, onSearchChange, onRoleCha
           className={cn("bg-background pl-9 shadow-none", search && "pr-9")}
         />
         {search && (
-          <Button variant="ghost" size="icon-sm" className="absolute right-0.5 top-0.5 max-sm:right-0 max-sm:top-0 max-sm:size-9" aria-label="Clear search" onClick={() => onSearchChange("")}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="absolute right-0.5 top-0.5 max-sm:right-0 max-sm:top-0 max-sm:size-9"
+            aria-label="Clear search"
+            onClick={() => onSearchChange("")}
+          >
             <X className="size-3.5" />
           </Button>
         )}
@@ -74,7 +90,12 @@ export function AdminUserFilters({ search, role, sort, onSearchChange, onRoleCha
             size="sm"
             aria-pressed={role === filter.value}
             onClick={() => onRoleChange(filter.value)}
-            className={cn("flex-1 text-xs max-sm:h-10 max-sm:px-1 sm:flex-none sm:px-4", role === filter.value ? "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary" : "text-muted-foreground")}
+            className={cn(
+              "flex-1 text-xs max-sm:h-10 max-sm:px-1 sm:flex-none sm:px-4",
+              role === filter.value
+                ? "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary"
+                : "text-muted-foreground",
+            )}
           >
             {filter.label}
           </Button>
