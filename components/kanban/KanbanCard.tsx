@@ -4,12 +4,13 @@ import { useState } from "react";
 
 import { Draggable } from "@hello-pangea/dnd";
 import { ArrowRightLeft, Calendar, GripVertical } from "lucide-react";
-import { format, isBefore, startOfDay } from "date-fns";
+import { format } from "date-fns";
 
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { cn } from "@/lib/utils";
 import { stripHtmlToText } from "@/lib/html-utils";
 import { tagColorProps } from "@/lib/tag-color";
+import { useStartOfToday } from "@/lib/use-start-of-today";
 
 import { KanbanCardModal } from "./KanbanCardModal";
 
@@ -24,6 +25,7 @@ interface KanbanCardProps {
 
 export function KanbanCard({ card, index, tags, columns, dragDisabled, onMoveCard }: KanbanCardProps) {
   const [open, setOpen] = useState(false);
+  const today = useStartOfToday();
   const cardTags = tags.filter((tag) => card.tagIds?.includes(tag._id));
   return (
     <>
@@ -75,9 +77,7 @@ export function KanbanCard({ card, index, tags, columns, dragDisabled, onMoveCar
                 <span
                   className={cn(
                     "inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px]",
-                    isBefore(card.dueDate, startOfDay(new Date()))
-                      ? "bg-destructive/10 text-destructive"
-                      : "bg-muted text-muted-foreground",
+                    card.dueDate < today ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground",
                   )}
                 >
                   <Calendar size={11} />

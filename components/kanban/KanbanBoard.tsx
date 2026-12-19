@@ -7,6 +7,7 @@ import { useQuery, useMutation, useConvexAuth } from "convex/react";
 import { useHotkey } from "@tanstack/react-hotkeys";
 import { DragDropContext, Draggable, Droppable, type DropResult } from "@hello-pangea/dnd";
 import { ArrowLeft, MoreHorizontal, PanelLeft, Pencil, Pin, Plus, Search, Trash2 } from "lucide-react";
+import { addDays } from "date-fns";
 
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { api } from "@/convex/_generated/api";
@@ -22,6 +23,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { appHotkeys } from "@/lib/hotkeys";
 import { stripHtmlToText } from "@/lib/html-utils";
+import { useStartOfToday } from "@/lib/use-start-of-today";
 import { cn } from "@/lib/utils";
 
 import { KanbanColumn } from "./KanbanColumn";
@@ -106,6 +108,7 @@ export function KanbanBoard({
   const linkedTask = linkedCard && cards?.find((card) => card._id === linkedCard.id);
   const [pending, setPending] = useState(0);
   const [failed, setFailed] = useState(false);
+  const today = useStartOfToday();
   const retryRef = useRef<(() => Promise<unknown>) | null>(null);
   const { error, success } = useToast();
   async function run(action: () => Promise<unknown>) {
@@ -128,11 +131,7 @@ export function KanbanBoard({
   const grouped = new Map((columns ?? []).map((col) => [col._id, Array<Doc<"kanbanCards">>()]));
   for (const card of cards ?? []) grouped.get(card.columnId)?.push(card);
   for (const group of grouped.values()) group.sort((a, b) => a.order - b.order);
-  // Oxlint's purity rule also flags `new Date()`, which ESLint's did not; left as it was.
-  // eslint-disable-next-line react/purity
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const tomorrow = today.getTime() + 86400000;
+  const tomorrow = addDays(today, 1).getTime();
   function visible(card: Doc<"kanbanCards">) {
     return (
       (!query.trim() ||
@@ -143,9 +142,9 @@ export function KanbanBoard({
       (due === "all" ||
         (card.dueDate !== undefined &&
           (due === "overdue"
-            ? card.dueDate < today.getTime()
+            ? card.dueDate < today
             : due === "today"
-              ? card.dueDate >= today.getTime() && card.dueDate < tomorrow
+              ? card.dueDate >= today && card.dueDate < tomorrow
               : card.dueDate >= tomorrow)))
     );
   }
