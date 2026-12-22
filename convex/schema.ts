@@ -26,6 +26,28 @@ export default defineSchema({
     .index("by_user_deleted", ["userId", "isDeleted"])
     .index("by_user_pinned", ["userId", "isPinned"]),
 
+  // What lists show for each active note, so they never read every note's text.
+  // Written with the note by convex/lib/noteSummaries.ts.
+  noteSummaries: defineTable({
+    noteId: v.id("notes"),
+    userId: v.string(),
+    title: v.string(),
+    preview: v.string(),
+    thumbnail: v.optional(v.string()),
+    updatedAt: v.number(),
+    isPinned: v.optional(v.boolean()),
+    tagIds: v.optional(v.array(v.id("tags"))),
+  })
+    .index("by_note", ["noteId"])
+    .index("by_user", ["userId"]),
+
+  // One-time progress through the notes an account had before summaries existed.
+  noteSummaryBackfills: defineTable({
+    userId: v.string(),
+    cursor: v.union(v.string(), v.null()),
+    isDone: v.boolean(),
+  }).index("by_user", ["userId"]),
+
   tags: defineTable({
     name: v.string(),
     color: v.string(),

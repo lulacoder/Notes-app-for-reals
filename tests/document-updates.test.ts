@@ -30,7 +30,10 @@ describe("document updates", () => {
     expect(await owner.query(api.notes.getNote, { id })).toMatchObject({ title: "Renamed", content: "<p>Body</p>" });
     const versions = await owner.query(api.versions.listVersions, { noteId: id });
     expect(versions).toHaveLength(1);
-    expect(versions[0]).toMatchObject({ title: "Title", content: "<p>Body</p>" });
+    expect(await owner.query(api.versions.getVersion, { id: versions[0]._id })).toMatchObject({
+      title: "Title",
+      content: "<p>Body</p>",
+    });
     await owner.mutation(api.notes.updateNote, { id, content: "" });
     expect(await owner.query(api.notes.getNote, { id })).toMatchObject({ title: "Renamed", content: "" });
   });

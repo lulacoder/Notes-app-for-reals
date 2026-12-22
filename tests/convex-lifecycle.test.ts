@@ -96,7 +96,8 @@ describe("version restoration", () => {
       title: "Yesterday",
       content: "<p>Earlier</p>",
     });
-    expect(await owner.query(api.versions.listVersions, { noteId })).toContainEqual(expect.objectContaining(expected));
+    const [snapshot] = await owner.query(api.versions.listVersions, { noteId });
+    expect(await owner.query(api.versions.getVersion, { id: snapshot._id })).toMatchObject(expected);
     await owner.mutation(api.notes.softDeleteNote, { id: noteId });
     await expect(
       owner.mutation(api.versions.restoreVersion, {

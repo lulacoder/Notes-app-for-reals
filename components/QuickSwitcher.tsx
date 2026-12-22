@@ -4,7 +4,7 @@ import { useCallback, useMemo } from "react";
 import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
 import type { Preloaded } from "convex/react";
 import { useHotkey } from "@tanstack/react-hotkeys";
-import { useCommandState } from "cmdk";
+import { defaultFilter, useCommandState } from "cmdk";
 import { ArrowUpRight, FileText, LayoutDashboard, Pin, Tag, Trash2 } from "lucide-react";
 
 import { api } from "@/convex/_generated/api";
@@ -14,8 +14,9 @@ import { SearchResultTitle } from "@/components/SearchResultTitle";
 import { appHotkeys } from "@/lib/hotkeys";
 import { getRelativeTime } from "@/lib/relative-time";
 import type { PreloadedCanvases, PreloadedNotes } from "@/lib/notes-data";
-import { useNoteSummaries } from "@/lib/use-notes-queries";
+import { scoreDocument } from "@/lib/quick-switcher-filter";
 import { cn } from "@/lib/utils";
+import { useNoteText, useSearchableNotes } from "@/providers/note-text-provider";
 import {
   CommandDialog,
   CommandEmpty,
@@ -49,13 +50,25 @@ export function QuickSwitcher({
   preloadedCanvases,
   preloadedTags,
 }: QuickSwitcherProps) {
-  const notes = useNoteSummaries(preloadedNotes);
+  const notes = useSearchableNotes(preloadedNotes);
+  const { texts } = useNoteText();
   const canvases = usePreloadedAuthQuery(preloadedCanvases) ?? EMPTY;
   const tags = usePreloadedAuthQuery(preloadedTags) ?? EMPTY;
   const tagsById = useMemo(() => new Map(tags.map((tag) => [tag._id, tag.name])), [tags]);
 
   function tagNames(ids: Id<"tags">[] = []) {
     return ids.map((id) => tagsById.get(id)).filter((name) => name !== undefined);
+  }
+
+  const textByValue = useMemo(
+    () => new Map(notes.map((note) => [`note:${note._id}`, note.searchText.toLowerCase()])),
+    [notes],
+  );
+  // Documents pass their title, then their tags, as keywords. Actions have none.
+  function filter(value: string, search: string, keywords: string[] = []) {
+    const [title, ...tags] = keywords;
+    if (title === undefined) return defaultFilter(value, search) ?? 0;
+    return scoreDocument(title, tags, textByValue.get(value) ?? "", search);
   }
 
   const handleOpenTrash = useCallback(() => {
@@ -67,6 +80,7 @@ export function QuickSwitcher({
     <CommandDialog
       open={open}
       onOpenChange={onOpenChange}
+      filter={filter}
       title="Search workspace"
       description="Search notes and canvases, or open recently deleted items."
       className={cn(
@@ -96,7 +110,8 @@ export function QuickSwitcher({
         <CommandGroup heading="Notes">
           {notes.map((note) => (
             <DocumentResult
-              key={note._id}
+              // cmdk only scores new results, so a note whose text changes mid-search needs a new key.
+              key={`${note._id}:${texts.get(note._id)?.updatedAt ?? `preview:${note.updatedAt}`}`}
               value={`note:${note._id}`}
               document={note}
               tags={tagNames(note.tagIds)}
@@ -167,7 +182,7 @@ function DocumentResult({ value, document: item, tags, content, onSelect }: Docu
   return (
     <CommandItem
       value={value}
-      keywords={[title, ...tags, content ?? ""]}
+      keywords={[title, ...tags]}
       onSelect={onSelect}
       className="group my-0.5 gap-3 rounded-xl px-3 py-2.5"
     >

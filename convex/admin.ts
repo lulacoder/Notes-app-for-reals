@@ -5,6 +5,7 @@ import type { Id } from "./_generated/dataModel";
 import { authComponent } from "./auth";
 import { hashPassword } from "better-auth/crypto";
 import { authUserSchema, authUsersPageSchema, authAccountSchema, paginationSchema } from "./lib/authRecords";
+import { removeUserSummaries, syncNoteSummary } from "./lib/noteSummaries";
 import { removeFileReferences } from "./lib/fileReferences";
 
 export const ROOT_ADMIN_EMAIL = "leul15370@gmail.com";
@@ -427,6 +428,7 @@ export const deleteUser = mutation({
       await removeFileReferences(ctx, note._id);
       await ctx.db.delete("notes", note._id);
     }
+    await removeUserSummaries(ctx, targetUserId);
 
     // 2. Tags
     const userTags = await ctx.db
@@ -875,7 +877,7 @@ export const seedSampleData = mutation({
 
     let createdNotesCount = 0;
     if (!existingNotes) {
-      await ctx.db.insert("notes", {
+      const welcomeId = await ctx.db.insert("notes", {
         title: "🚀 Welcome to Notes & Canvas!",
         content:
           "<h2>Welcome aboard!</h2><p>This is a rich note powered by Tiptap editor. You can format text, embed links, organize with tags, and pin important thoughts to the top.</p><p>Explore the <strong>Infinite Canvas</strong> and <strong>Kanban Boards</strong> in the navigation above!</p>",
@@ -888,7 +890,7 @@ export const seedSampleData = mutation({
         tagIds: [tagIds[0], tagIds[3]],
       });
 
-      await ctx.db.insert("notes", {
+      const reviewId = await ctx.db.insert("notes", {
         title: "🎨 UI/UX Architecture Review",
         content:
           "<p>Key design principles to keep in mind:</p><ul><li>Maintain clean visual hierarchy</li><li>Responsive layouts for desktop and mobile</li><li>Fast reactive queries powered by Convex Cloud</li></ul>",
@@ -900,7 +902,7 @@ export const seedSampleData = mutation({
         tagIds: [tagIds[1]],
       });
 
-      await ctx.db.insert("notes", {
+      const adminNoteId = await ctx.db.insert("notes", {
         title: "🛡️ Admin Panel Capabilities",
         content:
           "<p>The Admin Panel allows administrators to:</p><ol><li>Inspect all registered users</li><li>Promote or demote user roles</li><li>Ban abusive accounts and terminate active sessions</li><li>Safely delete accounts</li></ol>",
@@ -911,6 +913,7 @@ export const seedSampleData = mutation({
         isPinned: false,
         tagIds: [tagIds[0], tagIds[2]],
       });
+      for (const noteId of [welcomeId, reviewId, adminNoteId]) await syncNoteSummary(ctx, noteId);
       createdNotesCount = 3;
     }
 

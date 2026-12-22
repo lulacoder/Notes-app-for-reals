@@ -1,6 +1,7 @@
-import { getActiveIdentity } from "./lib/activeIdentity";
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { getActiveIdentity } from "./lib/activeIdentity";
+import { syncNoteSummary } from "./lib/noteSummaries";
 
 export const listTags = query({
   args: {},
@@ -115,6 +116,7 @@ export const deleteTag = mutation({
         await ctx.db.patch("notes", note._id, {
           tagIds: note.tagIds.filter((id) => id !== args.id),
         });
+        await syncNoteSummary(ctx, note._id);
       }
     }
 

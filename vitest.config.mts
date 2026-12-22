@@ -8,5 +8,7 @@ export default defineConfig({
     environment: "node",
     maxWorkers: 1,
     testTimeout: 30000,
+    // Lets tests stand in for next/headers inside the auth bridge.
+    server: { deps: { inline: ["@convex-dev/better-auth"] } },
   },
 });
