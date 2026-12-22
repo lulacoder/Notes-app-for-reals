@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api } from "../convex/_generated/api";
+import { api, internal } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { account, setup } from "./convex";
 
@@ -116,6 +116,24 @@ describe("note previews", () => {
     expect(await readBackfill(t)).toMatchObject([{ isDone: true, cursor: null }]);
     expect(await expectPreviewsMatchNotes(owner)).toHaveLength(85);
     expect(await t.run((ctx) => ctx.db.query("noteSummaries").collect())).toHaveLength(85);
+  });
+
+  it("can summarize every account without waiting for a write", async () => {
+    const t = setup();
+    const accounts = [await account(t, "user"), await account(t, "user"), await account(t, "user")];
+    await addLegacyNotes(t, accounts[0].user._id, 5);
+    await addLegacyNotes(t, accounts[1].user._id, 130);
+    for (let run = 0; run < 2; run++) {
+      await t.mutation(internal.noteSummaries.backfillAllAccounts, {});
+      await t.finishAllScheduledFunctions(vi.runAllTimers);
+      // The account without notes needs nothing.
+      const backfills = await readBackfill(t);
+      expect(backfills).toHaveLength(2);
+      expect(backfills.every((backfill) => backfill.isDone)).toBe(true);
+      expect(await expectPreviewsMatchNotes(accounts[0].client)).toHaveLength(3);
+      expect(await expectPreviewsMatchNotes(accounts[1].client)).toHaveLength(86);
+      expect(await t.run((ctx) => ctx.db.query("noteSummaries").collect())).toHaveLength(89);
+    }
   });
 
   it("finishes small accounts in their first write", async () => {
