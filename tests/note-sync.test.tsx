@@ -54,6 +54,7 @@ async function openEditors(withVersion = false) {
       })
     : null;
   const versions = await owner.query(api.versions.listVersions, { noteId: id });
+  const version = versionId && (await owner.query(api.versions.getVersion, { id: versionId }));
   const noteKey = JSON.stringify(["notes:getNote", { id }]);
   const stores = [0, 1].map(() => ({
     reads: new Map<string, unknown>([
@@ -61,7 +62,7 @@ async function openEditors(withVersion = false) {
       [JSON.stringify(["tags:listTags", {}]), tags],
       [JSON.stringify(["versions:listVersions", { noteId: id }]), versions],
       ...(versionId
-        ? [[JSON.stringify(["versions:getVersion", { id: versionId }]), versions[0]] as [string, unknown]]
+        ? [[JSON.stringify(["versions:getVersion", { id: versionId }]), version] as [string, unknown]]
         : []),
     ]),
     listeners: new Map<string, Set<() => void>>(),
@@ -182,7 +183,10 @@ async function openEditors(withVersion = false) {
     editors,
     readDrafts: () => listDrafts(note.userId),
     readNote: () => owner.query(api.notes.getNote, { id }),
-    readVersions: () => owner.query(api.versions.listVersions, { noteId: id }),
+    readVersions: async () => {
+      const saved = await owner.query(api.versions.listVersions, { noteId: id });
+      return Promise.all(saved.map((item) => owner.query(api.versions.getVersion, { id: item._id })));
+    },
     changeBeforeRestore(content: string) {
       editBeforeRestore = content;
     },

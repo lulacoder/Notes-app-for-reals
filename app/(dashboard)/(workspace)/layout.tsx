@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import type { ReactNode } from "react";
-import { cacheLife } from "next/cache";
 import { WorkspaceShell } from "@/components/WorkspaceShell";
 import { NotesSkeleton } from "@/components/DashboardSkeleton";
 import { requireAppSession } from "@/lib/auth-session";
@@ -16,16 +15,10 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
 }
 
 async function WorkspaceData({ children }: { children: ReactNode }) {
-  const [data, { user }] = await Promise.all([getWorkspaceData(), requireAppSession()]);
+  const [data, { user }] = await Promise.all([getNotesData(), requireAppSession()]);
   return (
     <NotesProvider {...data}>
       <WorkspaceShell owner={user._id}>{children}</WorkspaceShell>
     </NotesProvider>
   );
-}
-
-async function getWorkspaceData() {
-  "use cache: private";
-  cacheLife({ stale: 30 });
-  return getNotesData();
 }

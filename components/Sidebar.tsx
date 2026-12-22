@@ -2,7 +2,7 @@
 
 import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
 
-import { useState, useMemo, useRef, type ReactNode } from "react";
+import { useDeferredValue, useState, useMemo, useRef, type ReactNode } from "react";
 import type { Preloaded } from "convex/react";
 import { useMutation } from "convex/react";
 import { useHotkey } from "@tanstack/react-hotkeys";
@@ -49,9 +49,10 @@ import { motion, AnimatePresence } from "framer-motion";
 import { appHotkeys } from "@/lib/hotkeys";
 import { cn } from "@/lib/utils";
 import type { PreloadedCanvases, PreloadedNotes, PreloadedTrashCount } from "@/lib/notes-data";
-import { useNoteSummaries, useTrashCount } from "@/lib/use-notes-queries";
+import { useTrashCount } from "@/lib/use-notes-queries";
 import { useUndoDelete } from "@/lib/use-undo-delete";
 import { useToast } from "@/components/ui/toast-notification";
+import { useSearchableNotes } from "@/providers/note-text-provider";
 
 const EMPTY: never[] = [];
 const VIEW_MODES = [
@@ -96,11 +97,13 @@ export function Sidebar({
   const pathname = usePathname();
   const searchRef = useRef<HTMLInputElement>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const query = searchQuery.trim();
+  // Searching many notes is slow enough to hold up typing, so results follow just behind it.
+  const query = useDeferredValue(searchQuery).trim();
+  const searching = query !== "";
   const [selectedTagId, setSelectedTagId] = useState<Id<"tags"> | null>(null);
   const [canvasesExpanded, setCanvasesExpanded] = useState(true);
 
-  const notes = useNoteSummaries(preloadedNotes);
+  const notes = useSearchableNotes(preloadedNotes);
   const tags = usePreloadedAuthQuery(preloadedTags) ?? EMPTY;
   const trashCount = useTrashCount(preloadedTrashCount);
   const canvases = usePreloadedAuthQuery(preloadedCanvases) ?? EMPTY;
@@ -115,6 +118,7 @@ export function Sidebar({
   const togglePin = useMutation(api.notes.togglePin);
 
   const searchIndex = useMemo(() => {
+    if (!searching) return null;
     return createNotesSearchIndex(
       notes.map((note) => ({
         _id: note._id,
@@ -124,11 +128,11 @@ export function Sidebar({
         updatedAt: note.updatedAt,
       })),
     );
-  }, [notes, tagsById]);
+  }, [notes, tagsById, searching]);
 
   const filteredNotes = useMemo(() => {
     // Keep the search's order, which puts the best matches first.
-    const result = query ? searchIndex.search(query).map(({ refIndex }) => notes[refIndex]) : notes;
+    const result = searchIndex ? searchIndex.search(query).map(({ refIndex }) => notes[refIndex]) : notes;
     return selectedTagId ? result.filter((note) => note.tagIds?.includes(selectedTagId)) : result;
   }, [notes, query, searchIndex, selectedTagId]);
 

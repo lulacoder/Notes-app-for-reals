@@ -24,6 +24,7 @@ vi.mock("convex/react", () => ({
   useMutation: (reference: FunctionReference<"mutation">) => (args: unknown) =>
     mocks.mutate(getFunctionName(reference), args),
   useConvex: () => ({}),
+  useConvexAuth: () => ({ isAuthenticated: true }),
   useQuery: () => [],
 }));
 vi.mock("@convex-dev/better-auth/nextjs/client", () => ({

@@ -32,8 +32,8 @@ import { onPendingNotes, takePendingNotes } from "@/lib/canvas/pending-notes";
 import { exportImage } from "@/lib/canvas/render";
 import { useCanvas } from "@/lib/canvas/use-canvas";
 import { useCanvasDocument } from "@/lib/canvas/use-canvas-document";
-import { useNoteSummaries } from "@/lib/use-notes-queries";
 import { cn } from "@/lib/utils";
+import { useNoteText, useSearchableNotes } from "@/providers/note-text-provider";
 import { useNotesData } from "@/providers/notes-provider";
 import { CanvasDock } from "@/components/canvas/CanvasDock";
 import { SURFACE, ToolButton } from "@/components/canvas/CanvasControls";
@@ -88,7 +88,8 @@ export function CanvasEditor({ canvasId, initialCanvas, title, actions, menuItem
   const shortcutsKey = useAppHotkeys()["help.shortcuts"].hotkey;
   const formatForDisplay = useFormatForDisplay();
   const { preloadedNotes } = useNotesData();
-  const notes = useNoteSummaries(preloadedNotes);
+  const notes = useSearchableNotes(preloadedNotes);
+  const { ready: noteTextReady } = useNoteText();
   const notesById = useMemo(
     () =>
       new Map(notes.map((note) => [note._id as string, { title: note.title, preview: note.searchText.slice(0, 600) }])),
@@ -114,6 +115,8 @@ export function CanvasEditor({ canvasId, initialCanvas, title, actions, menuItem
 
   // Notes sent from the sidebar.
   useEffect(() => {
+    // An embed saves a preview of the note, so wait for the text. Until then they stay pending.
+    if (!noteTextReady) return;
     function take() {
       for (const id of takePendingNotes(canvasId)) {
         const note = notesById.get(id);
@@ -123,7 +126,7 @@ export function CanvasEditor({ canvasId, initialCanvas, title, actions, menuItem
     }
     take();
     return onPendingNotes(take);
-  }, [engine, canvasId, notesById, showError]);
+  }, [engine, canvasId, notesById, noteTextReady, showError]);
 
   function openDialog(next: CanvasDialog) {
     setDialogsNeeded(true);

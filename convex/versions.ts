@@ -3,6 +3,7 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { trimNoteVersions } from "./lib/versionRetention";
 import { syncFileReferences } from "./lib/fileReferences";
+import { syncNoteSummary } from "./lib/noteSummaries";
 
 export const listVersions = query({
   args: { noteId: v.id("notes") },
@@ -18,11 +19,13 @@ export const listVersions = query({
       return [];
     }
 
-    return await ctx.db
+    const versions = await ctx.db
       .query("noteVersions")
       .withIndex("by_note_created", (q) => q.eq("noteId", args.noteId))
       .order("desc")
       .collect();
+    // The list shows titles and dates. getVersion loads the text of the one being previewed.
+    return versions.map(({ _id, title, createdAt }) => ({ _id, title, createdAt }));
   },
 });
 
@@ -135,6 +138,7 @@ export const restoreVersion = mutation({
       `${version.content}\n${note.thumbnail ?? ""}`,
     );
 
+    await syncNoteSummary(ctx, version.noteId);
     await trimNoteVersions(ctx, version.noteId);
     return { title: version.title, content: version.content };
   },

@@ -5,8 +5,45 @@ import { getActiveIdentity } from "./lib/activeIdentity";
 import { cleanupDocumentUploads } from "./lib/uploadCleanup";
 import { trimNoteVersions } from "./lib/versionRetention";
 import { removeFileReferences, syncFileReferences } from "./lib/fileReferences";
+import { listSummaries, removeNoteSummary, syncNoteSummary } from "./lib/noteSummaries";
 import { extractFirstImageSrc, stripHtmlToText } from "../lib/html-utils";
 
+// Stop reading note text for a search batch once this much has been read.
+const SEARCH_TEXT_BATCH_LENGTH = 2 * 1024 * 1024;
+const SEARCH_TEXT_BATCH_SIZE = 200;
+
+// The note list, without the text of each note.
+export const listNotePreviews = query({
+  args: {},
+  handler: async (ctx) => {
+    const identity = await getActiveIdentity(ctx);
+    if (!identity) return [];
+    const notes = await listSummaries(ctx, identity.subject);
+    return notes.sort((a, b) => Number(!!b.isPinned) - Number(!!a.isPinned) || b.updatedAt - a.updatedAt);
+  },
+});
+
+// Plain text for search. Answers for the first ids that fit in a batch, in order, and the
+// caller asks again for the rest. Notes the caller can't read come back empty.
+export const getSearchText = query({
+  args: { ids: v.array(v.id("notes")) },
+  handler: async (ctx, args) => {
+    const identity = await getActiveIdentity(ctx);
+    if (!identity) return [];
+    const texts: { id: Id<"notes">; text: string }[] = [];
+    let length = 0;
+    for (const id of args.ids.slice(0, SEARCH_TEXT_BATCH_SIZE)) {
+      const note = await ctx.db.get("notes", id);
+      const readable = note !== null && note.userId === identity.subject && !note.isDeleted;
+      texts.push({ id, text: readable ? stripHtmlToText(note.content) : "" });
+      length += note?.content.length ?? 0;
+      if (length >= SEARCH_TEXT_BATCH_LENGTH) break;
+    }
+    return texts;
+  },
+});
+
+// Kept for tabs opened before listNotePreviews existed. Reads and returns every note's text.
 export const listNoteSummaries = query({
   args: {},
   handler: async (ctx) => {
@@ -138,6 +175,7 @@ export const createNote = mutation({
     });
 
     await syncFileReferences(ctx, { documentId: noteId, noteId, userId: identity.subject }, args.content || "");
+    await syncNoteSummary(ctx, noteId);
     return noteId;
   },
 });
@@ -202,6 +240,7 @@ export const updateNote = mutation({
         { documentId: args.id, noteId: args.id, userId: identity.subject },
         `${updates.content}\n${note.thumbnail ?? ""}`,
       );
+    await syncNoteSummary(ctx, args.id);
     return args.id;
   },
 });
@@ -225,6 +264,7 @@ export const softDeleteNote = mutation({
       deletedAt: Date.now(),
       isPinned: false,
     });
+    await syncNoteSummary(ctx, args.id);
 
     return args.id;
   },
@@ -248,6 +288,7 @@ export const restoreNote = mutation({
       isDeleted: false,
       deletedAt: undefined,
     });
+    await syncNoteSummary(ctx, args.id);
 
     return args.id;
   },
@@ -279,6 +320,7 @@ export const deleteNote = mutation({
     }
 
     await removeFileReferences(ctx, args.id);
+    await removeNoteSummary(ctx, args.id);
     await ctx.db.delete("notes", args.id);
     await cleanupDocumentUploads(ctx, identity.subject, { noteIds: [args.id] });
     return args.id;
@@ -344,6 +386,7 @@ export const togglePin = mutation({
       isPinned: !note.isPinned,
       pinnedAt: !note.isPinned ? Date.now() : undefined,
     });
+    await syncNoteSummary(ctx, args.id);
 
     return args.id;
   },
@@ -369,6 +412,7 @@ export const updateNoteTags = mutation({
     await ctx.db.patch("notes", args.id, {
       tagIds: args.tagIds,
     });
+    await syncNoteSummary(ctx, args.id);
 
     return args.id;
   },
