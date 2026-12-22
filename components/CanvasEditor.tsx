@@ -89,10 +89,15 @@ export function CanvasEditor({ canvasId, initialCanvas, title, actions, menuItem
   const formatForDisplay = useFormatForDisplay();
   const { preloadedNotes } = useNotesData();
   const notes = useSearchableNotes(preloadedNotes);
-  const { ready: noteTextReady } = useNoteText();
+  const { failed: noteTextFailed } = useNoteText();
   const notesById = useMemo(
     () =>
-      new Map(notes.map((note) => [note._id as string, { title: note.title, preview: note.searchText.slice(0, 600) }])),
+      new Map(
+        notes.map((note) => [
+          note._id as string,
+          { title: note.title, preview: note.searchText.slice(0, 600), hasText: note.hasText },
+        ]),
+      ),
     [notes],
   );
 
@@ -115,18 +120,20 @@ export function CanvasEditor({ canvasId, initialCanvas, title, actions, menuItem
 
   // Notes sent from the sidebar.
   useEffect(() => {
-    // An embed saves a preview of the note, so wait for the text. Until then they stay pending.
-    if (!noteTextReady) return;
     function take() {
-      for (const id of takePendingNotes(canvasId)) {
+      // An embed saves a preview of the note's text, so wait for the text to load.
+      const { ready, waiting } = takePendingNotes(canvasId, (id) => notesById.get(id)?.hasText ?? true);
+      for (const id of ready) {
         const note = notesById.get(id);
-        if (note) engine.embedNote({ id, ...note });
+        if (note) engine.embedNote({ id, title: note.title, preview: note.preview });
         else showError("Could not add note", "This note is no longer available.");
       }
+      if (waiting.length && noteTextFailed)
+        showError("Could not add note yet", "Its text hasn't loaded. It will be added once it does.");
     }
     take();
     return onPendingNotes(take);
-  }, [engine, canvasId, notesById, noteTextReady, showError]);
+  }, [engine, canvasId, notesById, noteTextFailed, showError]);
 
   function openDialog(next: CanvasDialog) {
     setDialogsNeeded(true);

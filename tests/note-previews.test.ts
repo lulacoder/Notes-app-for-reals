@@ -168,6 +168,11 @@ describe("note previews", () => {
     });
     const batch = await owner.query(api.notes.getSearchText, { ids });
     expect(batch.map(({ id }) => id)).toEqual(ids.slice(0, 3));
+
+    // The size of another account's notes must not show in how many answers come back.
+    const other = (await account(t, "user")).client;
+    const theirs = await other.query(api.notes.getSearchText, { ids: [...ids, ...ids] });
+    expect(theirs).toEqual(ids.map((id) => ({ id, text: "" })));
   });
 
   it("removes an account's summaries with the account", async () => {

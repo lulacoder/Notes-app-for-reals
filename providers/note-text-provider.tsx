@@ -14,14 +14,15 @@ interface LoadedText {
 
 interface NoteText {
   texts: ReadonlyMap<Id<"notes">, LoadedText>;
-  /** False only while the first load is running. */
-  ready: boolean;
+  /** True after a load fails, until one succeeds. Failed loads are tried again. */
+  failed: boolean;
 }
 
 const EMPTY: ReadonlyMap<Id<"notes">, LoadedText> = new Map();
 // Larger requests are cut short by the server, which answers for as many notes as fit.
 const BATCH_SIZE = 200;
-const NoteTextContext = createContext<NoteText>({ texts: EMPTY, ready: true });
+const RETRY_DELAY_MS = 30_000;
+const NoteTextContext = createContext<NoteText>({ texts: EMPTY, failed: false });
 
 /**
  * Loads each note's text for search once the page is up, then only for notes that change, so
@@ -38,7 +39,8 @@ export function NoteTextProvider({
   const { isAuthenticated } = useConvexAuth();
   const notes = useNoteSummaries(preloadedNotes);
   const [texts, setTexts] = useState(EMPTY);
-  const [settled, setSettled] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const outdated = useMemo(
     () => notes.filter((note) => note.searchText === undefined && texts.get(note._id)?.updatedAt !== note.updatedAt),
     [notes, texts],
@@ -48,13 +50,20 @@ export function NoteTextProvider({
   useEffect(() => {
     if (!isAuthenticated || outdated.length === 0) return;
     let cancelled = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    function retryLater() {
+      if (cancelled) return;
+      setFailed(true);
+      retry = setTimeout(() => setAttempt((current) => current + 1), RETRY_DELAY_MS);
+    }
     const batch = outdated.slice(0, BATCH_SIZE);
     convex
       .query(api.notes.getSearchText, { ids: batch.map((note) => note._id) })
       .then((results) => {
         if (cancelled) return;
-        if (results.length === 0 || results.length === outdated.length) setSettled(true);
-        if (results.length === 0) return;
+        // The server answers for at least one note unless the session isn't active.
+        if (results.length === 0) return retryLater();
+        setFailed(false);
         setTexts((current) => {
           const next = new Map(current);
           results.forEach(({ id, text }, index) => next.set(id, { updatedAt: batch[index].updatedAt, text }));
@@ -63,15 +72,15 @@ export function NoteTextProvider({
       })
       .catch((error: unknown) => {
         console.error("Failed to load note text for search:", error);
-        if (!cancelled) setSettled(true);
+        retryLater();
       });
     return () => {
       cancelled = true;
+      clearTimeout(retry);
     };
-  }, [convex, isAuthenticated, outdated]);
+  }, [convex, isAuthenticated, outdated, attempt]);
 
-  const ready = settled || outdated.length === 0;
-  const value = useMemo(() => ({ texts, ready }), [texts, ready]);
+  const value = useMemo(() => ({ texts, failed }), [texts, failed]);
   return <NoteTextContext value={value}>{children}</NoteTextContext>;
 }
 
@@ -84,7 +93,11 @@ export function useSearchableNotes(preloadedNotes: PreloadedNotes) {
   const notes = useNoteSummaries(preloadedNotes);
   const { texts } = useNoteText();
   return useMemo(
-    () => notes.map((note) => ({ ...note, searchText: note.searchText ?? texts.get(note._id)?.text ?? note.preview })),
+    () =>
+      notes.map((note) => {
+        const text = note.searchText ?? texts.get(note._id)?.text;
+        return { ...note, searchText: text ?? note.preview, hasText: text !== undefined };
+      }),
     [notes, texts],
   );
 }

@@ -32,11 +32,13 @@ export const getSearchText = query({
     if (!identity) return [];
     const texts: { id: Id<"notes">; text: string }[] = [];
     let length = 0;
-    for (const id of args.ids.slice(0, SEARCH_TEXT_BATCH_SIZE)) {
+    for (const id of new Set(args.ids.slice(0, SEARCH_TEXT_BATCH_SIZE))) {
       const note = await ctx.db.get("notes", id);
       const readable = note !== null && note.userId === identity.subject && !note.isDeleted;
       texts.push({ id, text: readable ? stripHtmlToText(note.content) : "" });
-      length += note?.content.length ?? 0;
+      // Counting other accounts' notes would reveal their size through the number of answers.
+      if (!readable) continue;
+      length += note.content.length;
       if (length >= SEARCH_TEXT_BATCH_LENGTH) break;
     }
     return texts;

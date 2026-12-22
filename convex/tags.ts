@@ -1,7 +1,7 @@
-import { getActiveIdentity } from "./lib/activeIdentity";
-import { syncNoteSummary } from "./lib/noteSummaries";
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { getActiveIdentity } from "./lib/activeIdentity";
+import { syncNoteSummary } from "./lib/noteSummaries";
 
 export const listTags = query({
   args: {},

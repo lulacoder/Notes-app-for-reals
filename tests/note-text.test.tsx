@@ -64,6 +64,7 @@ afterEach(async () => {
   await act(async () => root.unmount());
   document.body.innerHTML = "";
   vi.unstubAllGlobals();
+  vi.useRealTimers();
   HotkeyManager.resetInstance();
 });
 
@@ -128,13 +129,42 @@ describe("note text for search", () => {
     expect(mocks.query.mock.calls.slice(2).map(([, { ids }]) => ids)).toEqual([["b"]]);
   });
 
-  it("still searches titles and previews when the text can't load", async () => {
+  it("updates an open search when a note's text changes", async () => {
+    mocks.query.mockResolvedValueOnce([
+      { id: "a", text: "Pack bags" },
+      { id: "b", text: "Eggs near the lighthouse" },
+    ]);
+    await render();
+    await search("lighthouse");
+    expect(results()).toEqual(["note:b"]);
+
+    mocks.query.mockResolvedValueOnce([{ id: "a", text: "Visit the lighthouse" }]);
+    mocks.notes = [{ ...mocks.notes[0], updatedAt: 2 }, mocks.notes[1]];
+    await render();
+    expect(results().sort()).toEqual(["note:a", "note:b"]);
+
+    mocks.query.mockResolvedValueOnce([{ id: "b", text: "Eggs" }]);
+    mocks.notes = [mocks.notes[0], { ...mocks.notes[1], updatedAt: 2 }];
+    await render();
+    expect(results()).toEqual(["note:a"]);
+  });
+
+  it("searches titles and previews when the text can't load, then tries again", async () => {
+    vi.useFakeTimers();
     vi.spyOn(console, "error").mockImplementation(() => {});
-    mocks.query.mockRejectedValue(new Error("offline"));
+    mocks.query.mockRejectedValueOnce(new Error("offline"));
     await render();
     await search("pack");
     expect(results()).toEqual(["note:a"]);
     expect(mocks.query).toHaveBeenCalledTimes(1);
+
+    mocks.query.mockResolvedValueOnce([
+      { id: "a", text: "Pack bags" },
+      { id: "b", text: "Eggs to pack" },
+    ]);
+    await act(async () => vi.advanceTimersByTimeAsync(30_000));
+    expect(results().sort()).toEqual(["note:a", "note:b"]);
+    expect(mocks.query).toHaveBeenCalledTimes(2);
   });
 });
 

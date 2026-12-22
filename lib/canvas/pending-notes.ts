@@ -7,10 +7,14 @@ export function sendNoteToCanvas(canvasId: string, noteId: string): void {
   for (const listener of listeners) listener();
 }
 
-export function takePendingNotes(canvasId: string): string[] {
+/** Takes the notes that are ready to add. The others stay pending. */
+export function takePendingNotes(canvasId: string, isReady: (noteId: string) => boolean) {
   const notes = pending.get(canvasId) ?? [];
-  pending.delete(canvasId);
-  return notes;
+  const ready = notes.filter(isReady);
+  const waiting = notes.filter((id) => !ready.includes(id));
+  if (waiting.length) pending.set(canvasId, waiting);
+  else pending.delete(canvasId);
+  return { ready, waiting };
 }
 
 export function onPendingNotes(listener: () => void): () => void {

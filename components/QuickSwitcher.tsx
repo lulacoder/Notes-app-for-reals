@@ -51,7 +51,7 @@ export function QuickSwitcher({
   preloadedTags,
 }: QuickSwitcherProps) {
   const notes = useSearchableNotes(preloadedNotes);
-  const { ready: noteTextReady } = useNoteText();
+  const { texts } = useNoteText();
   const canvases = usePreloadedAuthQuery(preloadedCanvases) ?? EMPTY;
   const tags = usePreloadedAuthQuery(preloadedTags) ?? EMPTY;
   const tagsById = useMemo(() => new Map(tags.map((tag) => [tag._id, tag.name])), [tags]);
@@ -103,15 +103,15 @@ export function QuickSwitcher({
         placeholder="Search notes, tags, and canvases"
         className="text-sm sm:text-base"
       />
-      {/* cmdk only scores new results, so start the list again if the text arrives mid-search. */}
-      <CommandList key={noteTextReady ? "text" : "previews"} className="max-h-[min(55vh,420px)] scroll-py-2 px-1 py-2">
+      <CommandList className="max-h-[min(55vh,420px)] scroll-py-2 px-1 py-2">
         <CommandEmpty className="px-6 py-12 text-muted-foreground">
           No results found. Try a different search.
         </CommandEmpty>
         <CommandGroup heading="Notes">
           {notes.map((note) => (
             <DocumentResult
-              key={note._id}
+              // cmdk only scores new results, so a note whose text changes mid-search needs a new key.
+              key={`${note._id}:${texts.get(note._id)?.updatedAt ?? `preview:${note.updatedAt}`}`}
               value={`note:${note._id}`}
               document={note}
               tags={tagNames(note.tagIds)}
