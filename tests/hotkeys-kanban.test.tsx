@@ -126,7 +126,7 @@ beforeEach(() => {
       disconnect() {}
     },
   );
-  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   window.history.replaceState(null, "", "/kanban?board=board-1");
   container = document.body.appendChild(document.createElement("div"));
   root = createRoot(container);

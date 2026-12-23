@@ -43,6 +43,17 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let root: Root;
 let container: HTMLDivElement;
 
+function stubScreen(mobile: boolean) {
+  // Matching every query on phones also turns on reduced motion, since jsdom can't animate.
+  vi.stubGlobal("matchMedia", () => ({ matches: mobile, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal(
+    "DOMMatrixReadOnly",
+    class {
+      m41 = 0;
+    },
+  );
+}
+
 function emptyQuery<Query extends FunctionReference<"query">>(reference: Query): Preloaded<Query> {
   return { __type: reference, _name: getFunctionName(reference), _argsJSON: "{}", _valueJSON: "[]" };
 }
@@ -126,6 +137,7 @@ beforeEach(() => {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
+  stubScreen(false);
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -179,6 +191,7 @@ describe("workspace creation entry points", () => {
   });
 
   it("cancels back to the mobile board drawer and closes both dialogs after creation", async () => {
+    stubScreen(true);
     await act(async () => root.render(<KanbanPage />));
     await act(async () => button(container, "Boards").click());
     const drawer = dialog();

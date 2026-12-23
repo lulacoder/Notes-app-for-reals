@@ -602,9 +602,9 @@
     pointer-events: none;
   }
 
-  /* The browser only scrolls these up and down, leaving sideways swipes to the drawer. Each vertical scroller resets touch-action, so it is repeated there. */
+  /* The browser only scrolls these up and down, leaving sideways swipes to the drawer. Each vertical scroller resets touch-action, so it is repeated there. Kanban columns are left out because the board scrolls sideways under them. */
   [data-sidebar-swipe],
-  [data-sidebar-swipe] :is(.overflow-y-auto, [data-slot="scroll-area-viewport"]) {
+  [data-sidebar-swipe] :is(.overflow-y-auto, [data-slot="scroll-area-viewport"]):not([data-kanban-column] *) {
     touch-action: pan-y pinch-zoom;
   }
 }

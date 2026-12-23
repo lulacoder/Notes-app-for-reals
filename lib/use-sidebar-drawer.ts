@@ -15,7 +15,8 @@ const SPRING_SPEED = 0.022; // Critically damped, about 300ms to settle.
 const FRAME = 1000 / 60;
 const LONG_PRESS = 400;
 
-const TEXT_FIELD = "input, textarea, select";
+// Fields select text, and kanban drag handles move tasks and columns.
+const OWNS_DRAG = "input, textarea, select, [data-rfd-drag-handle-draggable-id]";
 const OVERLAY = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]';
 
 interface Sample {
@@ -189,7 +190,7 @@ function createDrawer(drawer: HTMLElement, backdrop: HTMLElement, onOpenChange: 
   }
 
   function canStart(target: Element) {
-    if (target.closest(TEXT_FIELD)) return false;
+    if (target.closest(OWNS_DRAG)) return false;
     if (open) return drawer.contains(target) || target === backdrop;
     return !document.querySelector(OVERLAY) && !target.closest(".fixed.inset-0");
   }
