@@ -45,11 +45,18 @@ beforeEach(async () => {
   root = createRoot(container);
   await act(async () =>
     root.render(
-      <KanbanPageClient
-        preloadedBoards={"boards" as unknown as Preloaded<typeof api.kanban.listBoards>}
-        preloadedTags={"tags" as unknown as Preloaded<typeof api.tags.listTags>}
-        initialBoardData={{ boardId: BOARD._id, columns: [COLUMN], cards: [CARD] }}
-      />,
+      <div>
+        <header>
+          <button type="button">Account</button>
+        </header>
+        <main>
+          <KanbanPageClient
+            preloadedBoards={"boards" as unknown as Preloaded<typeof api.kanban.listBoards>}
+            preloadedTags={"tags" as unknown as Preloaded<typeof api.tags.listTags>}
+            initialBoardData={{ boardId: BOARD._id, columns: [COLUMN], cards: [CARD] }}
+          />
+        </main>
+      </div>,
     ),
   );
 });
@@ -94,4 +101,21 @@ it("opens the boards drawer with a swipe and closes it with a swipe back", async
 it.each(["Drag Write brief", "Reorder To do column"])("leaves the drawer closed when dragging %s", async (label) => {
   await swipe(find(`[aria-label="${label}"]`), 120);
   expect(find("[data-mobile-sidebar]").getAttribute("role")).toBeNull();
+});
+
+it("keeps focus out of the page behind the open drawer, then returns it", async () => {
+  const header = find("header");
+  const trigger = find('[aria-label="Choose boards"]');
+  trigger.focus();
+  await act(async () => trigger.click());
+  expect(document.activeElement).toBe(find("[data-mobile-sidebar]"));
+  expect(header.hasAttribute("inert")).toBe(true);
+  expect(trigger.closest("[inert]")).not.toBeNull();
+  // The drawer, its backdrop, and everything around them stay usable.
+  expect(find("[data-mobile-sidebar]").closest("[inert]")).toBeNull();
+  expect(find("[data-mobile-sidebar-backdrop]").closest("[inert]")).toBeNull();
+
+  await act(async () => find("[data-mobile-sidebar-backdrop]").click());
+  expect(header.hasAttribute("inert")).toBe(false);
+  expect(document.activeElement).toBe(trigger);
 });

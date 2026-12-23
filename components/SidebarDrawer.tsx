@@ -99,7 +99,21 @@ export function SidebarDrawer({
   );
 }
 
-/** Moves focus into the open drawer, and closes it from the keyboard or Android's Back button. */
+/** Makes the rest of the page inert, such as the header, so focus can't move behind the drawer. */
+function isolate(root: HTMLElement | null | undefined) {
+  const others: Element[] = [];
+  // Menus, dialogs and toasts sit directly in the body, so they keep working.
+  for (let element = root; element?.parentElement; element = element.parentElement) {
+    if (element.parentElement === document.body) break;
+    others.push(
+      ...[...element.parentElement.children].filter((other) => other !== element && !other.hasAttribute("inert")),
+    );
+  }
+  others.forEach((other) => other.setAttribute("inert", ""));
+  return () => others.forEach((other) => other.removeAttribute("inert"));
+}
+
+/** Keeps focus in the open drawer, and closes it from the keyboard or Android's Back button. */
 function DrawerKeyboard({ drawerRef, onClose }: { drawerRef: RefObject<HTMLDivElement | null>; onClose: () => void }) {
   const handleClose = useEffectEvent(onClose);
 
@@ -121,8 +135,11 @@ function DrawerKeyboard({ drawerRef, onClose }: { drawerRef: RefObject<HTMLDivEl
 
   useEffect(() => {
     const previous = document.activeElement;
+    const restore = isolate(drawerRef.current?.parentElement);
     drawerRef.current?.focus({ preventScroll: true });
     return () => {
+      // Focus can't return to an element that is still inert.
+      restore();
       if (!(previous instanceof HTMLElement)) return;
       // Going back to a text field would pop the phone's keyboard up again.
       const opensKeyboard =
