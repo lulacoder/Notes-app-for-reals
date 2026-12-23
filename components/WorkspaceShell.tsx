@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
-import { X } from "lucide-react";
 
 import { useMutation, useQuery, useConvexAuth } from "convex/react";
 import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
@@ -14,7 +13,7 @@ import { useWorkspaceNavigation } from "@/providers/workspace-navigation";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { Sidebar } from "@/components/Sidebar";
-import { Brand } from "@/components/marketing/Brand";
+import { SidebarDrawer } from "@/components/SidebarDrawer";
 import { MobileNav } from "@/components/MobileNav";
 import { appHotkeys } from "@/lib/hotkeys";
 import { cacheCatalog } from "@/lib/offline-notes";
@@ -22,16 +21,9 @@ import { useNotesData } from "@/providers/notes-provider";
 import { useNoteSummaries } from "@/lib/use-notes-queries";
 import { useCreateNote } from "@/lib/use-create-note";
 import { useNotesViewMode } from "@/lib/use-notes-view-mode";
-import { useSidebarDrawer } from "@/lib/use-sidebar-drawer";
 
 const QuickSwitcher = dynamic(() => import("@/components/QuickSwitcher").then((module) => module.QuickSwitcher));
 const EMPTY: never[] = [];
-
-declare global {
-  interface Window {
-    CloseWatcher?: new () => { onclose: (() => void) | null; destroy: () => void };
-  }
-}
 
 interface WorkspaceShellProps {
   children: ReactNode;
@@ -72,43 +64,6 @@ function WorkspaceShellContent({ children, owner }: WorkspaceShellProps) {
   const showSidebarMobile = sidebarPath === pathname;
   // The canvas editor needs every swipe for drawing.
   const swipeable = pathname.startsWith("/notes") || pathname === "/canvas";
-  const { drawerRef, backdropRef, isMobile } = useSidebarDrawer({
-    open: showSidebarMobile,
-    swipeable,
-    onOpenChange: (open) => setSidebarPath(open ? pathname : null),
-  });
-  const drawerOpen = isMobile && showSidebarMobile;
-
-  // Targeted at the drawer, which holds focus while open, so Escape isn't left to its dialog role.
-  useHotkey("Escape", () => setSidebarPath(null), {
-    enabled: drawerOpen,
-    target: drawerRef,
-    // Menus opened from the drawer handle their own Escape.
-    ignoreDefaultPrevented: true,
-    meta: { name: "Close sidebar" },
-  });
-
-  useEffect(() => {
-    if (!drawerOpen || !window.CloseWatcher) return;
-    // Lets Android's Back button, or a swipe in from the edge, close the drawer instead of leaving the page.
-    const watcher = new window.CloseWatcher();
-    watcher.onclose = () => setSidebarPath(null);
-    return () => watcher.destroy();
-  }, [drawerOpen]);
-
-  useEffect(() => {
-    if (!drawerOpen) return;
-    const previous = document.activeElement;
-    drawerRef.current?.focus({ preventScroll: true });
-    return () => {
-      if (!(previous instanceof HTMLElement)) return;
-      // Going back to a text field would pop the phone's keyboard up again.
-      const opensKeyboard =
-        window.matchMedia("(pointer: coarse)").matches &&
-        (previous.isContentEditable || previous.matches("input, textarea"));
-      if (!opensKeyboard) previous.focus({ preventScroll: true });
-    };
-  }, [drawerOpen, drawerRef]);
 
   const selectedNoteId =
     pathname === "/notes" && viewMode === "list"
@@ -153,55 +108,27 @@ function WorkspaceShellContent({ children, owner }: WorkspaceShellProps) {
   );
 
   return (
-    <div
-      data-sidebar-swipe={swipeable || undefined}
-      className="flex flex-1 min-w-0 min-h-0 overflow-hidden relative h-full"
-    >
-      <div
-        ref={drawerRef}
-        data-mobile-sidebar
-        tabIndex={-1}
-        inert={isMobile && !drawerOpen}
-        role={drawerOpen ? "dialog" : undefined}
-        aria-modal={drawerOpen || undefined}
-        aria-label={drawerOpen ? "Sidebar" : undefined}
-        className="mobile-sidebar fixed inset-y-0 left-0 z-40 flex w-[min(20rem,86vw)] shrink-0 flex-col rounded-r-2xl bg-sidebar pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-[4px_0_24px_rgb(0_0_0/0.16)] outline-none focus-visible:ring-0! md:relative md:z-30 md:h-full md:min-h-0 md:w-auto md:rounded-none md:p-0 md:shadow-none"
+    <>
+      <SidebarDrawer
+        open={showSidebarMobile}
+        onOpenChange={(open) => setSidebarPath(open ? pathname : null)}
+        swipeable={swipeable}
+        label="Sidebar"
+        sidebar={
+          <Sidebar
+            {...data}
+            selectedNoteId={selectedNoteId}
+            selectedCanvasId={selectedCanvasId}
+            onSelectNote={selectNote}
+            onCreateNote={() => void createNote()}
+            creatingNote={creatingNote}
+            onNavigate={closePanels}
+            onOpenTrash={openTrash}
+            viewMode={viewMode}
+            onViewModeChange={changeViewMode}
+          />
+        }
       >
-        <div className="flex h-14 shrink-0 items-center justify-between pl-4 pr-2 md:hidden">
-          <Brand />
-          <button
-            type="button"
-            aria-label="Close sidebar"
-            onClick={closePanels}
-            className="flex size-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent"
-          >
-            <X className="size-5" />
-          </button>
-        </div>
-        <Sidebar
-          {...data}
-          selectedNoteId={selectedNoteId}
-          selectedCanvasId={selectedCanvasId}
-          onSelectNote={selectNote}
-          onCreateNote={() => void createNote()}
-          creatingNote={creatingNote}
-          onNavigate={closePanels}
-          onOpenTrash={openTrash}
-          viewMode={viewMode}
-          onViewModeChange={changeViewMode}
-        />
-      </div>
-      <button
-        ref={backdropRef}
-        type="button"
-        aria-label="Close sidebar"
-        aria-hidden={!drawerOpen}
-        tabIndex={-1}
-        data-mobile-sidebar-backdrop
-        className="mobile-sidebar-backdrop fixed inset-0 z-30 bg-black/50 md:hidden"
-        onClick={closePanels}
-      />
-      <div inert={drawerOpen} className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
         {children}
         {pathname.startsWith("/notes") && (
           <MobileNav
@@ -216,7 +143,7 @@ function WorkspaceShellContent({ children, owner }: WorkspaceShellProps) {
             }}
           />
         )}
-      </div>
+      </SidebarDrawer>
       <QuickSwitcher
         open={showQuickSwitcher}
         onOpenChange={setShowQuickSwitcher}
@@ -227,6 +154,6 @@ function WorkspaceShellContent({ children, owner }: WorkspaceShellProps) {
         preloadedCanvases={data.preloadedCanvases}
         preloadedTags={data.preloadedTags}
       />
-    </div>
+    </>
   );
 }

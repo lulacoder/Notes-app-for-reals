@@ -52,8 +52,8 @@ export function BoardSidebar({
   }
   const filtered = boards.filter((board) => board.title.toLowerCase().includes(query.trim().toLowerCase()));
   return (
-    <aside className={cn("flex h-full min-h-0 w-full flex-col bg-sidebar md:w-[260px]", styles.surface)}>
-      <div className="space-y-2 border-b px-4 pb-4 pt-[max(0.5rem,env(safe-area-inset-top))] md:space-y-4 md:pt-4">
+    <aside className={cn("flex min-h-0 w-full flex-1 flex-col bg-sidebar md:h-full md:w-[260px]", styles.surface)}>
+      <div className="space-y-2 border-b px-4 pb-4 md:space-y-4 md:pt-4">
         <Link
           href="/notes"
           className="inline-flex min-h-10 items-center gap-2 text-sm text-muted-foreground hover:text-foreground md:min-h-0 md:text-xs"
@@ -132,7 +132,7 @@ export function BoardSidebar({
           </p>
         )}
       </div>
-      <div className="space-y-2 border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="space-y-2 border-t p-3">
         <CreateWorkspaceDialog kind="board" onCreate={onCreateBoard}>
           <Button ref={newBoardButtonRef} className="h-10 w-full md:h-9">
             <Plus size={15} />

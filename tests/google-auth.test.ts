@@ -64,9 +64,9 @@ async function authFixture(emailVerified: boolean, googleEmail = "writer@example
   vi.stubEnv("GOOGLE_CLIENT_ID", "test-client-id");
   vi.stubEnv("GOOGLE_CLIENT_SECRET", "test-client-secret");
   const t = setup();
-  const options = await t.run(async (ctx) => {
-    const { baseURL, emailAndPassword, socialProviders, account, session } = createAuthOptions(ctx);
-    return { baseURL, emailAndPassword, socialProviders, account, session };
+  // Convex can only return plain data, and these options include the password functions.
+  const options = await new Promise<ReturnType<typeof createAuthOptions>>((resolve, reject) => {
+    t.run(async (ctx) => resolve(createAuthOptions(ctx))).catch(reject);
   });
   const auth = betterAuth({
     ...options,

@@ -17,6 +17,7 @@ import type * as lib_activeIdentity from "../lib/activeIdentity.js";
 import type * as lib_authRecords from "../lib/authRecords.js";
 import type * as lib_fileReferences from "../lib/fileReferences.js";
 import type * as lib_noteSummaries from "../lib/noteSummaries.js";
+import type * as lib_passwords from "../lib/passwords.js";
 import type * as lib_uploadCleanup from "../lib/uploadCleanup.js";
 import type * as lib_versionRetention from "../lib/versionRetention.js";
 import type * as noteSummaries from "../noteSummaries.js";
@@ -42,6 +43,7 @@ declare const fullApi: ApiFromModules<{
   "lib/authRecords": typeof lib_authRecords;
   "lib/fileReferences": typeof lib_fileReferences;
   "lib/noteSummaries": typeof lib_noteSummaries;
+  "lib/passwords": typeof lib_passwords;
   "lib/uploadCleanup": typeof lib_uploadCleanup;
   "lib/versionRetention": typeof lib_versionRetention;
   noteSummaries: typeof noteSummaries;

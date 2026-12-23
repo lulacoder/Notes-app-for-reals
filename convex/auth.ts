@@ -9,6 +9,7 @@ import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { admin } from "better-auth/plugins";
 import authConfig from "./auth.config";
 import authSchema from "./betterAuth/schema";
+import { hashPassword, verifyPassword } from "./lib/passwords";
 
 // The checked-in generated server does not export env yet. Keep this access until
 // codegen can be upgraded with declared variables and both deployments reviewed.
@@ -23,6 +24,7 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: false,
+      password: { hash: hashPassword, verify: verifyPassword },
     },
     socialProviders:
       GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET
