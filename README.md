@@ -96,7 +96,7 @@ The assistant answers questions from the user's own notes, boards, and canvases.
 | `AI_FREE_QUESTIONS_PER_MONTH` | Free questions per person each month. Defaults to 30. |
 | `AI_MONTHLY_BUDGET_USD` | Free questions pause for everyone once they have cost about this much in a month. Defaults to 10. |
 
-With neither of the first two set, the assistant is hidden. The budget is an estimate, so also set a spend limit in the Claude Console.
+With neither of the first two set, the assistant is hidden. Each free question holds $0.06 of the budget while it is answered, then counts what it really cost. Costs come from the prices in `convex/lib/aiModels.ts`, so also set a spend limit in the Claude Console.
 
 Release the Convex backend before the Vercel frontend. The dashboard asks the backend whether the assistant is available, so the new frontend fails against a backend without it.
 

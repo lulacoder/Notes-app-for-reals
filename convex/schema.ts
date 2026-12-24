@@ -215,6 +215,8 @@ export default defineSchema({
     // Set while an answer is being written.
     runStartedAt: v.optional(v.number()),
     runOrder: v.optional(v.number()),
+    // Ends the run if the answer never does.
+    runExpiryId: v.optional(v.id("_scheduled_functions")),
     // Why the last answer failed.
     error: v.optional(aiError),
   })

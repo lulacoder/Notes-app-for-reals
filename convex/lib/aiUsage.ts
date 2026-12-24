@@ -4,8 +4,14 @@ import { aiSettings } from "./aiSettings";
 
 const APP = "app";
 
+// The most one request to the model can cost, given the limits on what an answer reads and
+// writes in convex/aiGenerate.ts.
+export const MAX_STEP_MICROS = 15_000;
+// Once an answer has cost this much, its next request has to be the last.
+export const WRAP_UP_MICROS = 30_000;
 // Held against the app's budget while an answer is written, then replaced by its real cost.
-export const RESERVED_MICROS = 10_000;
+// Covers the most an answer can cost: up to the point above, the request that passes it, and the last.
+export const RESERVED_MICROS = WRAP_UP_MICROS + 2 * MAX_STEP_MICROS;
 
 export function currentMonth(): string {
   return new Date().toISOString().slice(0, 7);
@@ -16,23 +22,6 @@ function findUsage(ctx: QueryCtx | MutationCtx, scope: string, month: string) {
     .query("aiUsage")
     .withIndex("by_scope_month", (q) => q.eq("scope", scope).eq("month", month))
     .unique();
-}
-
-async function addUsage(ctx: MutationCtx, scope: string, month: string, questions: number, costMicros: number) {
-  const usage = await findUsage(ctx, scope, month);
-  if (!usage) {
-    await ctx.db.insert("aiUsage", {
-      scope,
-      month,
-      questions: Math.max(0, questions),
-      costMicros: Math.max(0, costMicros),
-    });
-    return;
-  }
-  await ctx.db.patch("aiUsage", usage._id, {
-    questions: Math.max(0, usage.questions + questions),
-    costMicros: Math.max(0, usage.costMicros + costMicros),
-  });
 }
 
 export async function freeAllowance(ctx: QueryCtx | MutationCtx, userId: string) {
@@ -55,8 +44,17 @@ export async function reserveFreeQuestion(ctx: MutationCtx, userId: string): Pro
   if (allowance.remaining === 0) throw new ConvexError("AI_LIMIT_REACHED");
   if (allowance.paused) throw new ConvexError("AI_BUDGET_REACHED");
   const month = currentMonth();
-  await addUsage(ctx, userId, month, 1, RESERVED_MICROS);
-  await addUsage(ctx, APP, month, 1, RESERVED_MICROS);
+  for (const scope of [userId, APP]) {
+    const usage = await findUsage(ctx, scope, month);
+    if (usage) {
+      await ctx.db.patch("aiUsage", usage._id, {
+        questions: usage.questions + 1,
+        costMicros: usage.costMicros + RESERVED_MICROS,
+      });
+    } else {
+      await ctx.db.insert("aiUsage", { scope, month, questions: 1, costMicros: RESERVED_MICROS });
+    }
+  }
   return month;
 }
 
@@ -66,7 +64,13 @@ export async function settleFreeQuestion(
   userId: string,
   { month, costMicros, refund }: { month: string; costMicros: number; refund: boolean },
 ): Promise<void> {
-  const questions = refund ? -1 : 0;
-  await addUsage(ctx, userId, month, questions, costMicros - RESERVED_MICROS);
-  await addUsage(ctx, APP, month, questions, costMicros - RESERVED_MICROS);
+  for (const scope of [userId, APP]) {
+    const usage = await findUsage(ctx, scope, month);
+    // An account deleted while its answer was written has no usage to settle.
+    if (!usage) continue;
+    await ctx.db.patch("aiUsage", usage._id, {
+      questions: Math.max(0, usage.questions - (refund ? 1 : 0)),
+      costMicros: Math.max(0, usage.costMicros + costMicros - RESERVED_MICROS),
+    });
+  }
 }

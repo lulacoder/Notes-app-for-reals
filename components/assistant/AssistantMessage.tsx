@@ -84,6 +84,7 @@ const LOOKUPS: Record<string, { icon: LucideIcon; label: string; unnamed?: strin
   "tool-list_boards_and_canvases": { icon: List, label: "Looked through your boards and canvases" },
   "tool-read_note": { icon: FileText, label: "Read", unnamed: "a note" },
   "tool-read_board": { icon: LayoutDashboard, label: "Read", unnamed: "a board" },
+  "tool-read_card": { icon: LayoutDashboard, label: "Read", unnamed: "a card" },
   "tool-read_canvas": { icon: Layers, label: "Read", unnamed: "a canvas" },
 };
 

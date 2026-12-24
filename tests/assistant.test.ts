@@ -1,5 +1,5 @@
 import { mockModel } from "@convex-dev/agent";
-import type { LanguageModelV4Content } from "@ai-sdk/provider";
+import type { LanguageModelV4Content, LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { APICallError } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, components, internal } from "../convex/_generated/api";
@@ -8,7 +8,7 @@ import { describeError } from "../convex/aiGenerate";
 import { snippet } from "../convex/aiTools";
 import { decryptKey, encryptKey } from "../convex/lib/aiKeyCipher";
 import { stepCostMicros } from "../convex/lib/aiModels";
-import { RESERVED_MICROS } from "../convex/lib/aiUsage";
+import { MAX_STEP_MICROS, RESERVED_MICROS } from "../convex/lib/aiUsage";
 import { htmlToLines } from "../lib/html-utils";
 import { account, setup } from "./convex";
 
@@ -52,6 +52,11 @@ async function ask(t: Test, client: Client, question = "What did I write?", thre
   const sent = await client.mutation(api.ai.send, { question, threadId, today: TODAY });
   await settle(t);
   return sent.threadId;
+}
+
+async function saveKey(client: Client) {
+  vi.stubGlobal("fetch", async () => new Response("{}"));
+  await client.action(api.ai.saveKey, { provider: "google", apiKey: USER_KEY });
 }
 
 async function messages(client: Client, threadId: string) {
@@ -112,6 +117,7 @@ describe("asking the assistant", () => {
       "list_notes",
       "read_board",
       "read_canvas",
+      "read_card",
       "read_note",
       "search_notes",
     ]);
@@ -238,7 +244,7 @@ describe("free allowance", () => {
   });
 
   it("charges the real cost, and pauses for everyone once the app's budget is spent", async () => {
-    vi.stubEnv("AI_MONTHLY_BUDGET_USD", "0.02");
+    vi.stubEnv("AI_MONTHLY_BUDGET_USD", "0.07");
     const t = setup();
     const { client } = await account(t, "user");
     const other = (await account(t, "user")).client;
@@ -248,7 +254,7 @@ describe("free allowance", () => {
 
     await t.run(async (ctx) => {
       const usage = (await ctx.db.query("aiUsage").collect()).find((item) => item.scope === "app");
-      if (usage) await ctx.db.patch("aiUsage", usage._id, { costMicros: 19_000 });
+      if (usage) await ctx.db.patch("aiUsage", usage._id, { costMicros: 11_000 });
     });
     expect((await other.query(api.ai.status))?.free?.paused).toBe(true);
     await expect(other.mutation(api.ai.send, { question: "Hi", today: TODAY })).rejects.toThrow("AI_BUDGET_REACHED");
@@ -292,10 +298,55 @@ describe("free allowance", () => {
     ({ threadId } = await client.mutation(api.ai.send, { question: "Long one", today: TODAY }));
     await settle(t);
     expect((await client.query(api.ai.status))?.free?.remaining).toBe(29);
-    expect((await appUsage(t))?.costMicros).toBe(RESERVED_MICROS);
+    expect((await appUsage(t))?.costMicros).toBe(MAX_STEP_MICROS);
     expect(await client.query(api.ai.listChats)).toEqual([
       expect.objectContaining({ threadId, running: false, error: null }),
     ]);
+  });
+
+  it("wraps up an expensive answer before it costs more than was held for it", async () => {
+    const t = setup();
+    const { client } = await account(t, "user");
+    const choices: unknown[] = [];
+    const base = mockModel({
+      contentSteps: [...Array.from({ length: 5 }, () => [call("list_notes", {})]), [text("Done")]],
+    });
+    provider.model = mockModel({
+      doStream: async (options) => {
+        choices.push(options.toolChoice?.type);
+        const result = await base.doStream(options);
+        const expensive = new TransformStream<LanguageModelV4StreamPart, LanguageModelV4StreamPart>({
+          transform(part, controller) {
+            const usage = {
+              inputTokens: { total: 60_000, noCache: 60_000, cacheRead: 0, cacheWrite: 0 },
+              outputTokens: { total: 8000, text: 10, reasoning: 7990 },
+            };
+            controller.enqueue(part.type === "finish" ? { ...part, usage } : part);
+          },
+        });
+        return { ...result, stream: result.stream.pipeThrough(expensive) };
+      },
+    });
+    await ask(t, client);
+    // Each request costs $0.01, so the fourth starts at the point where it has to be the last.
+    expect(choices.slice(0, 4)).toEqual(["auto", "auto", "auto", "none"]);
+    expect(stepCostMicros({ inputTokens: 100_000, outputTokens: 8000 })).toBeLessThanOrEqual(MAX_STEP_MICROS);
+    expect(RESERVED_MICROS).toBeGreaterThanOrEqual((await appUsage(t))?.costMicros ?? Infinity);
+  });
+
+  it("limits how much one answer reads", async () => {
+    const t = setup();
+    const { client } = await account(t, "user");
+    const id = await client.mutation(api.notes.createNote, { content: `<p>${"long text ".repeat(10_000)}</p>` });
+    const reads = [0, 1, 2, 3].map((index) => ({
+      ...call("read_note", { id, offset: index * 24_000 }),
+      toolCallId: `read-${index}`,
+    }));
+    const model = say(reads, [text("Done")]);
+    await ask(t, client);
+    const results = JSON.stringify(model.doStreamCalls[1].prompt);
+    expect(results.length).toBeLessThan(64_000);
+    expect(results).toContain("Nothing more can be read for this answer");
   });
 
   it("is off until the app has a key", async () => {
@@ -307,7 +358,125 @@ describe("free allowance", () => {
   });
 });
 
+describe("an answer that is no longer wanted", () => {
+  it("never reaches the provider when stopped before it starts, and costs nothing", async () => {
+    const t = setup();
+    const { client } = await account(t, "user");
+    await saveKey(client);
+    const decrypt = crypto.subtle.decrypt.bind(crypto.subtle);
+    let threadId = "";
+    // The answer has already been found to be wanted when the key is decrypted.
+    vi.spyOn(crypto.subtle, "decrypt").mockImplementationOnce(async (...args) => {
+      await client.mutation(api.ai.stop, { threadId });
+      return decrypt(...args);
+    });
+    const model = say([text("Too late")]);
+    ({ threadId } = await client.mutation(api.ai.send, { question: "Stop me", today: TODAY }));
+    await settle(t);
+    expect(model.doStreamCalls).toHaveLength(0);
+    expect(JSON.stringify(await messages(client, threadId))).not.toContain("Too late");
+    expect(await client.query(api.ai.listChats)).toEqual([expect.objectContaining({ running: false, error: null })]);
+  });
+
+  it("never reaches the provider for an account banned or a conversation deleted meanwhile", async () => {
+    const t = setup();
+    const { client, user } = await account(t, "user");
+    const model = say([text("Too late")]);
+    const { threadId } = await client.mutation(api.ai.send, { question: "Hi", today: TODAY });
+    await client.mutation(api.ai.deleteChat, { threadId });
+    await settle(t);
+    await client.mutation(api.ai.send, { question: "Hi", today: TODAY });
+    await t.mutation(components.betterAuth.adapter.updateOne, {
+      input: { model: "user", where: [{ field: "_id", value: user._id }], update: { banned: true } },
+    });
+    await settle(t);
+    expect(model.doStreamCalls).toHaveLength(0);
+    expect(await appUsage(t)).toMatchObject({ questions: 0, costMicros: 0 });
+  });
+
+  it("stops between lookups when the account is banned", async () => {
+    const t = setup();
+    const { client, user } = await account(t, "user");
+    const base = mockModel({ contentSteps: [[call("list_notes", {})], [text("Too late")]] });
+    let requests = 0;
+    provider.model = mockModel({
+      doStream: async (options) => {
+        requests++;
+        await t.mutation(components.betterAuth.adapter.updateOne, {
+          input: { model: "user", where: [{ field: "_id", value: user._id }], update: { banned: true } },
+        });
+        return base.doStream(options);
+      },
+    });
+    await ask(t, client);
+    expect(requests).toBe(1);
+  });
+
+  it("is ended when it died without saying so", async () => {
+    const t = setup();
+    const { client } = await account(t, "user");
+    const { threadId } = await client.mutation(api.ai.send, { question: "Hi", today: TODAY });
+    const run = await t.run(async (ctx) => {
+      for (const job of await ctx.db.system.query("_scheduled_functions").collect()) {
+        if (job.name.includes("answer")) await ctx.scheduler.cancel(job._id);
+      }
+      return (await ctx.db.query("aiChats").first())?.runStartedAt;
+    });
+    await t.mutation(internal.ai.expireRun, { threadId, runStartedAt: (run ?? 0) - 1 });
+    expect(await client.query(api.ai.listChats)).toEqual([expect.objectContaining({ running: true })]);
+    await t.mutation(internal.ai.expireRun, { threadId, runStartedAt: run ?? 0 });
+    expect(await client.query(api.ai.listChats)).toEqual([
+      expect.objectContaining({ running: false, error: "failed" }),
+    ]);
+  });
+
+  it("leaves nothing behind when the account is deleted while it is written", async () => {
+    const t = setup();
+    const admin = (await account(t, "admin")).client;
+    const { client, user } = await account(t, "user");
+    const base = mockModel({ content: [text("Hello")] });
+    provider.model = mockModel({
+      doStream: async (options) => {
+        await admin.mutation(api.admin.deleteUser, { userId: user._id });
+        return base.doStream(options);
+      },
+    });
+    await ask(t, client);
+    const usage = await t.run((ctx) => ctx.db.query("aiUsage").collect());
+    expect(usage.map((row) => row.scope)).toEqual(["app"]);
+    expect(usage[0].costMicros).toBeLessThan(RESERVED_MICROS);
+  });
+});
+
+it("never logs what was sent to the provider", async () => {
+  const t = setup();
+  const { client } = await account(t, "user");
+  const failure = new APICallError({
+    message: "Rejected",
+    url: "https://example.com",
+    requestBodyValues: { messages: [{ content: "PRIVATE NOTE" }] },
+    statusCode: 400,
+    isRetryable: false,
+  });
+  provider.model = mockModel({ doStream: async () => Promise.reject(failure) });
+  await ask(t, client);
+  const logged = vi.mocked(console.error).mock.calls.flat();
+  expect(logged).toEqual(["Assistant answer failed: failed, AI_APICallError, status 400"]);
+});
+
 describe("the user's own key", () => {
+  it("isn't saved when the account is deleted while the provider checks it", async () => {
+    const t = setup();
+    const admin = (await account(t, "admin")).client;
+    const { client, user } = await account(t, "user");
+    vi.stubGlobal("fetch", async () => {
+      await admin.mutation(api.admin.deleteUser, { userId: user._id });
+      return new Response("{}");
+    });
+    await expect(client.action(api.ai.saveKey, { provider: "google", apiKey: USER_KEY })).rejects.toThrow();
+    expect(await t.run((ctx) => ctx.db.query("aiKeys").collect())).toEqual([]);
+  });
+
   it("is checked, stored encrypted, used instead of the allowance, and removable", async () => {
     const t = setup();
     const { client } = await account(t, "user");
@@ -381,6 +550,65 @@ describe("what the assistant reads", () => {
     expect(await t.query(internal.aiTools.readCanvas, { userId, id: canvasId })).toMatchObject({
       text: "- Buy stamps",
     });
+  });
+
+  it("shortens a long card description on its board, and reads all of it from the card", async () => {
+    const t = setup();
+    const { client, user } = await account(t, "user");
+    const other = (await account(t, "user")).user;
+    const boardId = await client.mutation(api.kanban.createBoard, { title: "Launch" });
+    const [column] = await client.query(api.kanban.listColumns, { boardId });
+    const id: Id<"kanbanCards"> = await client.mutation(api.kanban.createCard, {
+      boardId,
+      columnId: column._id,
+      title: "Details",
+      description: `<p>${"a".repeat(400)} The deadline is firm</p>`,
+    });
+    const board = JSON.stringify(await t.query(internal.aiTools.readBoard, { userId: user._id, id: boardId }));
+    expect(board).toContain("aaa…");
+    expect(board).not.toContain("deadline");
+    const read = (userId: string) => t.query(internal.aiTools.readCard, { userId, id });
+    expect(await read(user._id)).toMatchObject({ board: "Launch", text: expect.stringContaining("deadline is firm") });
+    expect(await read(other._id)).toHaveProperty("error");
+    await client.mutation(api.kanban.softDeleteBoard, { id: boardId });
+    expect(await read(user._id)).toHaveProperty("error");
+  });
+
+  it("reads a board of long cards in parts, and stops listing very large canvases", async () => {
+    const t = setup();
+    const { client, user } = await account(t, "user");
+    const userId = user._id;
+    const boardId = await client.mutation(api.kanban.createBoard, { title: "Big" });
+    const [column] = await client.query(api.kanban.listColumns, { boardId });
+    await t.run(async (ctx) => {
+      const base = { userId, createdAt: 1, updatedAt: 1 };
+      for (let order = 0; order < 100; order++) {
+        const card = { boardId, columnId: column._id, title: `Card ${order}`, description: "b".repeat(1000), order };
+        await ctx.db.insert("kanbanCards", { ...base, ...card });
+      }
+      for (let index = 0; index < 8; index++) {
+        await ctx.db.insert("canvases", { ...base, title: `Canvas ${index}`, content: "c".repeat(900_000) });
+      }
+    });
+    let read = "";
+    let offset: number | undefined = 0;
+    while (offset !== undefined) {
+      const part: { error: string } | { text: string; nextOffset?: number } = await t.query(
+        internal.aiTools.readBoard,
+        {
+          userId,
+          id: boardId,
+          offset,
+        },
+      );
+      if ("error" in part) throw new Error(part.error);
+      read += part.text;
+      offset = part.nextOffset;
+    }
+    expect([...read.matchAll(/- Card (\d+)/g)].map((match) => Number(match[1]))).toEqual([...Array(100).keys()]);
+    const listed = await t.query(internal.aiTools.listBoardsAndCanvases, { userId });
+    expect(listed.canvases).toHaveLength(5);
+    expect(listed).toHaveProperty("note");
   });
 
   it("reads a long note in parts", async () => {

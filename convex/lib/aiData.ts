@@ -7,7 +7,10 @@ export async function removeUserAiData(ctx: MutationCtx, userId: string): Promis
     .query("aiChats")
     .withIndex("by_user_updated", (q) => q.eq("userId", userId))
     .collect();
-  for (const chat of chats) await ctx.db.delete("aiChats", chat._id);
+  for (const chat of chats) {
+    if (chat.runExpiryId) await ctx.scheduler.cancel(chat.runExpiryId);
+    await ctx.db.delete("aiChats", chat._id);
+  }
   const keys = await ctx.db
     .query("aiKeys")
     .withIndex("by_user", (q) => q.eq("userId", userId))

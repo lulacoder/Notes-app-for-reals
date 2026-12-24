@@ -12,16 +12,16 @@ import {
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
-import { getActiveIdentity } from "./lib/activeIdentity";
+import { getActiveIdentity, isActiveUser } from "./lib/activeIdentity";
 import { encryptKey } from "./lib/aiKeyCipher";
-import { AI_MODELS, aiError, aiProvider, type AiProvider } from "./lib/aiModels";
+import { AI_MODELS, aiError, aiProvider, type AiError, type AiProvider } from "./lib/aiModels";
 import { aiSettings } from "./lib/aiSettings";
 import { freeAllowance, reserveFreeQuestion, settleFreeQuestion } from "./lib/aiUsage";
 
 const MAX_QUESTION_LENGTH = 4000;
 const TITLE_LENGTH = 60;
 const LISTED_CHATS = 30;
-// An answer stops by itself well before this, so an older run has died and no longer blocks.
+// An answer stops by itself well before this, so a run this old has died.
 const RUN_EXPIRY = 5 * 60 * 1000;
 
 async function requireUserId(ctx: QueryCtx | MutationCtx): Promise<string> {
@@ -127,10 +127,6 @@ export const send = mutation({
     const title = question.replace(/\s+/g, " ").slice(0, TITLE_LENGTH);
     const threadId = chat?.threadId ?? (await createThread(ctx, components.agent, { userId, title }));
     const { messageId, message } = await saveMessage(ctx, components.agent, { threadId, userId, prompt: question });
-    const run = { updatedAt: now, runStartedAt: now, runOrder: message.order, error: undefined };
-    if (chat) await ctx.db.patch("aiChats", chat._id, run);
-    else await ctx.db.insert("aiChats", { userId, threadId, title, ...run });
-
     await ctx.scheduler.runAfter(0, internal.aiGenerate.answer, {
       userId,
       threadId,
@@ -140,6 +136,13 @@ export const send = mutation({
       openId: args.openId,
       today: args.today.slice(0, 60),
     });
+    const runExpiryId = await ctx.scheduler.runAfter(RUN_EXPIRY, internal.ai.expireRun, {
+      threadId,
+      runStartedAt: now,
+    });
+    const run = { updatedAt: now, runStartedAt: now, runOrder: message.order, runExpiryId, error: undefined };
+    if (chat) await ctx.db.patch("aiChats", chat._id, run);
+    else await ctx.db.insert("aiChats", { userId, threadId, title, ...run });
     return { threadId };
   },
 });
@@ -153,13 +156,31 @@ export const stop = mutation({
   },
 });
 
-async function stopRun(ctx: MutationCtx, chat: Doc<"aiChats">) {
+async function clearRun(ctx: MutationCtx, chat: Doc<"aiChats">, error?: AiError) {
+  if (chat.runExpiryId) await ctx.scheduler.cancel(chat.runExpiryId);
+  const run = { runStartedAt: undefined, runOrder: undefined, runExpiryId: undefined };
+  await ctx.db.patch("aiChats", chat._id, { ...run, error });
+}
+
+async function stopRun(ctx: MutationCtx, chat: Doc<"aiChats">, error?: AiError) {
   if (chat.runStartedAt === undefined) return;
   if (chat.runOrder !== undefined) {
     await abortStream(ctx, components.agent, { threadId: chat.threadId, order: chat.runOrder, reason: "Stopped" });
   }
-  await ctx.db.patch("aiChats", chat._id, { runStartedAt: undefined, runOrder: undefined });
+  await clearRun(ctx, chat, error);
 }
+
+/** Ends a run whose answer died without saying so. What was held for its cost stays charged. */
+export const expireRun = internalMutation({
+  args: { threadId: v.string(), runStartedAt: v.number() },
+  handler: async (ctx, { threadId, runStartedAt }) => {
+    const chat = await ctx.db
+      .query("aiChats")
+      .withIndex("by_thread", (q) => q.eq("threadId", threadId))
+      .unique();
+    if (chat?.runStartedAt === runStartedAt) await stopRun(ctx, chat, "failed");
+  },
+});
 
 export const deleteChat = mutation({
   args: { threadId: v.string() },
@@ -237,6 +258,8 @@ export const storeKey = internalMutation({
     iv: v.bytes(),
   },
   handler: async (ctx, args) => {
+    // The account may have been closed while the provider checked the key.
+    if ((await getActiveIdentity(ctx))?.subject !== args.userId) throw new Error("Not authenticated");
     const saved = await findKey(ctx, args.userId);
     const key = { ...args, createdAt: Date.now() };
     if (saved) await ctx.db.replace("aiKeys", saved._id, key);
@@ -246,12 +269,13 @@ export const storeKey = internalMutation({
 
 // ─── CALLED WHILE ANSWERING ──────────────────────────────────────────────────
 
-/** The user's encrypted key, and whether the answer is still wanted. */
+/** The user's encrypted key, and whether the answer is still wanted and the account still allowed one. */
 export const getRun = internalQuery({
   args: { userId: v.string(), threadId: v.string(), runStartedAt: v.number() },
   handler: async (ctx, { userId, threadId, runStartedAt }) => {
     const chat = await findChat(ctx, userId, threadId);
-    return { active: chat?.runStartedAt === runStartedAt, key: await findKey(ctx, userId) };
+    const active = chat?.runStartedAt === runStartedAt && (await isActiveUser(ctx, userId));
+    return { active, key: active ? await findKey(ctx, userId) : null };
   },
 });
 
@@ -267,7 +291,7 @@ export const finishRun = internalMutation({
     const chat = await findChat(ctx, userId, threadId);
     // Stopping clears the run, and the next question starts another.
     if (chat?.runStartedAt === runStartedAt) {
-      await ctx.db.patch("aiChats", chat._id, { runStartedAt: undefined, runOrder: undefined, error });
+      await clearRun(ctx, chat, error);
     }
     if (free) await settleFreeQuestion(ctx, userId, free);
   },
