@@ -22,11 +22,19 @@ interface StepUsage {
   outputTokens?: number;
 }
 
+// Prices of the free allowance's model (claude-haiku-5-5), in dollars per million tokens, which is
+// also millionths of a dollar per token. Longer prompts cost more. Cached input counts at full price.
 const LONG_PROMPT_TOKENS = 100_000;
+const PRICE = { input: 0.1, output: 0.5 };
+const LONG_PROMPT_PRICE = { input: 0.5, output: 2.5 };
 
-/** Price of one request to the free allowance's model (claude-haiku-5-5), in millionths of a US dollar. */
+/** What one request to the free allowance's model costs, in millionths of a US dollar. */
 export function stepCostMicros({ inputTokens = 0, outputTokens = 0 }: StepUsage): number {
-  // Dollars per million tokens. Longer prompts cost more. Cached input is counted at full price.
-  const [input, output] = inputTokens > LONG_PROMPT_TOKENS ? [0.5, 2.5] : [0.1, 0.5];
-  return Math.ceil(inputTokens * input + outputTokens * output);
+  const price = inputTokens > LONG_PROMPT_TOKENS ? LONG_PROMPT_PRICE : PRICE;
+  return Math.ceil(inputTokens * price.input + outputTokens * price.output);
+}
+
+/** The largest prompt a request can have for this cost, without becoming a long one. */
+export function maxInputTokens(costMicros: number, outputTokens: number): number {
+  return Math.min(LONG_PROMPT_TOKENS, Math.floor((costMicros - outputTokens * PRICE.output) / PRICE.input));
 }

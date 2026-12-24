@@ -10,11 +10,16 @@ import { decodeEntities, htmlToLines, stripHtmlToText } from "../lib/html-utils"
 // by the model are plain strings until they are checked here.
 
 const MAX_RESULTS = 8;
-// Stop reading documents once they hold this much text, well inside Convex's 16 MiB for one query.
+// Stop reading documents once they hold this many characters. Even at three bytes each, that is
+// well inside the 16 MiB that Convex lets one query read.
 const MAX_READ_LENGTH = 4 * 1024 * 1024;
+// What a document takes up besides its text.
+const DOCUMENT_LENGTH = 500;
 const SNIPPET_LENGTH = 300;
-export const PART_LENGTH = 24_000;
+// In bytes, so that a part takes similar room in the model's prompt in every script.
+const PART_BYTES = 24_000;
 const MAX_LISTED = 50;
+const MAX_COLUMNS = 200;
 const MAX_LISTED_TAGS = 200;
 const TITLE_LENGTH = 200;
 
@@ -43,10 +48,41 @@ function clip(title: string): string {
   return title.length > TITLE_LENGTH ? `${title.slice(0, TITLE_LENGTH)}…` : title;
 }
 
+/** Counts what a query has read, for documents whose text has no limit of its own. */
+function createReader() {
+  let left = MAX_READ_LENGTH;
+  return {
+    /** Counts a document's text, and returns whether there is room for another document. */
+    hasRoomAfter(...texts: (string | undefined)[]): boolean {
+      left -= texts.reduce((length, text) => length + (text?.length ?? 0), DOCUMENT_LENGTH);
+      return left > 0;
+    },
+  };
+}
+
+type Reader = ReturnType<typeof createReader>;
+
+/** The first documents that there is room to read, and whether there are more. */
+async function readFirst<T extends { title: string; content?: string }>(
+  reader: Reader,
+  documents: AsyncIterable<T>,
+  limit: number,
+): Promise<{ read: T[]; more: boolean }> {
+  const read: T[] = [];
+  let full = false;
+  for await (const document of documents) {
+    if (full) return { read, more: true };
+    read.push(document);
+    full = !reader.hasRoomAfter(document.title, document.content) || read.length >= limit;
+  }
+  return { read, more: false };
+}
+
 /** One part of a long text, with where the next part starts. */
 function part(text: string, offset: number) {
   const start = Math.max(0, Math.floor(offset));
-  const end = start + PART_LENGTH;
+  const { read } = new TextEncoder().encodeInto(text.slice(start, start + PART_BYTES), new Uint8Array(PART_BYTES));
+  const end = start + read;
   return { text: text.slice(start, end), ...(end < text.length ? { nextOffset: end } : {}) };
 }
 
@@ -54,7 +90,8 @@ export const searchNotes = internalQuery({
   args: { userId: v.string(), query: v.string() },
   handler: async (ctx, { userId, query }) => {
     const matches = new Map<string, Doc<"notes">>();
-    let length = 0;
+    const reader = createReader();
+    let hasRoom = true;
     const searches = [
       ctx.db.query("notes").withSearchIndex("search_title", (q) => q.search("title", query).eq("userId", userId)),
       ctx.db.query("notes").withSearchIndex("search_content", (q) => q.search("content", query).eq("userId", userId)),
@@ -63,8 +100,8 @@ export const searchNotes = internalQuery({
       // Leave room for notes that only match in their text.
       const limit = index === 0 ? MAX_RESULTS / 2 : MAX_RESULTS;
       for await (const note of search) {
-        if (matches.size >= limit || length >= MAX_READ_LENGTH) break;
-        length += note.content.length;
+        if (matches.size >= limit || !hasRoom) break;
+        hasRoom = reader.hasRoomAfter(note.title, note.content);
         if (!note.isDeleted) matches.set(note._id, note);
       }
     }
@@ -127,30 +164,27 @@ export const readNote = internalQuery({
 export const listBoardsAndCanvases = internalQuery({
   args: { userId: v.string() },
   handler: async (ctx, { userId }) => {
-    const boards = await ctx.db
-      .query("kanbanBoards")
-      .withIndex("by_user_updated", (q) => q.eq("userId", userId))
-      .order("desc")
-      .take(MAX_LISTED);
-    const recentCanvases = ctx.db
-      .query("canvases")
-      .withIndex("by_user_updated", (q) => q.eq("userId", userId))
-      .order("desc");
+    const reader = createReader();
+    const boards = await readFirst(
+      reader,
+      ctx.db
+        .query("kanbanBoards")
+        .withIndex("by_user_updated", (q) => q.eq("userId", userId))
+        .order("desc"),
+      MAX_LISTED,
+    );
     // Each canvas is read with everything on it.
-    const canvases: Doc<"canvases">[] = [];
-    let length = 0;
-    let moreCanvases = false;
-    for await (const canvas of recentCanvases) {
-      if (canvases.length >= MAX_LISTED || length >= MAX_READ_LENGTH) {
-        moreCanvases = true;
-        break;
-      }
-      length += canvas.content.length;
-      canvases.push(canvas);
-    }
+    const canvases = await readFirst(
+      reader,
+      ctx.db
+        .query("canvases")
+        .withIndex("by_user_updated", (q) => q.eq("userId", userId))
+        .order("desc"),
+      MAX_LISTED,
+    );
     return {
-      ...(moreCanvases ? { note: "The user has older canvases that aren't listed here." } : {}),
-      boards: boards
+      ...(boards.more || canvases.more ? { note: "The user has older boards or canvases that aren't listed." } : {}),
+      boards: boards.read
         .filter((board) => !board.isDeleted)
         .map((board) => ({
           id: board._id,
@@ -158,7 +192,7 @@ export const listBoardsAndCanvases = internalQuery({
           link: `/kanban?board=${board._id}`,
           updated: day(board.updatedAt),
         })),
-      canvases: canvases
+      canvases: canvases.read
         .filter((canvas) => !canvas.isDeleted)
         .map((canvas) => ({
           id: canvas._id,
@@ -176,29 +210,27 @@ export const readBoard = internalQuery({
     const boardId = ctx.db.normalizeId("kanbanBoards", id);
     const board = boardId && (await ctx.db.get("kanbanBoards", boardId));
     if (!board || board.userId !== userId || board.isDeleted) return NOT_FOUND;
-    const columns = await ctx.db
-      .query("kanbanColumns")
-      .withIndex("by_board_order", (q) => q.eq("boardId", board._id))
-      .collect();
+    const reader = createReader();
+    const columns = await readFirst(
+      reader,
+      ctx.db.query("kanbanColumns").withIndex("by_board_order", (q) => q.eq("boardId", board._id)),
+      MAX_COLUMNS,
+    );
     const link = `/kanban?board=${board._id}`;
-    const end = Math.max(0, Math.floor(offset)) + PART_LENGTH;
+    // A part never holds more characters than bytes, so nothing after this has to be read.
+    const end = Math.max(0, Math.floor(offset)) + PART_BYTES;
     let text = "";
-    let length = 0;
-    for (const column of columns) {
+    let hasRoom = true;
+    for (const column of columns.read) {
       text += `# ${clip(column.title)}\n`;
       const cards = ctx.db.query("kanbanCards").withIndex("by_column_order", (q) => q.eq("columnId", column._id));
       for await (const card of cards) {
-        // One character past the part shows that there is more.
         if (text.length > end) return { title: clip(board.title), link, ...part(text, offset) };
-        if (length >= MAX_READ_LENGTH) {
-          return {
-            title: clip(board.title),
-            link,
-            ...part(text, offset),
-            note: "The rest of this board is too large to read.",
-          };
+        if (!hasRoom) {
+          const note = "The rest of this board is too large to read.";
+          return { title: clip(board.title), link, ...part(text, offset), note };
         }
-        length += card.description?.length ?? 0;
+        hasRoom = reader.hasRoomAfter(card.title, card.description);
         if (card.isDeleted) continue;
         const due = card.dueDate === undefined ? "" : ` (due ${day(card.dueDate)})`;
         const description = card.description ? decodeEntities(stripHtmlToText(card.description)) : "";

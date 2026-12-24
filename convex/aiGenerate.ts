@@ -7,20 +7,18 @@ import { v } from "convex/values";
 import { z } from "zod";
 import { components, internal } from "./_generated/api";
 import { internalAction, type ActionCtx } from "./_generated/server";
+import { byteLength, createAllowance, MAX_OUTPUT_TOKENS, type Allowance } from "./lib/aiAllowance";
 import { decryptKey } from "./lib/aiKeyCipher";
-import { AI_MODELS, stepCostMicros, type AiError, type AiProvider } from "./lib/aiModels";
+import { AI_MODELS, type AiError, type AiProvider } from "./lib/aiModels";
 import { aiSettings } from "./lib/aiSettings";
-import { MAX_STEP_MICROS, WRAP_UP_MICROS } from "./lib/aiUsage";
-import { PART_LENGTH } from "./aiTools";
 
 const MAX_STEPS = 8;
-const MAX_OUTPUT_TOKENS = 8000;
 const TIMEOUT = 3 * 60 * 1000;
 const RECENT_MESSAGES = 40;
-// How many characters of earlier turns and of looked up text one answer can use. The free limits
-// keep a request within MAX_STEP_MICROS even in languages that use a token for each character.
-const FREE_LIMITS = { history: 20_000, lookups: 64_000 };
-const OWN_KEY_LIMITS = { history: 80_000, lookups: 400_000 };
+// How much of the earlier conversation is sent with a question, in bytes.
+const HISTORY_BYTES = { free: 20_000, ownKey: 100_000 };
+// How much one answer can look up with a person's own key, in bytes.
+const OWN_KEY_LOOKUP_BYTES = 500_000;
 
 const INSTRUCTIONS = `You are the assistant inside Noteworthy, an app where people keep notes, canvases and kanban boards. You help the user find, understand and connect what they have written.
 
@@ -53,19 +51,7 @@ interface LookupError {
   error: string;
 }
 
-/** Tools that share one allowance of text, so an answer can't read without end. */
-function createTools(lookupLimit: number) {
-  let left = lookupLimit;
-  async function lookUp<T>(query: () => Promise<T>): Promise<T | LookupError> {
-    // Lookups can run side by side, so hold room for the longest result until its length is known.
-    if (left < PART_LENGTH) return { error: "Nothing more can be read for this answer. Say what you left out." };
-    left -= PART_LENGTH;
-    const result = await query();
-    const { length } = JSON.stringify(result);
-    if (length > 2 * PART_LENGTH) return { error: "That is too large to read." };
-    left += PART_LENGTH - length;
-    return result;
-  }
+function createTools({ lookUp }: Allowance) {
   return {
     search_notes: createTool({
       description:
@@ -134,21 +120,26 @@ function earlierTurns(messages: ModelMessage[], limit: number): ModelMessage[] {
     return text.trim() ? [{ role: message.role, content: text }] : [];
   });
   let left = limit;
-  const fitting = turns.slice(turns.findLastIndex(({ content }) => (left -= content.length) < 0) + 1);
+  const fitting = turns.slice(turns.findLastIndex(({ content }) => (left -= byteLength(content)) < 0) + 1);
   // A conversation has to start with the user.
   const start = fitting.findIndex(({ role }) => role === "user");
   return start < 0 ? [] : fitting.slice(start);
 }
 
-function providerError(error: unknown): APICallError | null {
+/** The provider's answer to a request that it turned down. */
+function providerRejection(error: unknown): APICallError | null {
   const cause = RetryError.isInstance(error) ? error.lastError : error;
   return APICallError.isInstance(cause) ? cause : null;
 }
 
+// Errors that a provider reports after it started answering aren't always Error objects.
+const streamError = z.object({ message: z.string(), statusCode: z.number().optional() });
+
 export function describeError(error: unknown): AiError {
-  const cause = providerError(error);
+  const rejection = providerRejection(error);
+  const cause = rejection ?? streamError.safeParse(error).data;
   if (!cause) return "failed";
-  const details = `${cause.message} ${cause.responseBody ?? ""}`;
+  const details = `${cause.message} ${rejection?.responseBody ?? ""}`;
   // Checked first, as Gemini's rate limit message also mentions billing.
   if (cause.statusCode === 429) return "rate_limited";
   if (/credit balance|billing/i.test(details) || cause.statusCode === 402) return "out_of_credit";
@@ -188,27 +179,32 @@ export const answer = internalAction({
   handler: async (ctx, args): Promise<null> => {
     const { userId, threadId, promptMessageId, runStartedAt, freeMonth } = args;
     const run: Run = { userId, threadId, runStartedAt };
-    const limits = freeMonth === null ? OWN_KEY_LIMITS : FREE_LIMITS;
-    let costMicros = 0;
-    // Whether a request has been made whose cost isn't known yet.
-    let unmeasured = false;
+    const free = freeMonth !== null;
+    const allowance = createAllowance(free ? null : OWN_KEY_LOOKUP_BYTES);
     let error: AiError | undefined;
-    // What went wrong with the provider, as the result only says that there is no answer.
+    // What went wrong with the provider. The result doesn't say, and can hold part of an answer.
     let failure: unknown;
     const ended = new AbortController();
     try {
-      const model = await resolveModel(ctx, run, freeMonth !== null);
+      const model = await resolveModel(ctx, run, free);
       if (model) {
         const page = args.openId
           ? await ctx.runQuery(internal.aiTools.describePage, { userId, id: args.openId })
           : null;
+        const instructions = [
+          INSTRUCTIONS,
+          `Today is ${JSON.stringify(args.today)}.`,
+          page
+            ? `The user has this ${page.kind} open, and may call it "this": ${JSON.stringify(page)}. Read it before answering about it.`
+            : "The user has no document open.",
+        ].join("\n\n");
         const agent = new Agent(components.agent, {
           name: "Noteworthy assistant",
           languageModel: model,
-          tools: createTools(limits.lookups),
+          tools: createTools(allowance),
           contextOptions: { recentMessages: RECENT_MESSAGES, excludeToolMessages: true },
           contextHandler: (_ctx, { recent, inputPrompt, existingResponses }) => [
-            ...earlierTurns(recent, limits.history),
+            ...earlierTurns(recent, free ? HISTORY_BYTES.free : HISTORY_BYTES.ownKey),
             ...inputPrompt,
             ...existingResponses,
           ],
@@ -218,31 +214,21 @@ export const answer = internalAction({
           { threadId, userId },
           {
             promptMessageId,
-            instructions: [
-              INSTRUCTIONS,
-              `Today is ${JSON.stringify(args.today)}.`,
-              page
-                ? `The user has this ${page.kind} open, and may call it "this": ${JSON.stringify(page)}. Read it before answering about it.`
-                : "The user has no document open.",
-            ].join("\n\n"),
+            instructions,
             maxOutputTokens: MAX_OUTPUT_TOKENS,
             stopWhen: isStepCount(MAX_STEPS),
-            prepareStep: async ({ stepNumber }) => {
+            prepareStep: async ({ stepNumber, messages }) => {
               // Stopping aborts the stream, but not before it exists. This also covers deleted
               // conversations and closed accounts.
               if (!(await ctx.runQuery(internal.ai.getRun, run)).active) {
                 ended.abort(new Error("The run has ended"));
                 ended.signal.throwIfAborted();
               }
-              unmeasured = true;
+              const wrapUp = allowance.startStep(instructions, messages);
               // The last step has to be an answer, not another lookup.
-              const last = stepNumber === MAX_STEPS - 1 || (freeMonth !== null && costMicros >= WRAP_UP_MICROS);
-              return last ? { toolChoice: "none" } : undefined;
+              return wrapUp || stepNumber === MAX_STEPS - 1 ? { toolChoice: "none" } : undefined;
             },
-            onStepEnd: ({ usage }) => {
-              costMicros += stepCostMicros(usage);
-              unmeasured = false;
-            },
+            onStepEnd: ({ usage }) => allowance.endStep(usage),
             // Without this the whole error is logged, with the user's notes in its request.
             onError: (event) => {
               failure ??= event.error;
@@ -252,24 +238,23 @@ export const answer = internalAction({
           },
           { saveStreamDeltas: { chunking: "word", throttleMs: 250 } },
         );
-        if (!(await result.text).trim()) {
-          error = (await result.finishReason) === "content-filter" ? "refused" : "failed";
-        }
+        if (failure) throw failure;
+        const finishReason = await result.finishReason;
+        if (finishReason === "content-filter") error = "refused";
+        else if (finishReason === "error" || !(await result.text).trim()) error = "failed";
       }
     } catch (thrown) {
       const cause = failure ?? thrown;
       error = describeError(cause);
-      const rejection = providerError(cause);
-      // The provider doesn't charge for a request it turned down.
-      if (rejection) unmeasured = false;
+      const rejection = providerRejection(cause);
+      if (rejection) allowance.dropStep();
       if (!ended.signal.aborted) {
         // The full error holds the request, and so the user's notes. Log only what went wrong.
         const name = cause instanceof Error ? cause.name : "unknown error";
         console.error(`Assistant answer failed: ${error}, ${name}, status ${rejection?.statusCode ?? "none"}`);
       }
     }
-    // An answer that was stopped or timed out is charged the most its unfinished request can cost.
-    if (unmeasured) costMicros += MAX_STEP_MICROS;
+    const costMicros = allowance.costMicros();
     await ctx.runMutation(internal.ai.finishRun, {
       ...run,
       error,

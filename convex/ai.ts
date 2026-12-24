@@ -178,7 +178,9 @@ export const expireRun = internalMutation({
       .query("aiChats")
       .withIndex("by_thread", (q) => q.eq("threadId", threadId))
       .unique();
-    if (chat?.runStartedAt === runStartedAt) await stopRun(ctx, chat, "failed");
+    if (chat?.runStartedAt !== runStartedAt) return;
+    // This is the job that would be cancelled, and a job can't cancel itself.
+    await stopRun(ctx, { ...chat, runExpiryId: undefined }, "failed");
   },
 });
 

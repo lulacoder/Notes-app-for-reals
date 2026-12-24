@@ -8,7 +8,8 @@ import { describeError } from "../convex/aiGenerate";
 import { snippet } from "../convex/aiTools";
 import { decryptKey, encryptKey } from "../convex/lib/aiKeyCipher";
 import { stepCostMicros } from "../convex/lib/aiModels";
-import { MAX_STEP_MICROS, RESERVED_MICROS } from "../convex/lib/aiUsage";
+import { createAllowance, MAX_OUTPUT_TOKENS } from "../convex/lib/aiAllowance";
+import { RESERVED_MICROS } from "../convex/lib/aiUsage";
 import { htmlToLines } from "../lib/html-utils";
 import { account, setup } from "./convex";
 
@@ -298,7 +299,10 @@ describe("free allowance", () => {
     ({ threadId } = await client.mutation(api.ai.send, { question: "Long one", today: TODAY }));
     await settle(t);
     expect((await client.query(api.ai.status))?.free?.remaining).toBe(29);
-    expect((await appUsage(t))?.costMicros).toBe(MAX_STEP_MICROS);
+    // Its usage never came, so it counts as all the output it was allowed.
+    const { costMicros = 0 } = (await appUsage(t)) ?? {};
+    expect(costMicros).toBeGreaterThan(MAX_OUTPUT_TOKENS * 0.5);
+    expect(costMicros).toBeLessThan(RESERVED_MICROS);
     expect(await client.query(api.ai.listChats)).toEqual([
       expect.objectContaining({ threadId, running: false, error: null }),
     ]);
@@ -309,7 +313,7 @@ describe("free allowance", () => {
     const { client } = await account(t, "user");
     const choices: unknown[] = [];
     const base = mockModel({
-      contentSteps: [...Array.from({ length: 5 }, () => [call("list_notes", {})]), [text("Done")]],
+      contentSteps: [...Array.from({ length: 4 }, () => [call("list_notes", {})]), [text("Done")]],
     });
     provider.model = mockModel({
       doStream: async (options) => {
@@ -328,10 +332,9 @@ describe("free allowance", () => {
       },
     });
     await ask(t, client);
-    // Each request costs $0.01, so the fourth starts at the point where it has to be the last.
-    expect(choices.slice(0, 4)).toEqual(["auto", "auto", "auto", "none"]);
-    expect(stepCostMicros({ inputTokens: 100_000, outputTokens: 8000 })).toBeLessThanOrEqual(MAX_STEP_MICROS);
-    expect(RESERVED_MICROS).toBeGreaterThanOrEqual((await appUsage(t))?.costMicros ?? Infinity);
+    // Each request costs $0.01, and the last one can cost up to $0.014.
+    expect(choices).toEqual(["auto", "auto", "auto", "auto", "none"]);
+    expect((await appUsage(t))?.costMicros).toBe(50_000);
   });
 
   it("limits how much one answer reads", async () => {
@@ -345,8 +348,57 @@ describe("free allowance", () => {
     const model = say(reads, [text("Done")]);
     await ask(t, client);
     const results = JSON.stringify(model.doStreamCalls[1].prompt);
-    expect(results.length).toBeLessThan(64_000);
-    expect(results).toContain("Nothing more can be read for this answer");
+    expect(results.match(/long text/g)?.length).toBe((3 * 24_000) / "long text ".length);
+    expect(results).toContain("There is no room left for this");
+  });
+
+  it("holds enough for the most expensive answer there can be", async () => {
+    // Text where every byte is a token, requests that use all their output, and lookups side by side.
+    for (const size of [2000, 7000, 24_000, 40_000]) {
+      const allowance = createAllowance(null);
+      const messages = [{ role: "user", content: "a".repeat(32_000) }];
+      let inputTokens = 8000 + JSON.stringify(messages).length;
+      let requests = 0;
+      let last = false;
+      while (!last) {
+        last = allowance.startStep("b".repeat(2000), messages);
+        requests += 1;
+        allowance.endStep({ inputTokens, outputTokens: MAX_OUTPUT_TOKENS });
+        const lookups = Array.from({ length: 5 }, () => allowance.lookUp(async () => "c".repeat(size)));
+        const results = { role: "tool", content: await Promise.all(lookups) };
+        messages.push({ role: "assistant", content: "" }, results as never);
+        inputTokens += MAX_OUTPUT_TOKENS + JSON.stringify(results).length;
+      }
+      expect(requests).toBeGreaterThan(1);
+      expect(allowance.costMicros()).toBeLessThanOrEqual(RESERVED_MICROS);
+    }
+  });
+
+  it("charges for an answer that broke off, and says that it failed", async () => {
+    const t = setup();
+    const { client } = await account(t, "user");
+    const parts: LanguageModelV4StreamPart[] = [
+      { type: "stream-start", warnings: [] },
+      { type: "text-start", id: "1" },
+      { type: "text-delta", id: "1", delta: "Part of an answer. " },
+      { type: "error", error: { message: "Overloaded", statusCode: 529 } },
+    ];
+    provider.model = mockModel({
+      doStream: async () => ({
+        stream: new ReadableStream({
+          start(controller) {
+            for (const part of parts) controller.enqueue(part);
+            controller.close();
+          },
+        }),
+      }),
+    });
+    await ask(t, client);
+    expect((await client.query(api.ai.status))?.free?.remaining).toBe(29);
+    expect((await appUsage(t))?.costMicros).toBeGreaterThan(MAX_OUTPUT_TOKENS * 0.5);
+    expect(await client.query(api.ai.listChats)).toEqual([
+      expect.objectContaining({ running: false, error: "failed" }),
+    ]);
   });
 
   it("is off until the app has a key", async () => {
@@ -424,7 +476,15 @@ describe("an answer that is no longer wanted", () => {
     });
     await t.mutation(internal.ai.expireRun, { threadId, runStartedAt: (run ?? 0) - 1 });
     expect(await client.query(api.ai.listChats)).toEqual([expect.objectContaining({ running: true })]);
-    await t.mutation(internal.ai.expireRun, { threadId, runStartedAt: run ?? 0 });
+    // Runs as the scheduled job itself, which can't cancel its own schedule.
+    await t.run(async (ctx) => {
+      const chat = await ctx.db.query("aiChats").first();
+      if (!chat?.runExpiryId) throw new Error("Missing expiry");
+      await ctx.scheduler.cancel(chat.runExpiryId);
+      const runExpiryId = await ctx.scheduler.runAfter(0, internal.ai.expireRun, { threadId, runStartedAt: run ?? 0 });
+      await ctx.db.patch("aiChats", chat._id, { runExpiryId });
+    });
+    await settle(t);
     expect(await client.query(api.ai.listChats)).toEqual([
       expect.objectContaining({ running: false, error: "failed" }),
     ]);
@@ -611,6 +671,35 @@ describe("what the assistant reads", () => {
     expect(listed).toHaveProperty("note");
   });
 
+  it("stops reading a board whose titles are very large", async () => {
+    const t = setup();
+    const { client, user } = await account(t, "user");
+    const boardId = await client.mutation(api.kanban.createBoard, { title: "Big" });
+    const [column] = await client.query(api.kanban.listColumns, { boardId });
+    await t.run(async (ctx) => {
+      for (let order = 0; order < 8; order++) {
+        const card = { boardId, columnId: column._id, title: `${order}${"t".repeat(800_000)}`, order };
+        await ctx.db.insert("kanbanCards", { ...card, userId: user._id, createdAt: 1, updatedAt: 1 });
+      }
+    });
+    const board = await t.query(internal.aiTools.readBoard, { userId: user._id, id: boardId });
+    expect(board).toHaveProperty("note");
+    expect("text" in board && board.text.match(/^- /gm)).toHaveLength(6);
+  });
+
+  it("keeps parts the same size in every script, without splitting a character", async () => {
+    const t = setup();
+    const { client, user } = await account(t, "user");
+    const content = "ሰላም😀 ".repeat(3000);
+    const id = await client.mutation(api.notes.createNote, { content: `<p>${content}</p>` });
+    const first = await t.query(internal.aiTools.readNote, { userId: user._id, id });
+    if (!("text" in first)) throw new Error("Missing note");
+    expect(new TextEncoder().encode(first.text).length).toBeLessThanOrEqual(24_000);
+    expect(content.startsWith(first.text)).toBe(true);
+    expect(first.text.isWellFormed()).toBe(true);
+    expect(first.nextOffset).toBe(first.text.length);
+  });
+
   it("reads a long note in parts", async () => {
     const t = setup();
     const { client, user } = await account(t, "user");
@@ -652,5 +741,7 @@ it("explains provider errors", () => {
     "rate_limited",
   );
   expect(describeError(rejection(500))).toBe("failed");
+  // Reported after the answer started.
+  expect(describeError({ message: "Slow down", statusCode: 429 })).toBe("rate_limited");
   expect(describeError(new Error("Anything else"))).toBe("failed");
 });

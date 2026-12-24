@@ -4,14 +4,9 @@ import { aiSettings } from "./aiSettings";
 
 const APP = "app";
 
-// The most one request to the model can cost, given the limits on what an answer reads and
-// writes in convex/aiGenerate.ts.
-export const MAX_STEP_MICROS = 15_000;
-// Once an answer has cost this much, its next request has to be the last.
-export const WRAP_UP_MICROS = 30_000;
 // Held against the app's budget while an answer is written, then replaced by its real cost.
-// Covers the most an answer can cost: up to the point above, the request that passes it, and the last.
-export const RESERVED_MICROS = WRAP_UP_MICROS + 2 * MAX_STEP_MICROS;
+// convex/lib/aiAllowance.ts keeps every answer within it.
+export const RESERVED_MICROS = 60_000;
 
 export function currentMonth(): string {
   return new Date().toISOString().slice(0, 7);
