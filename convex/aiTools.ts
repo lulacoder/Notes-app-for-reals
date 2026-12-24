@@ -62,18 +62,20 @@ function createReader() {
 
 type Reader = ReturnType<typeof createReader>;
 
-/** The first documents that there is room to read, and whether there are more. */
-async function readFirst<T extends { title: string; content?: string }>(
+/** The first documents outside the trash that there is room to read, and whether there are more. */
+async function readFirst<T extends { title: string; content?: string; isDeleted?: boolean }>(
   reader: Reader,
   documents: AsyncIterable<T>,
   limit: number,
 ): Promise<{ read: T[]; more: boolean }> {
   const read: T[] = [];
-  let full = false;
+  let hasRoom = true;
   for await (const document of documents) {
-    if (full) return { read, more: true };
+    if (!hasRoom) return { read, more: true };
+    hasRoom = reader.hasRoomAfter(document.title, document.content);
+    if (document.isDeleted) continue;
+    if (read.length >= limit) return { read, more: true };
     read.push(document);
-    full = !reader.hasRoomAfter(document.title, document.content) || read.length >= limit;
   }
   return { read, more: false };
 }
@@ -184,22 +186,18 @@ export const listBoardsAndCanvases = internalQuery({
     );
     return {
       ...(boards.more || canvases.more ? { note: "The user has older boards or canvases that aren't listed." } : {}),
-      boards: boards.read
-        .filter((board) => !board.isDeleted)
-        .map((board) => ({
-          id: board._id,
-          title: clip(board.title),
-          link: `/kanban?board=${board._id}`,
-          updated: day(board.updatedAt),
-        })),
-      canvases: canvases.read
-        .filter((canvas) => !canvas.isDeleted)
-        .map((canvas) => ({
-          id: canvas._id,
-          title: clip(canvas.title),
-          link: `/canvas/${canvas._id}`,
-          updated: day(canvas.updatedAt),
-        })),
+      boards: boards.read.map((board) => ({
+        id: board._id,
+        title: clip(board.title),
+        link: `/kanban?board=${board._id}`,
+        updated: day(board.updatedAt),
+      })),
+      canvases: canvases.read.map((canvas) => ({
+        id: canvas._id,
+        title: clip(canvas.title),
+        link: `/canvas/${canvas._id}`,
+        updated: day(canvas.updatedAt),
+      })),
     };
   },
 });

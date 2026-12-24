@@ -1,5 +1,6 @@
 import { ConvexError } from "convex/values";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { currentMonth } from "../../lib/month";
 import { aiSettings } from "./aiSettings";
 
 const APP = "app";
@@ -8,10 +9,6 @@ const APP = "app";
 // convex/lib/aiAllowance.ts keeps every answer within it.
 export const RESERVED_MICROS = 60_000;
 
-export function currentMonth(): string {
-  return new Date().toISOString().slice(0, 7);
-}
-
 function findUsage(ctx: QueryCtx | MutationCtx, scope: string, month: string) {
   return ctx.db
     .query("aiUsage")
@@ -19,10 +16,9 @@ function findUsage(ctx: QueryCtx | MutationCtx, scope: string, month: string) {
     .unique();
 }
 
-export async function freeAllowance(ctx: QueryCtx | MutationCtx, userId: string) {
+export async function freeAllowance(ctx: QueryCtx | MutationCtx, userId: string, month: string) {
   const { anthropicKey, freeQuestions, budgetMicros } = aiSettings();
   if (!anthropicKey || freeQuestions === 0) return null;
-  const month = currentMonth();
   const [user, app] = await Promise.all([findUsage(ctx, userId, month), findUsage(ctx, APP, month)]);
   return {
     limit: freeQuestions,
@@ -34,11 +30,11 @@ export async function freeAllowance(ctx: QueryCtx | MutationCtx, userId: string)
 
 /** Takes one question from the user's allowance and holds its cost. Returns the month to settle. */
 export async function reserveFreeQuestion(ctx: MutationCtx, userId: string): Promise<string> {
-  const allowance = await freeAllowance(ctx, userId);
+  const month = currentMonth();
+  const allowance = await freeAllowance(ctx, userId, month);
   if (!allowance) throw new ConvexError("AI_KEY_REQUIRED");
   if (allowance.remaining === 0) throw new ConvexError("AI_LIMIT_REACHED");
   if (allowance.paused) throw new ConvexError("AI_BUDGET_REACHED");
-  const month = currentMonth();
   for (const scope of [userId, APP]) {
     const usage = await findUsage(ctx, scope, month);
     if (usage) {

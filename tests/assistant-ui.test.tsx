@@ -9,8 +9,10 @@ import { AssistantKeySection } from "@/components/assistant/AssistantKeySection"
 import { AssistantMarkdown } from "@/components/assistant/AssistantMarkdown";
 import { AssistantPanel, type AssistantStatus } from "@/components/assistant/AssistantPanel";
 import { GlobalHotkeys } from "@/components/GlobalHotkeys";
-import { isDocumentLink, openDocumentId } from "@/lib/assistant";
+import { isDocumentLink } from "@/lib/assistant";
+import { openDocumentId } from "@/lib/open-document";
 import { useAssistant, type Assistant } from "@/lib/use-assistant";
+import { useAssistantStatus } from "@/lib/use-assistant-status";
 
 const mocks = vi.hoisted(() => ({
   queries: {} as Record<string, unknown>,
@@ -18,6 +20,8 @@ const mocks = vi.hoisted(() => ({
   error: vi.fn(),
   messages: [] as unknown[],
   messageStatus: "Exhausted",
+  chatStatus: "Exhausted",
+  loadMoreChats: vi.fn(),
   wide: true,
 }));
 
@@ -29,7 +33,16 @@ vi.mock("convex/react", () => {
   return {
     useConvexAuth: () => ({ isLoading: false, isAuthenticated: true }),
     useConvexConnectionState: () => ({ isWebSocketConnected: true }),
-    useQuery: (reference: FunctionReference<"query">) => mocks.queries[getFunctionName(reference)],
+    useQuery: (reference: FunctionReference<"query">, args: unknown) => {
+      if (args === "skip") return undefined;
+      const result = mocks.queries[getFunctionName(reference)];
+      return typeof result === "function" ? result(args) : result;
+    },
+    usePaginatedQuery: (reference: FunctionReference<"query">) => ({
+      results: mocks.queries[getFunctionName(reference)],
+      status: mocks.chatStatus,
+      loadMore: mocks.loadMoreChats,
+    }),
     useMutation: callable,
     useAction: callable,
   };
@@ -52,6 +65,7 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   mocks.messages = [];
   mocks.messageStatus = "Exhausted";
+  mocks.chatStatus = "Exhausted";
   mocks.wide = true;
   mocks.queries = { "ai:listChats": [], "ai:status": FREE };
   container = document.createElement("div");
@@ -106,9 +120,8 @@ describe("answers", () => {
     expect(["/notes/", "/notes/a1?x=1", "/notes/a1/../../admin", "https://x.test/notes/a1"].some(isDocumentLink)).toBe(
       false,
     );
-    expect(openDocumentId({ pathname: "/kanban", search: "?board=b1" })).toBe("b1");
-    expect(openDocumentId({ pathname: "/canvas/c1", search: "" })).toBe("c1");
-    expect(openDocumentId({ pathname: "/notes", search: "" })).toBeUndefined();
+    expect(openDocumentId("/canvas/c1")).toBe("c1");
+    expect(openDocumentId("/notes")).toBeUndefined();
   });
 });
 
@@ -315,6 +328,58 @@ describe("the panel", () => {
     answer({ running: false }, "failed");
     await render(FREE);
     expect(announced()).toBe("Answer stopped");
+  });
+
+  it("reaches older conversations from the menu, and knows one that isn't listed", async () => {
+    mocks.queries["ai:listChats"] = [{ threadId: "t1", title: "Recent", running: false, error: null }];
+    mocks.queries["ai:getChat"] = ({ threadId }: { threadId: string }) => ({
+      threadId,
+      title: "Long ago",
+      running: false,
+      error: "refused",
+    });
+    mocks.chatStatus = "CanLoadMore";
+    await render(FREE);
+    await openChat("t1");
+    expect(find("h2").textContent).toBe("Recent");
+    await openChat("t0");
+    expect(find("h2").textContent).toBe("Long ago");
+    expect(find("[role=alert]").textContent).toContain("couldn't answer that");
+
+    const press = (target: Element, key: string) =>
+      act(async () => target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+    await press(find("[aria-label='Past conversations']"), "Enter");
+    const items = () => [...document.querySelectorAll<HTMLElement>("[role=menuitem]")];
+    await act(async () => items().at(-1)!.click());
+    expect(mocks.loadMoreChats).toHaveBeenCalledExactlyOnceWith(30);
+    // Still open, to show them.
+    expect(items().at(-1)?.textContent).toBe("Show older conversations");
+  });
+
+  it("gives free questions back when the month changes, without closing", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-31T23:59:30Z") });
+    try {
+      let loaded = true;
+      const used: AssistantStatus = { ...FREE, free: { limit: 30, remaining: 0, paused: false } };
+      mocks.queries["ai:status"] = ({ month }: { month: string }) =>
+        month === "2026-12" ? used : loaded ? FREE : undefined;
+      function MonthPage() {
+        const status = useAssistantStatus();
+        return status && <Page status={status} />;
+      }
+      await act(async () => root.render(<MonthPage />));
+      const input = field();
+      expect(input.disabled).toBe(true);
+      loaded = false;
+      await act(async () => vi.advanceTimersByTime(60_000));
+      expect(field()).toBe(input);
+      loaded = true;
+      await act(async () => root.render(<MonthPage />));
+      expect(field()).toBe(input);
+      expect(input.disabled).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("points to adding a key when nothing is left", async () => {

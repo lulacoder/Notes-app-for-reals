@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useUIMessages } from "@convex-dev/agent/react";
 import { useHotkey } from "@tanstack/react-hotkeys";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { ArrowUp, Check, History, Plus, Sparkles, Square, Trash2, X } from "lucide-react";
 
@@ -37,6 +37,7 @@ interface AssistantPanelProps {
 }
 
 const MAX_QUESTION_LENGTH = 4000;
+const CHATS_PER_PAGE = 30;
 // Within this distance of the end, new text keeps the end in view.
 const FOLLOW_DISTANCE = 80;
 
@@ -94,8 +95,11 @@ function useReturnFocus() {
 function Conversation({ status, assistant, onClose, onNavigate }: AssistantPanelProps & { onNavigate?: () => void }) {
   const { threadId, question, setQuestion, sending, sendingHere, endAnswer } = assistant;
   const { error: showError } = useToast();
-  const chats = useQuery(api.ai.listChats);
-  const chat = chats?.find((item) => item.threadId === threadId);
+  const chats = usePaginatedQuery(api.ai.listChats, {}, { initialNumItems: CHATS_PER_PAGE });
+  const listed = chats.results.find((item) => item.threadId === threadId);
+  // An older conversation may not be in the list yet.
+  const unlisted = useQuery(api.ai.getChat, threadId && !listed ? { threadId } : "skip");
+  const chat = listed ?? unlisted;
   const messages = useUIMessages(api.ai.listMessages, threadId ? { threadId } : "skip", {
     initialNumItems: 30,
     stream: true,
@@ -117,7 +121,7 @@ function Conversation({ status, assistant, onClose, onNavigate }: AssistantPanel
 
   // How it ended is only known once its messages are here too.
   const loaded = messages.status !== "LoadingFirstPage";
-  const ended = assistant.awaitingHere && loaded && chat !== undefined && !chat.running;
+  const ended = assistant.awaitingHere && loaded && chat?.running === false;
   // An error is announced where it shows.
   const outcome = chat?.error
     ? ""
@@ -204,12 +208,12 @@ function Conversation({ status, assistant, onClose, onNavigate }: AssistantPanel
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" aria-label="Past conversations" disabled={!chats?.length}>
+            <Button variant="ghost" size="icon-sm" aria-label="Past conversations" disabled={!chats.results.length}>
               <History />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="max-h-80 w-72 overflow-y-auto">
-            {chats?.map((item) => (
+            {chats.results.map((item) => (
               <div key={item.threadId} className="flex items-center gap-1">
                 <DropdownMenuItem className="min-w-0 flex-1" onSelect={() => assistant.open(item.threadId)}>
                   <span className="truncate">{item.title}</span>
@@ -224,6 +228,18 @@ function Conversation({ status, assistant, onClose, onNavigate }: AssistantPanel
                 </DropdownMenuItem>
               </div>
             ))}
+            {(chats.status === "CanLoadMore" || chats.status === "LoadingMore") && (
+              <DropdownMenuItem
+                className="justify-center text-muted-foreground"
+                onSelect={(event) => {
+                  // Keep the menu open to show them.
+                  event.preventDefault();
+                  chats.loadMore(CHATS_PER_PAGE);
+                }}
+              >
+                Show older conversations
+              </DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
         <Button variant="ghost" size="icon-sm" aria-label="Close assistant" onClick={onClose}>

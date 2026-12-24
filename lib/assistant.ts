@@ -41,9 +41,3 @@ const DOCUMENT_LINK = /^\/(?:(?:notes|canvas)\/[a-z0-9]+|kanban\?board=[a-z0-9]+
 export function isDocumentLink(href: string): boolean {
   return DOCUMENT_LINK.test(href);
 }
-
-/** The ID of the note, canvas or board that a page shows. */
-export function openDocumentId({ pathname, search }: Pick<Location, "pathname" | "search">): string | undefined {
-  if (pathname === "/kanban") return new URLSearchParams(search).get("board") ?? undefined;
-  return pathname.match(/^\/(?:notes|canvas)\/([a-z0-9]+)$/i)?.[1];
-}

@@ -20,7 +20,6 @@ import { freeAllowance, reserveFreeQuestion, settleFreeQuestion } from "./lib/ai
 
 const MAX_QUESTION_LENGTH = 4000;
 const TITLE_LENGTH = 60;
-const LISTED_CHATS = 30;
 // An answer stops by itself well before this, so a run this old has died.
 const RUN_EXPIRY = 5 * 60 * 1000;
 
@@ -45,10 +44,16 @@ async function findChat(ctx: QueryCtx | MutationCtx, userId: string, threadId: s
   return chat?.userId === userId ? chat : null;
 }
 
+function chatSummary({ threadId, title, runStartedAt, error }: Doc<"aiChats">) {
+  return { threadId, title, running: runStartedAt !== undefined, error: error ?? null };
+}
+
 /** What the current user can do with the assistant. */
 export const status = query({
-  args: {},
-  handler: async (ctx) => {
+  // The month on the user's clock, so that this runs again when it changes. It only decides which
+  // month is shown: asking a question goes by the server's clock.
+  args: { month: v.string() },
+  handler: async (ctx, { month }) => {
     const identity = await getActiveIdentity(ctx);
     if (!identity) return null;
     const canAddKey = aiSettings().keySecret !== null;
@@ -56,27 +61,31 @@ export const status = query({
     return {
       canAddKey,
       key: saved && { provider: saved.provider, last4: saved.last4 },
-      free: await freeAllowance(ctx, identity.subject),
+      free: await freeAllowance(ctx, identity.subject, month),
     };
   },
 });
 
 export const listChats = query({
-  args: {},
-  handler: async (ctx) => {
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { paginationOpts }) => {
     const identity = await getActiveIdentity(ctx);
-    if (!identity) return [];
+    if (!identity) return { page: [], isDone: true, continueCursor: "" };
     const chats = await ctx.db
       .query("aiChats")
       .withIndex("by_user_updated", (q) => q.eq("userId", identity.subject))
       .order("desc")
-      .take(LISTED_CHATS);
-    return chats.map(({ threadId, title, runStartedAt, error }) => ({
-      threadId,
-      title,
-      running: runStartedAt !== undefined,
-      error: error ?? null,
-    }));
+      .paginate(paginationOpts);
+    return { ...chats, page: chats.page.map(chatSummary) };
+  },
+});
+
+export const getChat = query({
+  args: { threadId: v.string() },
+  handler: async (ctx, { threadId }) => {
+    const identity = await getActiveIdentity(ctx);
+    const chat = identity && (await findChat(ctx, identity.subject, threadId));
+    return chat && chatSummary(chat);
   },
 });
 

@@ -3,7 +3,8 @@ import { useMutation } from "convex/react";
 
 import { useToast } from "@/components/ui/toast-notification";
 import { api } from "@/convex/_generated/api";
-import { describeRequestError, openDocumentId } from "@/lib/assistant";
+import { describeRequestError } from "@/lib/assistant";
+import { openDocumentId } from "@/lib/open-document";
 
 export type Assistant = ReturnType<typeof useAssistant>;
 
@@ -50,7 +51,7 @@ export function useAssistant() {
       const sent = await send({
         threadId: threadId ?? undefined,
         question,
-        openId: openDocumentId(window.location),
+        openId: openDocumentId(window.location.pathname),
         today: new Date().toLocaleDateString("en", { dateStyle: "full" }),
       });
       setAwaiting(sent.threadId);

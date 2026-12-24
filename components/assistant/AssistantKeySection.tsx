@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, type FormEvent, type ReactNode } from "react";
-import { useAction, useConvexAuth, useMutation, useQuery } from "convex/react";
+import { useAction, useMutation } from "convex/react";
 import { ExternalLink, Loader2 } from "lucide-react";
 
 import { api } from "@/convex/_generated/api";
 import type { AiProvider } from "@/convex/lib/aiModels";
 import { Button } from "@/components/ui/button";
 import { describeRequestError, PROVIDER_NAMES } from "@/lib/assistant";
+import { useAssistantStatus } from "@/lib/use-assistant-status";
 import { cn } from "@/lib/utils";
 
 const PROVIDERS: { id: AiProvider; summary: string }[] = [
@@ -17,8 +18,7 @@ const PROVIDERS: { id: AiProvider; summary: string }[] = [
 
 /** Account settings for the assistant: the free allowance, and a guide to adding your own key. */
 export function AssistantKeySection() {
-  const { isAuthenticated } = useConvexAuth();
-  const status = useQuery(api.ai.status, isAuthenticated ? {} : "skip");
+  const status = useAssistantStatus();
   const removeKey = useMutation(api.ai.removeKey);
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState("");

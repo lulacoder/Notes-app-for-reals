@@ -2,14 +2,15 @@
 
 import { useCallback, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
-import { useConvexAuth, useQuery, type Preloaded } from "convex/react";
+import type { Preloaded } from "convex/react";
 import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
 
-import { api } from "@/convex/_generated/api";
+import type { api } from "@/convex/_generated/api";
 import { GlobalHotkeys } from "@/components/GlobalHotkeys";
 import { Header } from "@/components/Header";
 import { KeyboardShortcutsDialog, KeyboardShortcutsOpenerProvider } from "@/components/KeyboardShortcuts";
 import { useAssistant } from "@/lib/use-assistant";
+import { useAssistantStatus } from "@/lib/use-assistant-status";
 
 const AssistantPanel = dynamic(
   () => import("@/components/assistant/AssistantPanel").then((module) => module.AssistantPanel),
@@ -33,8 +34,7 @@ export function DashboardShell({ children, preloadedCurrentUser, syncStatus }: D
   );
   const currentUser = usePreloadedAuthQuery(preloadedCurrentUser);
   const isAdmin = currentUser?.role === "admin";
-  const { isAuthenticated } = useConvexAuth();
-  const assistantStatus = useQuery(api.ai.status, isAuthenticated && !signingOut ? {} : "skip");
+  const assistantStatus = useAssistantStatus({ skip: signingOut });
   const [assistantOpen, setAssistantOpen] = useState(false);
   const assistant = useAssistant();
   const toggleAssistant =

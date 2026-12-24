@@ -11,6 +11,7 @@ import { stepCostMicros } from "../convex/lib/aiModels";
 import { createAllowance, MAX_OUTPUT_TOKENS } from "../convex/lib/aiAllowance";
 import { RESERVED_MICROS } from "../convex/lib/aiUsage";
 import { htmlToLines } from "../lib/html-utils";
+import { currentMonth } from "../lib/month";
 import { account, setup } from "./convex";
 
 const provider = vi.hoisted(() => ({ model: undefined as unknown, keys: [] as string[] }));
@@ -68,6 +69,10 @@ async function messages(client: Client, threadId: string) {
   return page;
 }
 
+async function chats(client: Client) {
+  return (await client.query(api.ai.listChats, { paginationOpts: { cursor: null, numItems: 30 } })).page;
+}
+
 const appUsage = (t: Test) =>
   t.run(async (ctx) => (await ctx.db.query("aiUsage").collect()).find((usage) => usage.scope === "app"));
 
@@ -102,9 +107,7 @@ describe("asking the assistant", () => {
     expect(answer).toMatchObject({ role: "assistant", status: "success" });
     expect(answer.text).toContain(`(/notes/${noteId})`);
     expect(JSON.stringify(model.doStreamCalls[1].prompt)).toContain("Fly on Friday");
-    expect(await client.query(api.ai.listChats)).toEqual([
-      { threadId, title: "When do I fly?", running: false, error: null },
-    ]);
+    expect(await chats(client)).toEqual([{ threadId, title: "When do I fly?", running: false, error: null }]);
     expect(provider.keys).toEqual(["anthropic:app-key"]);
   });
 
@@ -160,6 +163,28 @@ describe("asking the assistant", () => {
   });
 });
 
+it("lists every conversation, a page at a time", async () => {
+  const t = setup();
+  const { client, user } = await account(t, "user");
+  await t.run(async (ctx) => {
+    for (let index = 0; index < 31; index++)
+      await ctx.db.insert("aiChats", {
+        userId: user._id,
+        threadId: `t${index}`,
+        title: `Chat ${index}`,
+        updatedAt: index,
+      });
+  });
+  const first = await client.query(api.ai.listChats, { paginationOpts: { cursor: null, numItems: 30 } });
+  expect(first.page.map((chat) => chat.threadId)).not.toContain("t0");
+  const rest = await client.query(api.ai.listChats, {
+    paginationOpts: { cursor: first.continueCursor, numItems: 30 },
+  });
+  const oldest = { threadId: "t0", title: "Chat 0", running: false, error: null };
+  expect(rest).toMatchObject({ page: [oldest], isDone: true });
+  expect(await client.query(api.ai.getChat, { threadId: "t0" })).toEqual(oldest);
+});
+
 describe("access", () => {
   it("keeps conversations private to their owner and to active accounts", async () => {
     const t = setup();
@@ -169,14 +194,15 @@ describe("access", () => {
     const threadId = await ask(t, client);
 
     expect(await messages(other, threadId)).toEqual([]);
-    expect(await other.query(api.ai.listChats)).toEqual([]);
+    expect(await chats(other)).toEqual([]);
+    expect(await other.query(api.ai.getChat, { threadId })).toBeNull();
     await expect(other.mutation(api.ai.deleteChat, { threadId })).rejects.toThrow("unauthorized");
     await expect(other.mutation(api.ai.send, { threadId, question: "Hi", today: TODAY })).rejects.toThrow(
       "unauthorized",
     );
     await other.mutation(api.ai.stop, { threadId });
     for (const outsider of [banned, t]) {
-      expect(await outsider.query(api.ai.status)).toBeNull();
+      expect(await outsider.query(api.ai.status, { month: currentMonth() })).toBeNull();
       await expect(outsider.mutation(api.ai.send, { question: "Hi", today: TODAY })).rejects.toThrow(
         "Not authenticated",
       );
@@ -238,10 +264,14 @@ describe("free allowance", () => {
     const { client } = await account(t, "user");
     const other = (await account(t, "user")).client;
     await ask(t, client);
-    expect((await client.query(api.ai.status))?.free).toEqual({ limit: 2, remaining: 1, paused: false });
+    expect((await client.query(api.ai.status, { month: currentMonth() }))?.free).toEqual({
+      limit: 2,
+      remaining: 1,
+      paused: false,
+    });
     await ask(t, client);
     await expect(client.mutation(api.ai.send, { question: "Third", today: TODAY })).rejects.toThrow("AI_LIMIT_REACHED");
-    expect((await other.query(api.ai.status))?.free?.remaining).toBe(2);
+    expect((await other.query(api.ai.status, { month: currentMonth() }))?.free?.remaining).toBe(2);
   });
 
   it("charges the real cost, and pauses for everyone once the app's budget is spent", async () => {
@@ -257,7 +287,7 @@ describe("free allowance", () => {
       const usage = (await ctx.db.query("aiUsage").collect()).find((item) => item.scope === "app");
       if (usage) await ctx.db.patch("aiUsage", usage._id, { costMicros: 11_000 });
     });
-    expect((await other.query(api.ai.status))?.free?.paused).toBe(true);
+    expect((await other.query(api.ai.status, { month: currentMonth() }))?.free?.paused).toBe(true);
     await expect(other.mutation(api.ai.send, { question: "Hi", today: TODAY })).rejects.toThrow("AI_BUDGET_REACHED");
   });
 
@@ -269,10 +299,8 @@ describe("free allowance", () => {
       doStream: async () => Promise.reject(rejection(400)),
     });
     const threadId = await ask(t, client);
-    expect(await client.query(api.ai.listChats)).toEqual([
-      expect.objectContaining({ threadId, running: false, error: "failed" }),
-    ]);
-    expect((await client.query(api.ai.status))?.free?.remaining).toBe(30);
+    expect(await chats(client)).toEqual([expect.objectContaining({ threadId, running: false, error: "failed" })]);
+    expect((await client.query(api.ai.status, { month: currentMonth() }))?.free?.remaining).toBe(30);
     expect((await appUsage(t))?.costMicros).toBe(0);
   });
 
@@ -298,14 +326,12 @@ describe("free allowance", () => {
     });
     ({ threadId } = await client.mutation(api.ai.send, { question: "Long one", today: TODAY }));
     await settle(t);
-    expect((await client.query(api.ai.status))?.free?.remaining).toBe(29);
+    expect((await client.query(api.ai.status, { month: currentMonth() }))?.free?.remaining).toBe(29);
     // Its usage never came, so it counts as all the output it was allowed.
     const { costMicros = 0 } = (await appUsage(t)) ?? {};
     expect(costMicros).toBeGreaterThan(MAX_OUTPUT_TOKENS * 0.5);
     expect(costMicros).toBeLessThan(RESERVED_MICROS);
-    expect(await client.query(api.ai.listChats)).toEqual([
-      expect.objectContaining({ threadId, running: false, error: null }),
-    ]);
+    expect(await chats(client)).toEqual([expect.objectContaining({ threadId, running: false, error: null })]);
   });
 
   it("wraps up an expensive answer before it costs more than was held for it", async () => {
@@ -407,18 +433,20 @@ describe("free allowance", () => {
       }),
     });
     await ask(t, client);
-    expect((await client.query(api.ai.status))?.free?.remaining).toBe(29);
+    expect((await client.query(api.ai.status, { month: currentMonth() }))?.free?.remaining).toBe(29);
     expect((await appUsage(t))?.costMicros).toBeGreaterThan(MAX_OUTPUT_TOKENS * 0.5);
-    expect(await client.query(api.ai.listChats)).toEqual([
-      expect.objectContaining({ running: false, error: "failed" }),
-    ]);
+    expect(await chats(client)).toEqual([expect.objectContaining({ running: false, error: "failed" })]);
   });
 
   it("is off until the app has a key", async () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "");
     const t = setup();
     const { client } = await account(t, "user");
-    expect(await client.query(api.ai.status)).toEqual({ canAddKey: true, key: null, free: null });
+    expect(await client.query(api.ai.status, { month: currentMonth() })).toEqual({
+      canAddKey: true,
+      key: null,
+      free: null,
+    });
     await expect(client.mutation(api.ai.send, { question: "Hi", today: TODAY })).rejects.toThrow("AI_KEY_REQUIRED");
   });
 });
@@ -440,7 +468,7 @@ describe("an answer that is no longer wanted", () => {
     await settle(t);
     expect(model.doStreamCalls).toHaveLength(0);
     expect(JSON.stringify(await messages(client, threadId))).not.toContain("Too late");
-    expect(await client.query(api.ai.listChats)).toEqual([expect.objectContaining({ running: false, error: null })]);
+    expect(await chats(client)).toEqual([expect.objectContaining({ running: false, error: null })]);
   });
 
   it("never reaches the provider for an account banned or a conversation deleted meanwhile", async () => {
@@ -488,7 +516,7 @@ describe("an answer that is no longer wanted", () => {
       return (await ctx.db.query("aiChats").first())?.runStartedAt;
     });
     await t.mutation(internal.ai.expireRun, { threadId, runStartedAt: (run ?? 0) - 1 });
-    expect(await client.query(api.ai.listChats)).toEqual([expect.objectContaining({ running: true })]);
+    expect(await chats(client)).toEqual([expect.objectContaining({ running: true })]);
     // Runs as the scheduled job itself, which can't cancel its own schedule.
     await t.run(async (ctx) => {
       const chat = await ctx.db.query("aiChats").first();
@@ -498,9 +526,7 @@ describe("an answer that is no longer wanted", () => {
       await ctx.db.patch("aiChats", chat._id, { runExpiryId });
     });
     await settle(t);
-    expect(await client.query(api.ai.listChats)).toEqual([
-      expect.objectContaining({ running: false, error: "failed" }),
-    ]);
+    expect(await chats(client)).toEqual([expect.objectContaining({ running: false, error: "failed" })]);
   });
 
   it("leaves nothing behind when the account is deleted while it is written", async () => {
@@ -563,14 +589,16 @@ describe("the user's own key", () => {
     const saved = await t.run((ctx) => ctx.db.query("aiKeys").collect());
     expect(saved).toHaveLength(1);
     expect(new TextDecoder().decode(saved[0].ciphertext)).not.toContain(USER_KEY);
-    expect(await client.query(api.ai.status)).toMatchObject({ key: { provider: "google", last4: "9876" } });
+    expect(await client.query(api.ai.status, { month: currentMonth() })).toMatchObject({
+      key: { provider: "google", last4: "9876" },
+    });
 
     await ask(t, client);
     expect(provider.keys).toEqual([`google:${USER_KEY}`]);
-    expect((await client.query(api.ai.status))?.free?.remaining).toBe(30);
+    expect((await client.query(api.ai.status, { month: currentMonth() }))?.free?.remaining).toBe(30);
 
     await client.mutation(api.ai.removeKey);
-    expect((await client.query(api.ai.status))?.key).toBeNull();
+    expect((await client.query(api.ai.status, { month: currentMonth() }))?.key).toBeNull();
   });
 
   it("is refused when the provider rejects it, and unavailable without a server secret", async () => {
@@ -682,6 +710,23 @@ describe("what the assistant reads", () => {
     const listed = await t.query(internal.aiTools.listBoardsAndCanvases, { userId });
     expect(listed.canvases).toHaveLength(5);
     expect(listed).toHaveProperty("note");
+  });
+
+  it("lists boards and canvases behind a full page of trash", async () => {
+    const t = setup();
+    const { user } = await account(t, "user");
+    await t.run(async (ctx) => {
+      for (let index = 0; index < 61; index++) {
+        const times = { createdAt: 1, updatedAt: index };
+        const document = { userId: user._id, title: `${index}`, isDeleted: index > 0, ...times };
+        await ctx.db.insert("kanbanBoards", document);
+        await ctx.db.insert("canvases", { ...document, content: "" });
+      }
+    });
+    const listed = await t.query(internal.aiTools.listBoardsAndCanvases, { userId: user._id });
+    expect(listed.boards.map((board) => board.title)).toEqual(["0"]);
+    expect(listed.canvases.map((canvas) => canvas.title)).toEqual(["0"]);
+    expect(listed).not.toHaveProperty("note");
   });
 
   it("stops reading a board whose titles are very large", async () => {

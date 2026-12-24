@@ -19,6 +19,7 @@ import { SidebarDrawer } from "@/components/SidebarDrawer";
 import { Button } from "@/components/ui/button";
 import { WorkspaceEmptyState } from "@/components/WorkspaceEmptyState";
 import { appHotkeys } from "@/lib/hotkeys";
+import { useShownBoard } from "@/lib/open-document";
 
 interface KanbanPageClientProps {
   preloadedBoards: Preloaded<typeof api.kanban.listBoards>;
@@ -37,6 +38,7 @@ export function KanbanPageClient({ preloadedBoards, preloadedTags, initialBoardD
   const boardParam = params.get("board");
   const cardParam = params.get("card");
   const selected = boards.find((board) => board._id === boardParam) ?? boards[0];
+  useShownBoard(selected?._id ?? null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const createBoard = useMutation(api.kanban.createBoard);
