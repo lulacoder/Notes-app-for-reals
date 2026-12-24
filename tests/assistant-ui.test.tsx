@@ -10,6 +10,7 @@ import { AssistantMarkdown } from "@/components/assistant/AssistantMarkdown";
 import { AssistantPanel, type AssistantStatus } from "@/components/assistant/AssistantPanel";
 import { GlobalHotkeys } from "@/components/GlobalHotkeys";
 import { isDocumentLink, openDocumentId } from "@/lib/assistant";
+import { useAssistant, type Assistant } from "@/lib/use-assistant";
 
 const mocks = vi.hoisted(() => ({
   queries: {} as Record<string, unknown>,
@@ -110,22 +111,30 @@ describe("answers", () => {
 });
 
 describe("the panel", () => {
-  const onThreadChange = vi.fn();
-  let openChat: (threadId: string | null) => void;
+  let assistant: Assistant;
+  let toggle: () => void;
 
-  function Page({ closed }: { closed?: boolean }) {
+  // Holds the assistant's state and opens the panel as the dashboard does.
+  function Page({ closed, status = FREE }: { closed?: boolean; status?: AssistantStatus }) {
     const [open, setOpen] = useState(!closed);
-    const [threadId, setThreadId] = useState<string | null>(null);
-    openChat = setThreadId;
-    const toggle = () => setOpen((value) => !value);
+    assistant = useAssistant();
+    toggle = () => setOpen((value) => !value);
     return (
       <>
         <GlobalHotkeys isAdmin={false} onOpenShortcuts={() => {}} onToggleAssistant={toggle} />
         <button onClick={toggle}>Ask</button>
-        <output>{threadId}</output>
-        {open && <AssistantPanel status={FREE} threadId={threadId} onThreadChange={setThreadId} onClose={toggle} />}
+        {open && <AssistantPanel status={status} assistant={assistant} onClose={toggle} />}
       </>
     );
+  }
+
+  const openChat = (threadId: string) => act(async () => assistant.open(threadId));
+  const togglePanel = () => act(async () => toggle());
+  /** Leaves each request unanswered until the test answers it. */
+  function holdRequests() {
+    const requests: { resolve: (value?: unknown) => void; reject: (error: unknown) => void }[] = [];
+    mocks.call.mockImplementation(() => new Promise((resolve, reject) => requests.push({ resolve, reject })));
+    return requests;
   }
 
   const field = () => document.querySelector("textarea")!;
@@ -140,12 +149,7 @@ describe("the panel", () => {
       ),
     );
 
-  const render = (status: AssistantStatus) =>
-    act(async () =>
-      root.render(
-        <AssistantPanel status={status} threadId={null} onThreadChange={onThreadChange} onClose={() => {}} />,
-      ),
-    );
+  const render = (status: AssistantStatus) => act(async () => root.render(<Page status={status} />));
 
   it("asks on Enter, but not on Shift+Enter or while a word is being composed", async () => {
     mocks.call.mockResolvedValue({ threadId: "t1" });
@@ -178,48 +182,81 @@ describe("the panel", () => {
   });
 
   it("keeps the draft when the window crosses the width where the layout changes", async () => {
-    await act(async () => root.render(<Page />));
+    await render(FREE);
     await act(async () => type(field(), "Half a question"));
     mocks.wide = false;
-    await act(async () => root.render(<Page />));
+    await render(FREE);
     expect(document.querySelector("[role=dialog]")).not.toBeNull();
     expect(field().value).toBe("Half a question");
   });
 
   it("leaves another conversation alone when a question sent before arrives or fails", async () => {
-    const sends: { resolve: (value: unknown) => void; reject: (error: unknown) => void }[] = [];
-    mocks.call.mockImplementation(() => new Promise((resolve, reject) => sends.push({ resolve, reject })));
-    await act(async () => root.render(<Page />));
+    const requests = holdRequests();
+    await render(FREE);
     await askQuestion("First");
-    await act(async () => openChat("other"));
+    await openChat("other");
     await act(async () => type(field(), "Newer draft"));
-    await act(async () => sends[0].resolve({ threadId: "t1" }));
-    expect(find("output").textContent).toBe("other");
+    await act(async () => requests[0].resolve({ threadId: "t1" }));
+    expect(assistant.threadId).toBe("other");
     expect(field().value).toBe("Newer draft");
 
-    await act(async () => openChat("t1"));
+    await openChat("t1");
     await askQuestion("Second");
-    await act(async () => openChat("other"));
-    await act(async () => sends[1].reject(new Error("Offline")));
+    await openChat("other");
+    await act(async () => requests[1].reject(new Error("Offline")));
     expect(field().value).toBe("Newer draft");
-    await act(async () => openChat("t1"));
+    await openChat("t1");
     expect(field().value).toBe("Second");
   });
 
-  it("opens a new conversation once it starts, with anything typed meanwhile", async () => {
-    let start: (value: unknown) => void = () => {};
-    mocks.call.mockImplementation(() => new Promise((resolve) => (start = resolve)));
-    await act(async () => root.render(<Page />));
+  it("doesn't move from a second new conversation to the first one", async () => {
+    const requests = holdRequests();
+    await render(FREE);
     await askQuestion("First");
+    await openChat("other");
+    await act(async () => assistant.openNew());
+    await act(async () => type(field(), "Unrelated"));
+    await act(async () => requests[0].resolve({ threadId: "t1" }));
+    expect(assistant.threadId).toBeNull();
+    expect(field().value).toBe("Unrelated");
+    // An unsent draft is still there after looking at something else.
+    await openChat("t1");
+    await act(async () => assistant.openNew());
+    expect(field().value).toBe("Unrelated");
+  });
+
+  it("keeps track of a question while the panel is closed", async () => {
+    const requests = holdRequests();
+    await render(FREE);
+    await askQuestion("First");
+    await togglePanel();
+    await togglePanel();
     await act(async () => type(field(), "And then?"));
-    await act(async () => start({ threadId: "t1" }));
-    expect(find("output").textContent).toBe("t1");
+    await act(async () => pressEnter(field()));
+    expect(requests).toHaveLength(1);
+    await act(async () => requests[0].resolve({ threadId: "t1" }));
+    expect(assistant.threadId).toBe("t1");
     expect(field().value).toBe("And then?");
+
+    await act(async () => pressEnter(field()));
+    await togglePanel();
+    await act(async () => requests[1].reject(new Error("Failed")));
+    await togglePanel();
+    expect(field().value).toBe("And then?");
+  });
+
+  it("only closes the conversation that was deleted", async () => {
+    await render(FREE);
+    await openChat("b");
+    await act(async () => assistant.forget("a"));
+    expect(assistant.threadId).toBe("b");
+    await act(async () => assistant.forget("b"));
+    expect(assistant.threadId).toBeNull();
   });
 
   it("keeps the question while offline and says so", async () => {
     vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
-    await act(async () => root.render(<Page />));
+    await render(FREE);
     await askQuestion("Am I online?");
     expect(mocks.call).not.toHaveBeenCalled();
     expect(field().value).toBe("Am I online?");
@@ -238,21 +275,37 @@ describe("the panel", () => {
     expect(document.activeElement).toBe(button);
   });
 
-  it("announces an answer once, when it is complete", async () => {
-    mocks.call.mockResolvedValue({ threadId: "t1" });
-    await act(async () => root.render(<Page />));
+  it("announces how an answer ended, once", async () => {
     const announced = () => find("[role=status]").textContent;
+    const chat = { threadId: "t1", title: "First", running: true, error: null as string | null };
+    const answer = (chatNow: Partial<typeof chat>, status: string) => {
+      mocks.queries["ai:listChats"] = [{ ...chat, ...chatNow }];
+      mocks.messages = [{ key: "1", role: "assistant", text: "You fly on", parts: [], status }];
+    };
+    mocks.call.mockImplementation(async () => {
+      answer({}, "streaming");
+      return { threadId: "t1" };
+    });
+    await render(FREE);
     expect(announced()).toBe("");
-    const chat = { threadId: "t1", title: "First", running: true, error: null };
-    mocks.queries["ai:listChats"] = [chat];
-    mocks.messages = [{ key: "1", role: "assistant", text: "You fly on", parts: [], status: "streaming" }];
     await askQuestion("First");
     expect(announced()).toBe("Answering");
-    mocks.queries["ai:listChats"] = [{ ...chat, running: false }];
-    await act(async () => root.render(<Page />));
+
+    // It ends while the panel is closed.
+    await togglePanel();
+    answer({ running: false }, "success");
+    await togglePanel();
     expect(announced()).toBe("Answer ready");
-    await act(async () => openChat("other"));
+    await openChat("other");
     expect(announced()).toBe("");
+    await openChat("t1");
+    expect(announced()).toBe("");
+
+    await askQuestion("Stop this one");
+    expect(announced()).toBe("Answering");
+    answer({ running: false }, "failed");
+    await render(FREE);
+    expect(announced()).toBe("Answer stopped");
   });
 
   it("points to adding a key when nothing is left", async () => {

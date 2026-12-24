@@ -9,6 +9,7 @@ import { api } from "@/convex/_generated/api";
 import { GlobalHotkeys } from "@/components/GlobalHotkeys";
 import { Header } from "@/components/Header";
 import { KeyboardShortcutsDialog, KeyboardShortcutsOpenerProvider } from "@/components/KeyboardShortcuts";
+import { useAssistant } from "@/lib/use-assistant";
 
 const AssistantPanel = dynamic(
   () => import("@/components/assistant/AssistantPanel").then((module) => module.AssistantPanel),
@@ -33,12 +34,13 @@ export function DashboardShell({ children, preloadedCurrentUser, syncStatus }: D
   const currentUser = usePreloadedAuthQuery(preloadedCurrentUser);
   const isAdmin = currentUser?.role === "admin";
   const { isAuthenticated } = useConvexAuth();
-  const assistant = useQuery(api.ai.status, isAuthenticated && !signingOut ? {} : "skip");
+  const assistantStatus = useQuery(api.ai.status, isAuthenticated && !signingOut ? {} : "skip");
   const [assistantOpen, setAssistantOpen] = useState(false);
-  // Kept here so the conversation is still there after closing the panel or changing pages.
-  const [threadId, setThreadId] = useState<string | null>(null);
+  const assistant = useAssistant();
   const toggleAssistant =
-    assistant && (assistant.free || assistant.canAddKey) ? () => setAssistantOpen((open) => !open) : undefined;
+    assistantStatus && (assistantStatus.free || assistantStatus.canAddKey)
+      ? () => setAssistantOpen((open) => !open)
+      : undefined;
 
   return (
     <div className="h-dvh flex flex-col overflow-hidden">
@@ -55,13 +57,8 @@ export function DashboardShell({ children, preloadedCurrentUser, syncStatus }: D
       )}
       <main className="flex-1 flex min-h-0 overflow-hidden" style={{ display: signingOut ? "none" : undefined }}>
         <KeyboardShortcutsOpenerProvider open={openShortcutsFromPage}>{children}</KeyboardShortcutsOpenerProvider>
-        {assistantOpen && assistant && toggleAssistant && (
-          <AssistantPanel
-            status={assistant}
-            threadId={threadId}
-            onThreadChange={setThreadId}
-            onClose={() => setAssistantOpen(false)}
-          />
+        {assistantOpen && assistantStatus && toggleAssistant && (
+          <AssistantPanel status={assistantStatus} assistant={assistant} onClose={() => setAssistantOpen(false)} />
         )}
       </main>
       {signingOut && (

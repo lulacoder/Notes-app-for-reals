@@ -1,14 +1,6 @@
 "use client";
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  type Dispatch,
-  type FormEvent,
-  type KeyboardEvent,
-  type SetStateAction,
-} from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useUIMessages } from "@convex-dev/agent/react";
@@ -29,8 +21,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/components/ui/toast-notification";
-import { describeAnswerError, describeRequestError, openDocumentId, PROVIDER_NAMES } from "@/lib/assistant";
+import { describeAnswerError, describeRequestError, PROVIDER_NAMES } from "@/lib/assistant";
 import { appHotkeys } from "@/lib/hotkeys";
+import type { Assistant } from "@/lib/use-assistant";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { useOffline } from "@/lib/use-offline";
 import { cn } from "@/lib/utils";
@@ -39,9 +32,7 @@ export type AssistantStatus = NonNullable<FunctionReturnType<typeof api.ai.statu
 
 interface AssistantPanelProps {
   status: AssistantStatus;
-  /** The conversation shown, or null for a new one. */
-  threadId: string | null;
-  onThreadChange: Dispatch<SetStateAction<string | null>>;
+  assistant: Assistant;
   onClose: () => void;
 }
 
@@ -49,18 +40,14 @@ const MAX_QUESTION_LENGTH = 4000;
 // Within this distance of the end, new text keeps the end in view.
 const FOLLOW_DISTANCE = 80;
 
-// Stands for the conversation that hasn't started yet.
-const NEW = "new";
-
 /** The assistant, beside the page on wide screens and over it on narrower ones. */
 export function AssistantPanel(props: AssistantPanelProps) {
   const isWide = useMediaQuery("(min-width: 1024px)");
-  const composer = useComposer(props);
   useReturnFocus();
   if (isWide) {
     return (
       <aside aria-label="Assistant" className="flex w-96 shrink-0 flex-col border-l bg-background">
-        <Conversation {...props} composer={composer} />
+        <Conversation {...props} />
       </aside>
     );
   }
@@ -74,7 +61,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
         <DialogTitle className="sr-only">Assistant</DialogTitle>
         <DialogHotkeysScope name="assistant">
           <CloseHotkey onClose={props.onClose} />
-          <Conversation {...props} composer={composer} onNavigate={props.onClose} />
+          <Conversation {...props} onNavigate={props.onClose} />
         </DialogHotkeysScope>
       </DialogContent>
     </Dialog>
@@ -104,61 +91,8 @@ function useReturnFocus() {
   );
 }
 
-type Composer = ReturnType<typeof useComposer>;
-
-/** What is being asked. Kept above the layouts, so resizing the window doesn't lose it. */
-function useComposer({ threadId, onThreadChange }: AssistantPanelProps) {
-  const { error: showError } = useToast();
-  const send = useMutation(api.ai.send);
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
-  // The conversation a question is on its way to.
-  const [sendingTo, setSendingTo] = useState<string | null>(null);
-  // The conversation last asked something here, whose answer is announced to screen readers.
-  const [askedIn, setAskedIn] = useState<string | null>(null);
-  const key = threadId ?? NEW;
-
-  async function ask(question: string) {
-    setSendingTo(key);
-    setDrafts((current) => ({ ...current, [key]: "" }));
-    try {
-      const sent = await send({
-        threadId: threadId ?? undefined,
-        question,
-        openId: openDocumentId(window.location),
-        today: new Date().toLocaleDateString("en", { dateStyle: "full" }),
-      });
-      setAskedIn(sent.threadId);
-      // Anything typed meanwhile follows the conversation that just started.
-      if (key === NEW) setDrafts(({ [NEW]: typed = "", ...others }) => ({ ...others, [sent.threadId]: typed }));
-      // Another conversation may have been opened meanwhile.
-      onThreadChange((current) => (current === threadId ? sent.threadId : current));
-    } catch (error) {
-      console.error("Failed to ask the assistant:", error);
-      setDrafts((current) => ({ ...current, [key]: current[key] || question }));
-      showError("Could not send your question", describeRequestError(error));
-    }
-    setSendingTo(null);
-  }
-
-  return {
-    question: drafts[key] ?? "",
-    setQuestion: (question: string) => setDrafts((current) => ({ ...current, [key]: question })),
-    ask,
-    sending: sendingTo !== null,
-    sendingHere: sendingTo === key,
-    askedHere: askedIn === threadId && threadId !== null,
-  };
-}
-
-function Conversation({
-  status,
-  threadId,
-  onThreadChange,
-  onClose,
-  composer,
-  onNavigate,
-}: AssistantPanelProps & { composer: Composer; onNavigate?: () => void }) {
-  const { question, setQuestion, sending, sendingHere, askedHere } = composer;
+function Conversation({ status, assistant, onClose, onNavigate }: AssistantPanelProps & { onNavigate?: () => void }) {
+  const { threadId, question, setQuestion, sending, sendingHere, endAnswer } = assistant;
   const { error: showError } = useToast();
   const chats = useQuery(api.ai.listChats);
   const chat = chats?.find((item) => item.threadId === threadId);
@@ -180,6 +114,17 @@ function Conversation({
   useEffect(() => {
     inputRef.current?.focus({ preventScroll: true });
   }, [threadId]);
+
+  const ended = assistant.awaitingHere && chat !== undefined && !chat.running;
+  // An error is announced where it shows.
+  const outcome = chat?.error
+    ? ""
+    : last?.role === "assistant" && last.status === "success"
+      ? "Answer ready"
+      : "Answer stopped";
+  useEffect(() => {
+    if (ended) endAnswer(outcome);
+  }, [ended, outcome, endAnswer]);
 
   // Answers grow as they stream, so follow their size and not just new messages.
   useEffect(() => {
@@ -203,7 +148,7 @@ function Conversation({
     const asked = text.trim();
     if (!asked || running || sending || blocked || offline) return;
     following.current = true;
-    void composer.ask(asked);
+    void assistant.ask(asked);
   }
 
   async function handleStop() {
@@ -219,7 +164,7 @@ function Conversation({
   async function handleDelete(id: string) {
     try {
       await deleteChat({ threadId: id });
-      if (id === threadId) onThreadChange(null);
+      assistant.forget(id);
     } catch (error) {
       console.error("Failed to delete the conversation:", error);
       showError("Could not delete the conversation", describeRequestError(error));
@@ -242,7 +187,7 @@ function Conversation({
     <>
       {/* Says when the answer is there, without reading out every word as it is written. */}
       <p role="status" className="sr-only">
-        {running ? "Answering" : askedHere && last?.role === "assistant" && !chat?.error ? "Answer ready" : ""}
+        {running ? "Answering" : assistant.outcome}
       </p>
       <div className="flex h-12 shrink-0 items-center gap-1 border-b pr-2 pl-4">
         <h2 className="mr-auto truncate text-sm font-medium">{chat?.title ?? "Assistant"}</h2>
@@ -251,7 +196,7 @@ function Conversation({
           size="icon-sm"
           aria-label="New conversation"
           disabled={!threadId}
-          onClick={() => onThreadChange(null)}
+          onClick={assistant.openNew}
         >
           <Plus />
         </Button>
@@ -264,7 +209,7 @@ function Conversation({
           <DropdownMenuContent align="end" className="max-h-80 w-72 overflow-y-auto">
             {chats?.map((item) => (
               <div key={item.threadId} className="flex items-center gap-1">
-                <DropdownMenuItem className="min-w-0 flex-1" onSelect={() => onThreadChange(item.threadId)}>
+                <DropdownMenuItem className="min-w-0 flex-1" onSelect={() => assistant.open(item.threadId)}>
                   <span className="truncate">{item.title}</span>
                   {item.threadId === threadId && <Check className="ml-auto size-4 shrink-0" />}
                 </DropdownMenuItem>
