@@ -206,7 +206,7 @@ describe("rebinding shortcuts", () => {
   it("requires a modifier for shortcuts that work while typing", async () => {
     await render(<Harness />);
     await click(button("Change New note"));
-    await press("j", { code: "KeyJ" });
+    await press("u", { code: "KeyU" });
     await press("Enter", { code: "Enter" });
 
     const newNote = row("New note");
@@ -215,15 +215,15 @@ describe("rebinding shortcuts", () => {
       "This shortcut also works while you type, so it needs Command, Option, or Control.",
     );
     // Shift alone isn't enough either.
-    await press("J", { code: "KeyJ", shiftKey: true });
+    await press("U", { code: "KeyU", shiftKey: true });
     await press("Enter", { code: "Enter" });
     expect(newNote.dataset.recording).toBe("true");
     expect(savedBindings()).toBeNull();
 
-    await press("j", { code: "KeyJ", metaKey: true });
+    await press("u", { code: "KeyU", metaKey: true });
     await press("Enter", { code: "Enter" });
     expect(newNote.dataset.recording).toBeUndefined();
-    expect(savedBindings()).toEqual({ "note.new": "Mod+J" });
+    expect(savedBindings()).toEqual({ "note.new": "Mod+U" });
   });
 });
 

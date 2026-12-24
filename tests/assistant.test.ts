@@ -1,0 +1,428 @@
+import { mockModel } from "@convex-dev/agent";
+import type { LanguageModelV4Content } from "@ai-sdk/provider";
+import { APICallError } from "ai";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { api, components, internal } from "../convex/_generated/api";
+import type { Id } from "../convex/_generated/dataModel";
+import { describeError } from "../convex/aiGenerate";
+import { snippet } from "../convex/aiTools";
+import { decryptKey, encryptKey } from "../convex/lib/aiKeyCipher";
+import { stepCostMicros } from "../convex/lib/aiModels";
+import { RESERVED_MICROS } from "../convex/lib/aiUsage";
+import { htmlToLines } from "../lib/html-utils";
+import { account, setup } from "./convex";
+
+const provider = vi.hoisted(() => ({ model: undefined as unknown, keys: [] as string[] }));
+vi.mock("@ai-sdk/anthropic", () => ({
+  createAnthropic: ({ apiKey }: { apiKey: string }) => {
+    provider.keys.push(`anthropic:${apiKey}`);
+    return () => provider.model;
+  },
+}));
+vi.mock("@ai-sdk/google", () => ({
+  createGoogle: ({ apiKey }: { apiKey: string }) => {
+    provider.keys.push(`google:${apiKey}`);
+    return () => provider.model;
+  },
+}));
+
+const TODAY = "Thursday, December 24, 2026";
+const USER_KEY = "AIza-a-key-that-is-long-enough-9876";
+type Test = ReturnType<typeof setup>;
+type Client = Awaited<ReturnType<typeof account>>["client"];
+
+function say(...steps: LanguageModelV4Content[][]) {
+  const model = mockModel({ contentSteps: steps });
+  provider.model = model;
+  return model as typeof model & { doStreamCalls: { prompt: unknown; tools?: { name: string }[] }[] };
+}
+
+const text = (value: string): LanguageModelV4Content => ({ type: "text", text: value });
+const call = (toolName: string, input: object): LanguageModelV4Content => ({
+  type: "tool-call",
+  toolCallId: `call-${toolName}`,
+  toolName,
+  input: JSON.stringify(input),
+});
+
+// Runs on real timers, since an open stream keeps itself alive with an interval that never ends.
+const settle = (t: Test) => t.finishAllScheduledFunctions(() => {});
+
+async function ask(t: Test, client: Client, question = "What did I write?", threadId?: string) {
+  const sent = await client.mutation(api.ai.send, { question, threadId, today: TODAY });
+  await settle(t);
+  return sent.threadId;
+}
+
+async function messages(client: Client, threadId: string) {
+  const { page } = await client.query(api.ai.listMessages, {
+    threadId,
+    paginationOpts: { cursor: null, numItems: 50 },
+  });
+  return page;
+}
+
+const appUsage = (t: Test) =>
+  t.run(async (ctx) => (await ctx.db.query("aiUsage").collect()).find((usage) => usage.scope === "app"));
+
+beforeEach(() => {
+  vi.stubEnv("ANTHROPIC_API_KEY", "app-key");
+  vi.stubEnv("AI_KEY_SECRET", "a-test-secret");
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  provider.keys = [];
+  say([text("Hello")]);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("asking the assistant", () => {
+  it("looks up the user's notes and saves the conversation", async () => {
+    const t = setup();
+    const { client } = await account(t, "user");
+    const noteId = await client.mutation(api.notes.createNote, { title: "Lisbon", content: "<p>Fly on Friday</p>" });
+    const model = say(
+      [call("search_notes", { query: "friday" })],
+      [call("read_note", { id: noteId })],
+      [text(`You fly on Friday, see [Lisbon](/notes/${noteId}).`)],
+    );
+    const threadId = await ask(t, client, "When do I fly?");
+
+    const [question, answer] = await messages(client, threadId);
+    expect(question).toMatchObject({ role: "user", text: "When do I fly?" });
+    expect(answer).toMatchObject({ role: "assistant", status: "success" });
+    expect(answer.text).toContain(`(/notes/${noteId})`);
+    expect(JSON.stringify(model.doStreamCalls[1].prompt)).toContain("Fly on Friday");
+    expect(await client.query(api.ai.listChats)).toEqual([
+      { threadId, title: "When do I fly?", running: false, error: null },
+    ]);
+    expect(provider.keys).toEqual(["anthropic:app-key"]);
+  });
+
+  it("only offers tools that read", async () => {
+    const t = setup();
+    const { client } = await account(t, "user");
+    const model = say([text("Hi")]);
+    await ask(t, client);
+    expect(model.doStreamCalls[0].tools?.map((tool) => tool.name).sort()).toEqual([
+      "list_boards_and_canvases",
+      "list_notes",
+      "read_board",
+      "read_canvas",
+      "read_note",
+      "search_notes",
+    ]);
+  });
+
+  it("carries earlier turns on as text and tells the model which page is open", async () => {
+    const t = setup();
+    const { client } = await account(t, "user");
+    const other = (await account(t, "user")).client;
+    const openId = await client.mutation(api.notes.createNote, { title: "Open page" });
+    const privateId = await other.mutation(api.notes.createNote, { title: "Somebody else's" });
+    say([call("list_notes", {})], [text("First answer")]);
+    const threadId = await ask(t, client, "First question");
+
+    const model = say([text("Second answer")]);
+    await client.mutation(api.ai.send, { question: "Second question", threadId, openId, today: TODAY });
+    await settle(t);
+    const prompt = JSON.stringify(model.doStreamCalls[0].prompt);
+    for (const expected of ["First question", "First answer", "Second question", "Open page", TODAY])
+      expect(prompt).toContain(expected);
+    expect(prompt).not.toContain("tool-result");
+
+    const next = say([text("Third")]);
+    await client.mutation(api.ai.send, { question: "And this?", threadId, openId: privateId, today: TODAY });
+    await settle(t);
+    expect(JSON.stringify(next.doStreamCalls[0].prompt)).not.toContain("Somebody else's");
+  });
+
+  it("answers one question at a time and rejects unusable ones", async () => {
+    const t = setup();
+    const { client } = await account(t, "user");
+    await client.mutation(api.ai.send, { question: "One", today: TODAY });
+    await expect(client.mutation(api.ai.send, { question: "Two", today: TODAY })).rejects.toThrow("AI_BUSY");
+    await settle(t);
+    await expect(client.mutation(api.ai.send, { question: "  ", today: TODAY })).rejects.toThrow("empty");
+    await expect(client.mutation(api.ai.send, { question: "x".repeat(4001), today: TODAY })).rejects.toThrow(
+      "AI_QUESTION_TOO_LONG",
+    );
+  });
+});
+
+describe("access", () => {
+  it("keeps conversations private to their owner and to active accounts", async () => {
+    const t = setup();
+    const { client } = await account(t, "user");
+    const other = (await account(t, "user")).client;
+    const banned = (await account(t, "user", true)).client;
+    const threadId = await ask(t, client);
+
+    expect(await messages(other, threadId)).toEqual([]);
+    expect(await other.query(api.ai.listChats)).toEqual([]);
+    await expect(other.mutation(api.ai.deleteChat, { threadId })).rejects.toThrow("unauthorized");
+    await expect(other.mutation(api.ai.send, { threadId, question: "Hi", today: TODAY })).rejects.toThrow(
+      "unauthorized",
+    );
+    await other.mutation(api.ai.stop, { threadId });
+    for (const outsider of [banned, t]) {
+      expect(await outsider.query(api.ai.status)).toBeNull();
+      await expect(outsider.mutation(api.ai.send, { question: "Hi", today: TODAY })).rejects.toThrow(
+        "Not authenticated",
+      );
+      await expect(outsider.action(api.ai.saveKey, { provider: "google", apiKey: USER_KEY })).rejects.toThrow(
+        "Not authenticated",
+      );
+    }
+    expect(await messages(client, threadId)).toHaveLength(2);
+  });
+
+  it("never reads another account's or deleted documents, whatever id the model asks for", async () => {
+    const t = setup();
+    const owner = await account(t, "user");
+    const { client: other } = await account(t, "user");
+    const note = await other.mutation(api.notes.createNote, { title: "Secret", content: "<p>password hunter2</p>" });
+    const board = await other.mutation(api.kanban.createBoard, { title: "Secret board" });
+    const canvas = await other.mutation(api.canvases.createCanvas, { title: "Secret canvas" });
+    const trashed = await owner.client.mutation(api.notes.createNote, { title: "Old", content: "<p>hunter2</p>" });
+    await owner.client.mutation(api.notes.softDeleteNote, { id: trashed });
+
+    const userId = owner.user._id;
+    expect(await t.query(internal.aiTools.searchNotes, { userId, query: "hunter2" })).toEqual({ notes: [] });
+    expect(await t.query(internal.aiTools.listNotes, { userId })).toMatchObject({ total: 0, notes: [] });
+    expect(await t.query(internal.aiTools.listBoardsAndCanvases, { userId })).toEqual({ boards: [], canvases: [] });
+    for (const id of [note, trashed, board, "not-an-id"])
+      expect(await t.query(internal.aiTools.readNote, { userId, id })).toHaveProperty("error");
+    expect(await t.query(internal.aiTools.readBoard, { userId, id: board })).toHaveProperty("error");
+    expect(await t.query(internal.aiTools.readCanvas, { userId, id: canvas })).toHaveProperty("error");
+    expect(await t.query(internal.aiTools.describePage, { userId, id: note })).toBeNull();
+  });
+
+  it("deletes the conversation, and everything when the account goes", async () => {
+    const t = setup();
+    const admin = (await account(t, "admin")).client;
+    const { client, user } = await account(t, "user");
+    const gone = await ask(t, client, "Forget this");
+    await client.mutation(api.ai.deleteChat, { threadId: gone });
+    await settle(t);
+    expect(await t.query(components.agent.threads.getThread, { threadId: gone })).toBeNull();
+
+    const threadId = await ask(t, client, "Keep this");
+    vi.stubGlobal("fetch", async () => new Response("{}"));
+    await client.action(api.ai.saveKey, { provider: "google", apiKey: USER_KEY });
+    await admin.mutation(api.admin.deleteUser, { userId: user._id });
+    await settle(t);
+    expect(await t.query(components.agent.threads.getThread, { threadId })).toBeNull();
+    await t.run(async (ctx) => {
+      expect(await ctx.db.query("aiChats").collect()).toEqual([]);
+      expect(await ctx.db.query("aiKeys").collect()).toEqual([]);
+      expect((await ctx.db.query("aiUsage").collect()).map((usage) => usage.scope)).toEqual(["app"]);
+    });
+  });
+});
+
+describe("free allowance", () => {
+  it("counts questions for each user and stops at the limit", async () => {
+    vi.stubEnv("AI_FREE_QUESTIONS_PER_MONTH", "2");
+    const t = setup();
+    const { client } = await account(t, "user");
+    const other = (await account(t, "user")).client;
+    await ask(t, client);
+    expect((await client.query(api.ai.status))?.free).toEqual({ limit: 2, remaining: 1, paused: false });
+    await ask(t, client);
+    await expect(client.mutation(api.ai.send, { question: "Third", today: TODAY })).rejects.toThrow("AI_LIMIT_REACHED");
+    expect((await other.query(api.ai.status))?.free?.remaining).toBe(2);
+  });
+
+  it("charges the real cost, and pauses for everyone once the app's budget is spent", async () => {
+    vi.stubEnv("AI_MONTHLY_BUDGET_USD", "0.02");
+    const t = setup();
+    const { client } = await account(t, "user");
+    const other = (await account(t, "user")).client;
+    await ask(t, client);
+    // The mock reports 3 input and 10 output tokens.
+    expect((await appUsage(t))?.costMicros).toBe(stepCostMicros({ inputTokens: 3, outputTokens: 10 }));
+
+    await t.run(async (ctx) => {
+      const usage = (await ctx.db.query("aiUsage").collect()).find((item) => item.scope === "app");
+      if (usage) await ctx.db.patch("aiUsage", usage._id, { costMicros: 19_000 });
+    });
+    expect((await other.query(api.ai.status))?.free?.paused).toBe(true);
+    await expect(other.mutation(api.ai.send, { question: "Hi", today: TODAY })).rejects.toThrow("AI_BUDGET_REACHED");
+  });
+
+  it("gives the question back when the provider turns the request down", async () => {
+    const t = setup();
+    const { client } = await account(t, "user");
+    provider.model = mockModel({
+      doGenerate: async () => Promise.reject(rejection(500)),
+      doStream: async () => Promise.reject(rejection(400)),
+    });
+    const threadId = await ask(t, client);
+    expect(await client.query(api.ai.listChats)).toEqual([
+      expect.objectContaining({ threadId, running: false, error: "failed" }),
+    ]);
+    expect((await client.query(api.ai.status))?.free?.remaining).toBe(30);
+    expect((await appUsage(t))?.costMicros).toBe(0);
+  });
+
+  it("still charges for an answer stopped part way, so stopping can't earn free questions", async () => {
+    const t = setup();
+    const { client } = await account(t, "user");
+    let threadId = "";
+    provider.model = mockModel({
+      doGenerate: async () => Promise.reject(new Error("unused")),
+      doStream: async ({ abortSignal }) => {
+        await client.mutation(api.ai.stop, { threadId });
+        return {
+          stream: new ReadableStream({
+            start(controller) {
+              controller.enqueue({ type: "stream-start", warnings: [] });
+              controller.enqueue({ type: "text-start", id: "1" });
+              controller.enqueue({ type: "text-delta", id: "1", delta: "Part of an answer. " });
+              abortSignal?.addEventListener("abort", () => controller.error(abortSignal.reason));
+            },
+          }),
+        };
+      },
+    });
+    ({ threadId } = await client.mutation(api.ai.send, { question: "Long one", today: TODAY }));
+    await settle(t);
+    expect((await client.query(api.ai.status))?.free?.remaining).toBe(29);
+    expect((await appUsage(t))?.costMicros).toBe(RESERVED_MICROS);
+    expect(await client.query(api.ai.listChats)).toEqual([
+      expect.objectContaining({ threadId, running: false, error: null }),
+    ]);
+  });
+
+  it("is off until the app has a key", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "");
+    const t = setup();
+    const { client } = await account(t, "user");
+    expect(await client.query(api.ai.status)).toEqual({ canAddKey: true, key: null, free: null });
+    await expect(client.mutation(api.ai.send, { question: "Hi", today: TODAY })).rejects.toThrow("AI_KEY_REQUIRED");
+  });
+});
+
+describe("the user's own key", () => {
+  it("is checked, stored encrypted, used instead of the allowance, and removable", async () => {
+    const t = setup();
+    const { client } = await account(t, "user");
+    const fetchKey = vi.fn(async (_url: string, _init: RequestInit) => new Response("{}"));
+    vi.stubGlobal("fetch", fetchKey);
+    await client.action(api.ai.saveKey, { provider: "google", apiKey: ` ${USER_KEY}\n` });
+    expect(fetchKey).toHaveBeenCalledWith(expect.stringContaining("generativelanguage.googleapis.com"), {
+      headers: { "x-goog-api-key": USER_KEY },
+    });
+
+    const saved = await t.run((ctx) => ctx.db.query("aiKeys").collect());
+    expect(saved).toHaveLength(1);
+    expect(new TextDecoder().decode(saved[0].ciphertext)).not.toContain(USER_KEY);
+    expect(await client.query(api.ai.status)).toMatchObject({ key: { provider: "google", last4: "9876" } });
+
+    await ask(t, client);
+    expect(provider.keys).toEqual([`google:${USER_KEY}`]);
+    expect((await client.query(api.ai.status))?.free?.remaining).toBe(30);
+
+    await client.mutation(api.ai.removeKey);
+    expect((await client.query(api.ai.status))?.key).toBeNull();
+  });
+
+  it("is refused when the provider rejects it, and unavailable without a server secret", async () => {
+    const t = setup();
+    const { client } = await account(t, "user");
+    const save = () => client.action(api.ai.saveKey, { provider: "anthropic", apiKey: USER_KEY });
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: 401 }));
+    await expect(save()).rejects.toThrow("AI_KEY_INVALID");
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: 503 }));
+    await expect(save()).rejects.toThrow("AI_PROVIDER_UNREACHABLE");
+    await expect(client.action(api.ai.saveKey, { provider: "google", apiKey: "short" })).rejects.toThrow(
+      "AI_KEY_INVALID",
+    );
+    vi.stubEnv("AI_KEY_SECRET", "");
+    await expect(save()).rejects.toThrow("AI_KEYS_UNAVAILABLE");
+  });
+
+  it("can only be decrypted for the account it belongs to", async () => {
+    const encrypted = await encryptKey("secret", "user-1", "google", USER_KEY);
+    expect(await decryptKey("secret", "user-1", "google", encrypted)).toBe(USER_KEY);
+    await expect(decryptKey("secret", "user-2", "google", encrypted)).rejects.toThrow();
+    await expect(decryptKey("other", "user-1", "google", encrypted)).rejects.toThrow();
+  });
+});
+
+describe("what the assistant reads", () => {
+  it("reads boards and canvases as text with links", async () => {
+    const t = setup();
+    const { client, user } = await account(t, "user");
+    const userId = user._id;
+    const boardId = await client.mutation(api.kanban.createBoard, { title: "Launch" });
+    const [column] = await client.query(api.kanban.listColumns, { boardId });
+    const cardId: Id<"kanbanCards"> = await client.mutation(api.kanban.createCard, {
+      boardId,
+      columnId: column._id,
+      title: "Write brief",
+    });
+    const board = await t.query(internal.aiTools.readBoard, { userId, id: boardId });
+    expect(board).toMatchObject({ title: "Launch" });
+    expect("text" in board && board.text).toContain(`- Write brief [/kanban?board=${boardId}&card=${cardId}]`);
+
+    const canvasId = await client.mutation(api.canvases.createCanvas, { title: "Ideas" });
+    const base = { x: 0, y: 0, stroke: "#000000", strokeWidth: 2 };
+    await client.mutation(api.canvases.updateCanvas, {
+      id: canvasId,
+      content: JSON.stringify({
+        shapes: [{ ...base, id: "1", type: "sticky", width: 100, height: 100, text: "Buy stamps", colorIndex: 0 }],
+      }),
+    });
+    expect(await t.query(internal.aiTools.readCanvas, { userId, id: canvasId })).toMatchObject({
+      text: "- Buy stamps",
+    });
+  });
+
+  it("reads a long note in parts", async () => {
+    const t = setup();
+    const { client, user } = await account(t, "user");
+    const id = await client.mutation(api.notes.createNote, { content: `<p>${"a".repeat(30_000)}</p><p>The end</p>` });
+    const first = await t.query(internal.aiTools.readNote, { userId: user._id, id });
+    if (!("text" in first)) throw new Error("Missing note");
+    const second = await t.query(internal.aiTools.readNote, { userId: user._id, id, offset: first.nextOffset });
+    expect("text" in second && second.text.endsWith("The end")).toBe(true);
+    expect(second).not.toHaveProperty("nextOffset");
+  });
+
+  it("keeps the structure of a note and finds the matching passage", () => {
+    expect(
+      htmlToLines(
+        '<h2>Plan</h2><p>Tom &amp; me</p><ul><li><p>One</p></li><li>Two</li></ul><ul data-type="taskList"><li data-checked="true"><label><input></label><div><p>Done</p></div></li></ul>',
+      ),
+    ).toBe("## Plan\nTom & me\n- One\n- Two\n- [x] Done");
+    expect(snippet(`${"filler ".repeat(100)}the passport number`, "passport")).toMatch(/^….*passport number$/);
+  });
+});
+
+function rejection(statusCode: number, responseBody = "") {
+  return new APICallError({
+    message: "Rejected",
+    url: "https://example.com",
+    requestBodyValues: {},
+    statusCode,
+    responseBody,
+    isRetryable: false,
+  });
+}
+
+it("explains provider errors", () => {
+  expect(describeError(rejection(401))).toBe("key_rejected");
+  expect(describeError(rejection(400, "API key not valid. Please pass a valid API key."))).toBe("key_rejected");
+  expect(describeError(rejection(400, "Your credit balance is too low"))).toBe("out_of_credit");
+  expect(describeError(rejection(429))).toBe("rate_limited");
+  expect(describeError(rejection(429, "You exceeded your current quota, please check your plan and billing"))).toBe(
+    "rate_limited",
+  );
+  expect(describeError(rejection(500))).toBe("failed");
+  expect(describeError(new Error("Anything else"))).toBe("failed");
+});

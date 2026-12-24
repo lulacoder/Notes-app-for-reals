@@ -23,6 +23,7 @@ vi.mock("@convex-dev/better-auth/nextjs/client", () => ({
 }));
 vi.mock("convex/react", () => ({
   useConvexAuth: () => ({ isLoading: false, isAuthenticated: true }),
+  useQuery: () => undefined,
 }));
 vi.mock("@/lib/auth-client", () => ({ signOut: mocks.signOut }));
 vi.mock("@/lib/auth-redirects", () => ({

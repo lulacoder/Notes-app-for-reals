@@ -9,13 +9,16 @@ import { appHotkeys } from "@/lib/hotkeys";
 interface GlobalHotkeysProps {
   isAdmin: boolean;
   onOpenShortcuts: () => void;
+  /** Left out while the assistant is unavailable. */
+  onToggleAssistant?: () => void;
 }
 
 /** Dashboard-wide navigation and general shortcuts. The quick switcher's lives in WorkspaceShell. */
-export function GlobalHotkeys({ isAdmin, onOpenShortcuts }: GlobalHotkeysProps) {
+export function GlobalHotkeys({ isAdmin, onOpenShortcuts, onToggleAssistant }: GlobalHotkeysProps) {
   const router = useRouter();
   const { resolvedTheme, setTheme } = useTheme();
 
+  useHotkey(appHotkeys["assistant.toggle"], () => onToggleAssistant?.(), { enabled: onToggleAssistant !== undefined });
   useHotkey(appHotkeys["nav.notes"], () => router.push("/notes"));
   useHotkey(appHotkeys["nav.canvas"], () => router.push("/canvas"));
   useHotkey(appHotkeys["nav.boards"], () => router.push("/kanban"));

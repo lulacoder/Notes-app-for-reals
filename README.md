@@ -10,6 +10,7 @@ A beautiful, modern note-taking app built with Next.js and Convex. Capture your 
 - **Real-time Sync** - Your notes sync instantly across all devices
 - **Tags & Organization** - Organize notes with tags for easy filtering
 - **Quick Search** - Find any note instantly with fuzzy search
+- **Assistant** - Ask questions about your notes, boards, and canvases, and get answers that link to what they used
 - **Dark Mode** - Easy on the eyes with automatic theme switching
 - **Trash & Recovery** - Accidentally deleted? Restore from trash
 - **Version History** - View and restore previous versions of your notes
@@ -84,6 +85,21 @@ Email sign-in, Google sign-in initiation, and email sign-up each allow three att
 
 Private links send signed-out visitors to `/login?next=...`. Sign-in and sign-up preserve that destination, and active sessions skip both auth pages. Return paths are limited to notes, canvases, boards, and admin pages. Session checks read the live user on each server request, with request-local deduplication. Signing in or out starts a fresh page request to discard private client route caches.
 
+### Assistant
+
+The assistant answers questions from the user's own notes, boards, and canvases. It can only read them. Everyone gets a monthly allowance of free questions that you pay for, and people can add their own Gemini or Claude API key in Account for more. Set these on the Convex deployment, not in a frontend env file:
+
+| Variable | Purpose |
+| --- | --- |
+| `ANTHROPIC_API_KEY` | Pays for the free questions. Without it, people need their own key. |
+| `AI_KEY_SECRET` | Encrypts the keys people add. Generate one with `openssl rand -hex 32`. Without it, nobody can add a key. Changing it makes saved keys unreadable. |
+| `AI_FREE_QUESTIONS_PER_MONTH` | Free questions per person each month. Defaults to 30. |
+| `AI_MONTHLY_BUDGET_USD` | Free questions pause for everyone once they have cost about this much in a month. Defaults to 10. |
+
+With neither of the first two set, the assistant is hidden. The budget is an estimate, so also set a spend limit in the Claude Console.
+
+Release the Convex backend before the Vercel frontend. The dashboard asks the backend whether the assistant is available, so the new frontend fails against a backend without it.
+
 See [the Next.js 16.4 upgrade notes](docs/next-16-4-upgrade.md) for caching behavior, authentication safeguards, and the required backend-first release order.
 
 ## Usage
@@ -92,7 +108,8 @@ See [the Next.js 16.4 upgrade notes](docs/next-16-4-upgrade.md) for caching beha
 2. **Create notes** - Click the + button to create a new note
 3. **Organize with tags** - Add tags to categorize your notes
 4. **Search** - Use `Ctrl/Cmd + K` to quickly search all notes
-5. **Dark mode** - Toggle theme in the header
+5. **Ask the assistant** - Press `Ctrl/Cmd + J`, or choose Ask in the header
+6. **Dark mode** - Toggle theme in the header
 
 ## Canvas
 
