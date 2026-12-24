@@ -7,7 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { usePreloadedAuthQuery } from "@convex-dev/better-auth/nextjs/client";
 import { useConvexAuth, type Preloaded } from "convex/react";
 import { useAppHotkeys, useFormatForDisplay } from "@tanstack/react-hotkeys";
-import { LogOut, Keyboard, Download, ShieldCheck, Trash2, UserRound } from "lucide-react";
+import { LogOut, Keyboard, Download, ShieldCheck, Sparkles, Trash2, UserRound } from "lucide-react";
 
 import { api } from "@/convex/_generated/api";
 import { clearOfflineAccount, listDrafts, offlineOwner, setOfflineOwner } from "@/lib/offline-notes";
@@ -43,6 +43,8 @@ import styles from "./Header.module.css";
 interface HeaderProps {
   onOpenSearch?: () => void;
   onOpenShortcuts?: () => void;
+  /** Left out while the assistant is unavailable. */
+  onToggleAssistant?: () => void;
   preloadedCurrentUser: Preloaded<typeof api.auth.getCurrentUser>;
   signingOut: boolean;
   setSigningOut: (signingOut: boolean) => void;
@@ -51,6 +53,7 @@ interface HeaderProps {
 export function Header({
   onOpenSearch,
   onOpenShortcuts,
+  onToggleAssistant,
   preloadedCurrentUser,
   signingOut,
   setSigningOut,
@@ -210,6 +213,19 @@ export function Header({
               </Button>
             )}
 
+            {onToggleAssistant && !isAdminPage && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="hidden sm:flex"
+                aria-label="Open or close the assistant"
+                onClick={onToggleAssistant}
+              >
+                <Sparkles className="text-primary" />
+                Ask
+              </Button>
+            )}
+
             {/* Keyboard shortcuts */}
             {onOpenShortcuts && !isAdminPage && (
               <Button
@@ -257,6 +273,12 @@ export function Header({
                   <p className="text-xs text-muted-foreground truncate">{userEmail}</p>
                 </div>
                 <DropdownMenuSeparator />
+                {onToggleAssistant && (
+                  <DropdownMenuItem className="sm:hidden" onSelect={onToggleAssistant}>
+                    <Sparkles className="mr-2 h-4 w-4" />
+                    Ask the assistant
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem asChild>
                   <Link href="/account">
                     <UserRound className="mr-2 h-4 w-4" />

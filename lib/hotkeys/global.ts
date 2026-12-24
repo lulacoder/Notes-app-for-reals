@@ -7,6 +7,11 @@ export const GLOBAL_HOTKEYS = {
     options: { requireReset: true },
     meta: { name: "Search", description: "Open or close the quick switcher", group: "Navigation" },
   },
+  "assistant.toggle": {
+    hotkey: "Mod+J",
+    options: { requireReset: true },
+    meta: { name: "Assistant", description: "Open or close the assistant", group: "Navigation" },
+  },
   "nav.notes": { hotkey: ["G", "N"], meta: { name: "Go to notes", group: "Navigation" } },
   "nav.canvas": { hotkey: ["G", "C"], meta: { name: "Go to canvas", group: "Navigation" } },
   "nav.boards": { hotkey: ["G", "B"], meta: { name: "Go to boards", group: "Navigation" } },

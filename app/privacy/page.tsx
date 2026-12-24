@@ -75,6 +75,30 @@ const sections = [
     ),
   },
   {
+    id: "assistant",
+    label: "AI assistant",
+    title: "The AI assistant",
+    content: (
+      <>
+        <p>
+          The assistant is optional, and nothing is sent to an AI provider until you ask it something. When you do, your
+          question, the earlier messages in that conversation, and the notes, boards, and canvases it reads to answer
+          are sent to an AI provider. Free questions go to Anthropic. If you add your own API key, they go to the
+          provider you chose, Anthropic or Google, under your own agreement with that provider.
+        </p>
+        <p>
+          On the free tier of the Gemini API, Google uses what is sent to improve its products, and people may review
+          it. Do not use a free-tier Gemini key with sensitive, confidential, or personal content.
+        </p>
+        <p>
+          Noteworthy stores your conversations with the assistant, including what it read to answer, until you delete
+          them. If you add an API key, it is encrypted before it is stored, used only to answer your questions, and
+          deleted when you remove it.
+        </p>
+      </>
+    ),
+  },
+  {
     id: "storage",
     label: "Cookies and storage",
     title: "Cookies and local storage",
@@ -230,7 +254,7 @@ export default function PrivacyPage() {
             <div className={styles.updated}>
               <CalendarDays size={16} aria-hidden="true" />
               <span>
-                Last updated <time dateTime="2026-11-26">November 26, 2026</time>
+                Last updated <time dateTime="2026-12-24">December 24, 2026</time>
               </span>
             </div>
           </div>

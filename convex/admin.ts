@@ -5,6 +5,7 @@ import type { Id } from "./_generated/dataModel";
 import { authComponent } from "./auth";
 import { hashPassword } from "better-auth/crypto";
 import { authUserSchema, authUsersPageSchema, authAccountSchema, paginationSchema } from "./lib/authRecords";
+import { removeUserAiData } from "./lib/aiData";
 import { removeUserSummaries, syncNoteSummary } from "./lib/noteSummaries";
 import { removeFileReferences } from "./lib/fileReferences";
 
@@ -502,6 +503,8 @@ export const deleteUser = mutation({
       .withIndex("by_user", (q) => q.eq("userId", targetUserId))
       .collect();
     for (const pending of pendingUploads) await ctx.db.delete("pendingUploadCleanup", pending._id);
+
+    await removeUserAiData(ctx, targetUserId);
 
     // 6. Delete Better Auth sessions
     await deleteAuthRecords(ctx, "session", targetUserId);

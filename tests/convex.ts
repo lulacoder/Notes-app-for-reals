@@ -1,3 +1,4 @@
+import { register as registerAgent } from "@convex-dev/agent/test";
 import { convexTest } from "convex-test";
 import { components } from "../convex/_generated/api";
 import schema from "../convex/schema";
@@ -11,6 +12,7 @@ const authModules = import.meta.glob("../convex/betterAuth/**/*.ts");
 export function setup() {
   const t = convexTest(schema, modules);
   t.registerComponent("betterAuth", authSchema, authModules);
+  registerAgent(t);
   return t;
 }
 

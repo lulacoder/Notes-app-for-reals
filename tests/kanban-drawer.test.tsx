@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { KanbanPageClient } from "@/app/(dashboard)/kanban/KanbanPageClient";
 import type { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
+import { openDocumentId } from "@/lib/open-document";
 
 const BOARD = { _id: "board-1", title: "Launch" } as unknown as Doc<"kanbanBoards">;
 const COLUMN = { _id: "todo", boardId: "board-1", title: "To do", order: 1000 } as unknown as Doc<"kanbanColumns">;
@@ -118,4 +119,10 @@ it("keeps focus out of the page behind the open drawer, then returns it", async 
   await act(async () => find("[data-mobile-sidebar-backdrop]").click());
   expect(header.hasAttribute("inert")).toBe(false);
   expect(document.activeElement).toBe(trigger);
+});
+
+it("tells the assistant which board is shown when the address doesn't name one", async () => {
+  expect(openDocumentId("/kanban")).toBe("board-1");
+  await act(async () => root.render(null));
+  expect(openDocumentId("/kanban")).toBeUndefined();
 });
