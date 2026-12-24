@@ -66,11 +66,7 @@ function Answer({ message, onNavigate }: AssistantMessageProps) {
 }
 
 export function Thinking() {
-  return (
-    <p role="status" className="animate-pulse text-sm text-muted-foreground motion-reduce:animate-none">
-      Thinking…
-    </p>
-  );
+  return <p className="animate-pulse text-sm text-muted-foreground motion-reduce:animate-none">Thinking…</p>;
 }
 
 const lookupPart = z.object({

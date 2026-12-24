@@ -1,37 +1,43 @@
 // @vitest-environment jsdom
-import { act } from "react";
+import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { getFunctionName, type FunctionReference } from "convex/server";
 import { ConvexError } from "convex/values";
+import { HotkeyManager } from "@tanstack/react-hotkeys";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AssistantKeySection } from "@/components/assistant/AssistantKeySection";
 import { AssistantMarkdown } from "@/components/assistant/AssistantMarkdown";
 import { AssistantPanel, type AssistantStatus } from "@/components/assistant/AssistantPanel";
+import { GlobalHotkeys } from "@/components/GlobalHotkeys";
 import { isDocumentLink, openDocumentId } from "@/lib/assistant";
 
 const mocks = vi.hoisted(() => ({
   queries: {} as Record<string, unknown>,
   call: vi.fn(),
   error: vi.fn(),
+  messages: [] as unknown[],
+  wide: true,
 }));
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/notes/abc123" }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/notes/abc123", useRouter: () => ({}) }));
+vi.mock("next-themes", () => ({ useTheme: () => ({}) }));
 vi.mock("convex/react", () => {
   const callable = (reference: FunctionReference<"mutation" | "action">) => (args: unknown) =>
     mocks.call(getFunctionName(reference), args);
   return {
     useConvexAuth: () => ({ isLoading: false, isAuthenticated: true }),
+    useConvexConnectionState: () => ({ isWebSocketConnected: true }),
     useQuery: (reference: FunctionReference<"query">) => mocks.queries[getFunctionName(reference)],
     useMutation: callable,
     useAction: callable,
   };
 });
 vi.mock("@convex-dev/agent/react", () => ({
-  useUIMessages: () => ({ results: [], status: "Exhausted", loadMore: vi.fn() }),
+  useUIMessages: () => ({ results: mocks.messages, status: "Exhausted", loadMore: vi.fn() }),
   useSmoothText: (text: string) => [text],
 }));
 vi.mock("@/components/ui/toast-notification", () => ({ useToast: () => ({ error: mocks.error }) }));
-vi.mock("@/lib/use-media-query", () => ({ useMediaQuery: () => true }));
+vi.mock("@/lib/use-media-query", () => ({ useMediaQuery: () => mocks.wide }));
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let container: HTMLDivElement;
@@ -42,6 +48,8 @@ const FREE: AssistantStatus = { canAddKey: true, key: null, free: { limit: 30, r
 beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
+  mocks.messages = [];
+  mocks.wide = true;
   mocks.queries = { "ai:listChats": [], "ai:status": FREE };
   container = document.createElement("div");
   document.body.append(container);
@@ -51,6 +59,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
+  HotkeyManager.resetInstance();
   vi.restoreAllMocks();
 });
 
@@ -82,6 +91,13 @@ describe("answers", () => {
     expect(container.textContent).toContain("Trip & Board");
   });
 
+  it("shows deeply nested text without failing", async () => {
+    for (const depth of [100, 2048, 16_000]) {
+      await act(async () => root.render(<AssistantMarkdown text={`${"> ".repeat(depth)}deep`} />));
+      expect(container.textContent).toContain("deep");
+    }
+  });
+
   it("recognizes only document pages", () => {
     expect(["/notes/a1", "/canvas/a1", "/kanban?board=a1"].every(isDocumentLink)).toBe(true);
     expect(["/notes/", "/notes/a1?x=1", "/notes/a1/../../admin", "https://x.test/notes/a1"].some(isDocumentLink)).toBe(
@@ -95,6 +111,35 @@ describe("answers", () => {
 
 describe("the panel", () => {
   const onThreadChange = vi.fn();
+  let openChat: (threadId: string | null) => void;
+
+  function Page({ closed }: { closed?: boolean }) {
+    const [open, setOpen] = useState(!closed);
+    const [threadId, setThreadId] = useState<string | null>(null);
+    openChat = setThreadId;
+    const toggle = () => setOpen((value) => !value);
+    return (
+      <>
+        <GlobalHotkeys isAdmin={false} onOpenShortcuts={() => {}} onToggleAssistant={toggle} />
+        <button onClick={toggle}>Ask</button>
+        <output>{threadId}</output>
+        {open && <AssistantPanel status={FREE} threadId={threadId} onThreadChange={setThreadId} onClose={toggle} />}
+      </>
+    );
+  }
+
+  const field = () => document.querySelector("textarea")!;
+  async function askQuestion(question: string) {
+    await act(async () => type(field(), question));
+    await act(async () => pressEnter(field()));
+  }
+  const pressToggle = () =>
+    act(async () =>
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "j", code: "KeyJ", ctrlKey: true, bubbles: true, cancelable: true }),
+      ),
+    );
+
   const render = (status: AssistantStatus) =>
     act(async () =>
       root.render(
@@ -116,7 +161,6 @@ describe("the panel", () => {
       "ai:send",
       expect.objectContaining({ question: "When do I fly?", threadId: undefined }),
     );
-    expect(onThreadChange).toHaveBeenCalledWith("t1");
     expect(field.value).toBe("");
   });
 
@@ -131,6 +175,84 @@ describe("the panel", () => {
       "Could not send your question",
       "You've used this month's free questions.",
     );
+  });
+
+  it("keeps the draft when the window crosses the width where the layout changes", async () => {
+    await act(async () => root.render(<Page />));
+    await act(async () => type(field(), "Half a question"));
+    mocks.wide = false;
+    await act(async () => root.render(<Page />));
+    expect(document.querySelector("[role=dialog]")).not.toBeNull();
+    expect(field().value).toBe("Half a question");
+  });
+
+  it("leaves another conversation alone when a question sent before arrives or fails", async () => {
+    const sends: { resolve: (value: unknown) => void; reject: (error: unknown) => void }[] = [];
+    mocks.call.mockImplementation(() => new Promise((resolve, reject) => sends.push({ resolve, reject })));
+    await act(async () => root.render(<Page />));
+    await askQuestion("First");
+    await act(async () => openChat("other"));
+    await act(async () => type(field(), "Newer draft"));
+    await act(async () => sends[0].resolve({ threadId: "t1" }));
+    expect(find("output").textContent).toBe("other");
+    expect(field().value).toBe("Newer draft");
+
+    await act(async () => openChat("t1"));
+    await askQuestion("Second");
+    await act(async () => openChat("other"));
+    await act(async () => sends[1].reject(new Error("Offline")));
+    expect(field().value).toBe("Newer draft");
+    await act(async () => openChat("t1"));
+    expect(field().value).toBe("Second");
+  });
+
+  it("opens a new conversation once it starts, with anything typed meanwhile", async () => {
+    let start: (value: unknown) => void = () => {};
+    mocks.call.mockImplementation(() => new Promise((resolve) => (start = resolve)));
+    await act(async () => root.render(<Page />));
+    await askQuestion("First");
+    await act(async () => type(field(), "And then?"));
+    await act(async () => start({ threadId: "t1" }));
+    expect(find("output").textContent).toBe("t1");
+    expect(field().value).toBe("And then?");
+  });
+
+  it("keeps the question while offline and says so", async () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    await act(async () => root.render(<Page />));
+    await askQuestion("Am I online?");
+    expect(mocks.call).not.toHaveBeenCalled();
+    expect(field().value).toBe("Am I online?");
+    expect(container.textContent).toContain("Reconnect to ask.");
+  });
+
+  it.each([true, false])("closes with its shortcut and returns the focus (wide: %s)", async (wide) => {
+    mocks.wide = wide;
+    await act(async () => root.render(<Page closed />));
+    const button = find<HTMLButtonElement>("button");
+    button.focus();
+    await pressToggle();
+    expect(document.activeElement).toBe(field());
+    await pressToggle();
+    expect(document.querySelector("textarea")).toBeNull();
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("announces an answer once, when it is complete", async () => {
+    mocks.call.mockResolvedValue({ threadId: "t1" });
+    await act(async () => root.render(<Page />));
+    const announced = () => find("[role=status]").textContent;
+    expect(announced()).toBe("");
+    const chat = { threadId: "t1", title: "First", running: true, error: null };
+    mocks.queries["ai:listChats"] = [chat];
+    mocks.messages = [{ key: "1", role: "assistant", text: "You fly on", parts: [], status: "streaming" }];
+    await askQuestion("First");
+    expect(announced()).toBe("Answering");
+    mocks.queries["ai:listChats"] = [{ ...chat, running: false }];
+    await act(async () => root.render(<Page />));
+    expect(announced()).toBe("Answer ready");
+    await act(async () => openChat("other"));
+    expect(announced()).toBe("");
   });
 
   it("points to adding a key when nothing is left", async () => {

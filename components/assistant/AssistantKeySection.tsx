@@ -208,8 +208,12 @@ function ClaudeGuide() {
         <li>Copy the key and paste it below. The Console only shows it once.</li>
       </ol>
       <p className="text-muted-foreground">
-        Anthropic bills your Console account for what you use. This is separate from a Claude subscription, and you may
-        need to add credit first.
+        Anthropic bills your Console account for what you use, and you may need to add credit first. Claude Max, Ultra
+        and Team plans include{" "}
+        <GuideLink href="https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers">
+          monthly API credits
+        </GuideLink>{" "}
+        that you can claim. Other Claude plans don’t cover API use.
       </p>
     </div>
   );

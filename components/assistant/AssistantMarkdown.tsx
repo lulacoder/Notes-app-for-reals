@@ -18,16 +18,41 @@ interface AssistantMarkdownProps {
  * as plain text, images never load, and only links to the user's own documents can be followed.
  */
 export function AssistantMarkdown({ text, onNavigate }: AssistantMarkdownProps) {
-  const tokens = useMemo(() => marked.lexer(text), [text]);
-  return <div className="space-y-2.5 text-sm leading-relaxed wrap-anywhere">{renderTokens(tokens, onNavigate)}</div>;
+  const tokens = useMemo(() => parse(text), [text]);
+  return (
+    <div className="space-y-2.5 text-sm leading-relaxed wrap-anywhere">
+      {tokens ? renderTokens(tokens, { onNavigate, depth: 0 }) : <p className="whitespace-pre-wrap">{text}</p>}
+    </div>
+  );
 }
 
-function renderTokens(tokens: Token[] | undefined, onNavigate?: () => void): ReactNode {
-  return tokens?.map((token, index) => <Fragment key={index}>{renderToken(token, onNavigate)}</Fragment>);
+interface RenderContext {
+  onNavigate?: () => void;
+  depth: number;
 }
 
-function renderToken(token: Token, onNavigate?: () => void): ReactNode {
-  const children = () => renderTokens("tokens" in token ? token.tokens : undefined, onNavigate);
+// Far more than any real answer nests. Beyond it, text shows as it was written.
+const MAX_DEPTH = 24;
+
+/** Null for text so deeply nested that it can't be parsed. */
+function parse(text: string): Token[] | null {
+  try {
+    return marked.lexer(text);
+  } catch (error) {
+    if (error instanceof RangeError) return null;
+    throw error;
+  }
+}
+
+function renderTokens(tokens: Token[] | undefined, context: RenderContext): ReactNode {
+  const inner = { ...context, depth: context.depth + 1 };
+  return tokens?.map((token, index) => (
+    <Fragment key={index}>{context.depth > MAX_DEPTH ? token.raw : renderToken(token, inner)}</Fragment>
+  ));
+}
+
+function renderToken(token: Token, context: RenderContext): ReactNode {
+  const children = () => renderTokens("tokens" in token ? token.tokens : undefined, context);
   switch (token.type) {
     case "space":
     case "def":
@@ -57,15 +82,15 @@ function renderToken(token: Token, onNavigate?: () => void): ReactNode {
         </pre>
       );
     case "list":
-      return renderList(token as Tokens.List, onNavigate);
+      return renderList(token as Tokens.List, context);
     case "table":
-      return renderTable(token as Tokens.Table, onNavigate);
+      return renderTable(token as Tokens.Table, context);
     case "link":
       return isDocumentLink(token.href) ? (
         <Link
           href={token.href}
           scroll={false}
-          onClick={onNavigate}
+          onClick={context.onNavigate}
           className="font-medium text-primary underline decoration-primary/40 underline-offset-3 hover:decoration-primary"
         >
           {children()}
@@ -85,13 +110,13 @@ function renderToken(token: Token, onNavigate?: () => void): ReactNode {
   }
 }
 
-function renderList(list: Tokens.List, onNavigate?: () => void) {
+function renderList(list: Tokens.List, context: RenderContext) {
   const items = list.items.map((item, index) => (
     <li key={index} className="pl-0.5 [&>p]:inline">
       {item.task && (item.checked ? "☑ " : "☐ ")}
       {renderTokens(
         item.tokens.filter((token) => token.type !== "checkbox"),
-        onNavigate,
+        context,
       )}
     </li>
   ));
@@ -104,7 +129,7 @@ function renderList(list: Tokens.List, onNavigate?: () => void) {
   );
 }
 
-function renderTable(table: Tokens.Table, onNavigate?: () => void) {
+function renderTable(table: Tokens.Table, context: RenderContext) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-left text-xs">
@@ -112,7 +137,7 @@ function renderTable(table: Tokens.Table, onNavigate?: () => void) {
           <tr>
             {table.header.map((cell, index) => (
               <th key={index} className="border-b px-2 py-1.5 font-medium">
-                {renderTokens(cell.tokens, onNavigate)}
+                {renderTokens(cell.tokens, context)}
               </th>
             ))}
           </tr>
@@ -122,7 +147,7 @@ function renderTable(table: Tokens.Table, onNavigate?: () => void) {
             <tr key={rowIndex}>
               {row.map((cell, index) => (
                 <td key={index} className="border-b px-2 py-1.5 align-top">
-                  {renderTokens(cell.tokens, onNavigate)}
+                  {renderTokens(cell.tokens, context)}
                 </td>
               ))}
             </tr>

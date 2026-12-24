@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { useConvex, useConvexAuth, useConvexConnectionState } from "convex/react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { resolveRecoveredDraft, offlineOwner, setOfflineOwner } from "@/lib/offline-notes";
 import { syncOfflineNotes, type DraftConflict } from "@/lib/offline-sync";
 import { stripHtmlToText } from "@/lib/html-utils";
+import { useOffline } from "@/lib/use-offline";
 
 export function OfflineSync({ owner }: { owner: string }) {
   const client = useConvex();
@@ -16,8 +17,7 @@ export function OfflineSync({ owner }: { owner: string }) {
   const [conflicts, setConflicts] = useState<DraftConflict[]>([]);
   const [failed, setFailed] = useState(false);
   const [conflictIndex, setConflictIndex] = useState(0);
-  const browserOnline = useBrowserOnline();
-  const stalled = useStalledConnection(isWebSocketConnected);
+  const offline = useOffline();
 
   useEffect(() => {
     setOfflineOwner(owner);
@@ -137,9 +137,7 @@ export function OfflineSync({ owner }: { owner: string }) {
         </div>
       </section>
     );
-  // Show right away when the browser reports offline, or once the sync connection has been down a while
-  // (the browser can claim to be online on Wi-Fi with no internet).
-  if (!browserOnline || (!isWebSocketConnected && stalled))
+  if (offline)
     return (
       // A document navigation lets the service worker serve the offline shell.
       // eslint-disable-next-line @next/next/no-html-link-for-pages
@@ -154,38 +152,4 @@ export function OfflineSync({ owner }: { owner: string }) {
       </button>
     );
   return null;
-}
-
-const STALLED_CONNECTION_DELAY = 5000;
-
-function subscribeToNetwork(onChange: () => void) {
-  window.addEventListener("online", onChange);
-  window.addEventListener("offline", onChange);
-  return () => {
-    window.removeEventListener("online", onChange);
-    window.removeEventListener("offline", onChange);
-  };
-}
-
-// Re-renders as soon as the browser goes offline or comes back.
-function useBrowserOnline() {
-  return useSyncExternalStore(
-    subscribeToNetwork,
-    () => navigator.onLine,
-    () => true,
-  );
-}
-
-// True once the sync connection has stayed down for STALLED_CONNECTION_DELAY.
-function useStalledConnection(connected: boolean) {
-  const [stalled, setStalled] = useState(false);
-  useEffect(() => {
-    if (connected) return;
-    const timer = setTimeout(() => setStalled(true), STALLED_CONNECTION_DELAY);
-    return () => {
-      clearTimeout(timer);
-      setStalled(false);
-    };
-  }, [connected]);
-  return !connected && stalled;
 }

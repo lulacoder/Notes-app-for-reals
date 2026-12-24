@@ -1,9 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type FormEvent,
+  type KeyboardEvent,
+  type SetStateAction,
+} from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useUIMessages } from "@convex-dev/agent/react";
+import { useHotkey } from "@tanstack/react-hotkeys";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { ArrowUp, Check, History, Plus, Sparkles, Square, Trash2, X } from "lucide-react";
@@ -21,7 +30,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/components/ui/toast-notification";
 import { describeAnswerError, describeRequestError, openDocumentId, PROVIDER_NAMES } from "@/lib/assistant";
+import { appHotkeys } from "@/lib/hotkeys";
 import { useMediaQuery } from "@/lib/use-media-query";
+import { useOffline } from "@/lib/use-offline";
 import { cn } from "@/lib/utils";
 
 export type AssistantStatus = NonNullable<FunctionReturnType<typeof api.ai.status>>;
@@ -30,7 +41,7 @@ interface AssistantPanelProps {
   status: AssistantStatus;
   /** The conversation shown, or null for a new one. */
   threadId: string | null;
-  onThreadChange: (threadId: string | null) => void;
+  onThreadChange: Dispatch<SetStateAction<string | null>>;
   onClose: () => void;
 }
 
@@ -38,13 +49,18 @@ const MAX_QUESTION_LENGTH = 4000;
 // Within this distance of the end, new text keeps the end in view.
 const FOLLOW_DISTANCE = 80;
 
+// Stands for the conversation that hasn't started yet.
+const NEW = "new";
+
 /** The assistant, beside the page on wide screens and over it on narrower ones. */
 export function AssistantPanel(props: AssistantPanelProps) {
   const isWide = useMediaQuery("(min-width: 1024px)");
+  const composer = useComposer(props);
+  useReturnFocus();
   if (isWide) {
     return (
       <aside aria-label="Assistant" className="flex w-96 shrink-0 flex-col border-l bg-background">
-        <Conversation {...props} />
+        <Conversation {...props} composer={composer} />
       </aside>
     );
   }
@@ -57,11 +73,81 @@ export function AssistantPanel(props: AssistantPanelProps) {
       >
         <DialogTitle className="sr-only">Assistant</DialogTitle>
         <DialogHotkeysScope name="assistant">
-          <Conversation {...props} onNavigate={props.onClose} />
+          <CloseHotkey onClose={props.onClose} />
+          <Conversation {...props} composer={composer} onNavigate={props.onClose} />
         </DialogHotkeysScope>
       </DialogContent>
     </Dialog>
   );
+}
+
+// The dialog's own scope pauses the page's shortcut, so the same keys close it from here.
+function CloseHotkey({ onClose }: { onClose: () => void }) {
+  useHotkey(appHotkeys["assistant.toggle"], onClose);
+  return null;
+}
+
+/** Puts the focus back where it was when the panel opened, if closing it leaves the focus nowhere. */
+function useReturnFocus() {
+  const [opener] = useState(() => {
+    const focused = document.activeElement;
+    // A menu item is gone by then, but the button that opened its menu isn't.
+    const menu = focused?.closest("[role=menu]")?.getAttribute("aria-labelledby");
+    return menu ? document.getElementById(menu) : focused;
+  });
+  useEffect(
+    () => () => {
+      const nowhere = !document.activeElement || document.activeElement === document.body;
+      if (nowhere && opener instanceof HTMLElement) opener.focus({ preventScroll: true });
+    },
+    [opener],
+  );
+}
+
+type Composer = ReturnType<typeof useComposer>;
+
+/** What is being asked. Kept above the layouts, so resizing the window doesn't lose it. */
+function useComposer({ threadId, onThreadChange }: AssistantPanelProps) {
+  const { error: showError } = useToast();
+  const send = useMutation(api.ai.send);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  // The conversation a question is on its way to.
+  const [sendingTo, setSendingTo] = useState<string | null>(null);
+  // The conversation last asked something here, whose answer is announced to screen readers.
+  const [askedIn, setAskedIn] = useState<string | null>(null);
+  const key = threadId ?? NEW;
+
+  async function ask(question: string) {
+    setSendingTo(key);
+    setDrafts((current) => ({ ...current, [key]: "" }));
+    try {
+      const sent = await send({
+        threadId: threadId ?? undefined,
+        question,
+        openId: openDocumentId(window.location),
+        today: new Date().toLocaleDateString("en", { dateStyle: "full" }),
+      });
+      setAskedIn(sent.threadId);
+      // Anything typed meanwhile follows the conversation that just started.
+      if (key === NEW) setDrafts(({ [NEW]: typed = "", ...others }) => ({ ...others, [sent.threadId]: typed }));
+      // Another conversation may have been opened meanwhile.
+      onThreadChange((current) => (current === threadId ? sent.threadId : current));
+    } catch (error) {
+      console.error("Failed to ask the assistant:", error);
+      setDrafts((current) => ({ ...current, [key]: current[key] || question }));
+      showError("Could not send your question", describeRequestError(error));
+    }
+    setSendingTo(null);
+  }
+
+  return {
+    question: drafts[key] ?? "",
+    setQuestion: (question: string) => setDrafts((current) => ({ ...current, [key]: question })),
+    ask,
+    sending: sendingTo !== null,
+    sendingHere: sendingTo === key,
+    askedHere: askedIn === threadId && threadId !== null,
+  };
 }
 
 function Conversation({
@@ -69,8 +155,10 @@ function Conversation({
   threadId,
   onThreadChange,
   onClose,
+  composer,
   onNavigate,
-}: AssistantPanelProps & { onNavigate?: () => void }) {
+}: AssistantPanelProps & { composer: Composer; onNavigate?: () => void }) {
+  const { question, setQuestion, sending, sendingHere, askedHere } = composer;
   const { error: showError } = useToast();
   const chats = useQuery(api.ai.listChats);
   const chat = chats?.find((item) => item.threadId === threadId);
@@ -78,16 +166,14 @@ function Conversation({
     initialNumItems: 30,
     stream: true,
   });
-  const send = useMutation(api.ai.send);
   const stop = useMutation(api.ai.stop);
   const deleteChat = useMutation(api.ai.deleteChat);
-  const [question, setQuestion] = useState("");
-  const [sending, setSending] = useState(false);
+  const offline = useOffline();
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const following = useRef(true);
 
-  const running = sending || chat?.running === true;
+  const running = sendingHere || chat?.running === true;
   const blocked = blockedReason(status);
   const last = messages.results.at(-1);
 
@@ -113,26 +199,11 @@ function Conversation({
     following.current = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < FOLLOW_DISTANCE;
   }
 
-  async function ask(text: string) {
+  function ask(text: string) {
     const asked = text.trim();
-    if (!asked || running || blocked) return;
+    if (!asked || running || sending || blocked || offline) return;
     following.current = true;
-    setSending(true);
-    setQuestion("");
-    try {
-      const sent = await send({
-        threadId: threadId ?? undefined,
-        question: asked,
-        openId: openDocumentId(window.location),
-        today: new Date().toLocaleDateString("en", { dateStyle: "full" }),
-      });
-      onThreadChange(sent.threadId);
-    } catch (error) {
-      console.error("Failed to ask the assistant:", error);
-      setQuestion(asked);
-      showError("Could not send your question", describeRequestError(error));
-    }
-    setSending(false);
+    void composer.ask(asked);
   }
 
   async function handleStop() {
@@ -157,18 +228,22 @@ function Conversation({
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    void ask(question);
+    ask(question);
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     // Enter also confirms text from an input method editor, such as for Amharic or Japanese.
     if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
     event.preventDefault();
-    void ask(question);
+    ask(question);
   }
 
   return (
     <>
+      {/* Says when the answer is there, without reading out every word as it is written. */}
+      <p role="status" className="sr-only">
+        {running ? "Answering" : askedHere && last?.role === "assistant" && !chat?.error ? "Answer ready" : ""}
+      </p>
       <div className="flex h-12 shrink-0 items-center gap-1 border-b pr-2 pl-4">
         <h2 className="mr-auto truncate text-sm font-medium">{chat?.title ?? "Assistant"}</h2>
         <Button
@@ -211,8 +286,8 @@ function Conversation({
 
       <div ref={scrollRef} onScroll={handleScroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="space-y-5 p-4">
-          {!threadId && !sending && (
-            <Welcome status={status} disabled={blocked !== null} onAsk={(text) => void ask(text)} />
+          {!threadId && !sendingHere && (
+            <Welcome status={status} disabled={blocked !== null || offline || sending} onAsk={ask} />
           )}
           {messages.status === "CanLoadMore" && (
             <Button variant="ghost" size="sm" className="w-full" onClick={() => messages.loadMore(30)}>
@@ -246,6 +321,13 @@ function Conversation({
             )}
           </p>
         )}
+        {offline && !blocked && (
+          <p role="status" className="text-sm">
+            {sending
+              ? "You’re offline. Your question is sent when you reconnect."
+              : "You’re offline. Reconnect to ask."}
+          </p>
+        )}
         <div className="flex items-end gap-2 rounded-xl border bg-card p-2 focus-within:border-ring focus-within:ring-1 focus-within:ring-ring">
           <textarea
             ref={inputRef}
@@ -265,13 +347,18 @@ function Conversation({
               variant="outline"
               size="icon-sm"
               aria-label="Stop"
-              disabled={sending}
+              disabled={sendingHere || offline}
               onClick={() => void handleStop()}
             >
               <Square className="size-3 fill-current" />
             </Button>
           ) : (
-            <Button type="submit" size="icon-sm" aria-label="Send" disabled={!question.trim() || blocked !== null}>
+            <Button
+              type="submit"
+              size="icon-sm"
+              aria-label="Send"
+              disabled={!question.trim() || sending || blocked !== null || offline}
+            >
               <ArrowUp />
             </Button>
           )}
