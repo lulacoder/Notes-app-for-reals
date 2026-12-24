@@ -241,7 +241,10 @@ export const answer = internalAction({
         if (failure) throw failure;
         const finishReason = await result.finishReason;
         if (finishReason === "content-filter") error = "refused";
-        else if (finishReason === "error" || !(await result.text).trim()) error = "failed";
+        // Interrupted means that the connection closed before the answer did.
+        else if (finishReason === "error" || finishReason === "interrupted" || !(await result.text).trim()) {
+          error = "failed";
+        }
       }
     } catch (thrown) {
       const cause = failure ?? thrown;

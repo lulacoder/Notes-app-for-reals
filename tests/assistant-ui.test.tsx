@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   call: vi.fn(),
   error: vi.fn(),
   messages: [] as unknown[],
+  messageStatus: "Exhausted",
   wide: true,
 }));
 
@@ -34,7 +35,7 @@ vi.mock("convex/react", () => {
   };
 });
 vi.mock("@convex-dev/agent/react", () => ({
-  useUIMessages: () => ({ results: mocks.messages, status: "Exhausted", loadMore: vi.fn() }),
+  useUIMessages: () => ({ results: mocks.messages, status: mocks.messageStatus, loadMore: vi.fn() }),
   useSmoothText: (text: string) => [text],
 }));
 vi.mock("@/components/ui/toast-notification", () => ({ useToast: () => ({ error: mocks.error }) }));
@@ -50,6 +51,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
   mocks.messages = [];
+  mocks.messageStatus = "Exhausted";
   mocks.wide = true;
   mocks.queries = { "ai:listChats": [], "ai:status": FREE };
   container = document.createElement("div");
@@ -294,7 +296,14 @@ describe("the panel", () => {
     // It ends while the panel is closed.
     await togglePanel();
     answer({ running: false }, "success");
+    const [messages, status] = [mocks.messages, mocks.messageStatus];
+    mocks.messages = [];
+    mocks.messageStatus = "LoadingFirstPage";
     await togglePanel();
+    expect(announced()).toBe("");
+    mocks.messages = messages;
+    mocks.messageStatus = status;
+    await render(FREE);
     expect(announced()).toBe("Answer ready");
     await openChat("other");
     expect(announced()).toBe("");

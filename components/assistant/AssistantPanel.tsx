@@ -115,7 +115,9 @@ function Conversation({ status, assistant, onClose, onNavigate }: AssistantPanel
     inputRef.current?.focus({ preventScroll: true });
   }, [threadId]);
 
-  const ended = assistant.awaitingHere && chat !== undefined && !chat.running;
+  // How it ended is only known once its messages are here too.
+  const loaded = messages.status !== "LoadingFirstPage";
+  const ended = assistant.awaitingHere && loaded && chat !== undefined && !chat.running;
   // An error is announced where it shows.
   const outcome = chat?.error
     ? ""

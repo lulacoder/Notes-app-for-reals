@@ -374,14 +374,27 @@ describe("free allowance", () => {
     }
   });
 
-  it("charges for an answer that broke off, and says that it failed", async () => {
+  it.each<[string, LanguageModelV4StreamPart]>([
+    ["an error", { type: "error", error: { message: "Overloaded", statusCode: 529 } }],
+    [
+      "a lost connection",
+      {
+        type: "finish",
+        finishReason: { unified: "interrupted", raw: undefined },
+        usage: {
+          inputTokens: { total: undefined, noCache: undefined, cacheRead: undefined, cacheWrite: undefined },
+          outputTokens: { total: undefined, text: undefined, reasoning: undefined },
+        },
+      },
+    ],
+  ])("charges for an answer that broke off with %s, and says that it failed", async (_name, ending) => {
     const t = setup();
     const { client } = await account(t, "user");
     const parts: LanguageModelV4StreamPart[] = [
       { type: "stream-start", warnings: [] },
       { type: "text-start", id: "1" },
       { type: "text-delta", id: "1", delta: "Part of an answer. " },
-      { type: "error", error: { message: "Overloaded", statusCode: 529 } },
+      ending,
     ];
     provider.model = mockModel({
       doStream: async () => ({
